@@ -26,6 +26,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cs2cfg import quickfix  # noqa: E402
 
 STEAM = Path("/fake/steam.exe")
+# Started the shortcut way, never as a child of the app (PR #65).
+SHELL_START = ["explorer.exe", "steam://open/main"]
 
 
 def _quick(stack, **extra):
@@ -82,7 +84,7 @@ class ClosingItProperly(unittest.TestCase):
 
     def test_it_starts_steam_again_afterwards(self):
         out, popen, _ = self._run(up=True)
-        self.assertEqual(popen.call_args_list[-1][0][0], [str(STEAM)])
+        self.assertEqual(popen.call_args_list[-1][0][0], SHELL_START)
         self.assertTrue(out["ok"])
 
     def test_a_steam_that_will_not_close_is_ended_only_after_its_full_chance(self):
@@ -99,7 +101,7 @@ class ClosingItProperly(unittest.TestCase):
     def test_a_steam_that_was_not_running_is_simply_started(self):
         out, popen, ran = self._run(up=False)
         self.assertEqual(popen.call_count, 1)
-        self.assertEqual(popen.call_args_list[0][0][0], [str(STEAM)])
+        self.assertEqual(popen.call_args_list[0][0][0], SHELL_START)
         ran.assert_not_called()
 
 
