@@ -814,6 +814,12 @@ def run(
         pcstate.on_app_start()
     except Exception:
         pass
+    try:
+        from . import launched
+
+        launched.on_app_start()
+    except Exception:
+        pass
 
     server: Optional[BackgroundServer] = None
     try:
@@ -892,6 +898,14 @@ def run(
             from . import pcstate
 
             pcstate.on_app_exit()
+        except Exception:
+            pass
+        try:
+            # Quit closes the programs the app started (FACEIT waits for
+            # the game; the pc-guard watcher closes it afterwards).
+            from . import launched
+
+            launched.close_all()
         except Exception:
             pass
         instance.release()
