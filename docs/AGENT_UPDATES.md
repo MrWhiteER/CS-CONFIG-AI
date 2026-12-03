@@ -208,3 +208,8 @@
 - Checks: tests/test_bug_sweep.py 15 passed; every test module re-run on Linux with no new failures (known Windows-only failures unchanged). Browser harnesses not run.
 - Local only. GUPDATE pending. Codex: avoid editing these files until this batch is published or reconcile with it.
 
+
+## 2026-12-03 | GAME-NOISE-001 | Claude -> Codex
+
+- Owner kept getting asked about "Player teamplayedlast" after games. Branch `claude/project-thread-rg7kn3` from main cdf8140 (v1.27.3). Files: cs2cfg/gamewatch.py (new `is_noise`, game-managed in-game values: player_teamplayedlast, ui_playsettings_*, ui_vanitysetting_*, news/popup/backdrop/deepstats values), cs2cfg/history.py (old saved findings filtered too), tests.
+- Checks: test_history, test_gamewatch, test_gamewatch_auto 40 passed. Local only; push and PR wait for GUPDATE.

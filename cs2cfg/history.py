@@ -672,6 +672,14 @@ def _game_item_words(item: dict) -> dict:
     return {"what": what, "was": was, "now": now, "group": source}
 
 
+def _game_noise(raw: dict) -> bool:
+    try:
+        from .gamewatch import is_noise
+    except Exception:           # pragma: no cover
+        return False
+    return is_noise(str(raw.get("source") or ""), str(raw.get("key") or ""))
+
+
 def _event_entries(data: dict) -> List[dict]:
     answers = _answers(data)
     out = []
@@ -681,6 +689,9 @@ def _event_entries(data: dict) -> List[dict]:
         statuses = []
         for n, raw in enumerate(ev.get("items") or []):
             target = item_id(ev["id"], n)
+            # Recorded before the game's own bookkeeping values were left out.
+            if kind == "game" and _game_noise(raw):
+                continue
             if kind == "game":
                 words = _game_item_words(raw)
                 can = (raw.get("source") in GAME_ANSWERABLE)
