@@ -1,3 +1,9 @@
+# Close launched apps on quit (Claude, 2026-12-03)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Close launched apps when app closes | Quitting the app (tray Quit, crash or kill) closes the programs it started this run: Crosshair X, FACEIT, FACEIT Anti-Cheat, companions. FACEIT waits until CS2 is closed. Local commit on `claude/project-thread-baakja` (base 2e7ddcf, v1.27.5). 7 new tests pass; related modules no new failures | Owner GUPDATE to push and open the PR; owner check on the home PC |
+
 # Unknown command !5v5 / !warmup (Claude, 2026-12-03)
 
 | Task | State | Next step |

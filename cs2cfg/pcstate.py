@@ -728,7 +728,14 @@ def guard(pid: int, poll: float = 5.0, sleep: Callable[[float], None] = time.sle
     sleep(1.0)
     if app_running():
         return {"ok": True, "skipped": "app open again"}
-    return put_back(wait_for_game=True, poll=poll, sleep=sleep)
+    from . import launched
+
+    # A crash or a kill: close what the app started, as Quit would have.
+    launched.close_all()
+    result = put_back(wait_for_game=True, poll=poll, sleep=sleep)
+    # FACEIT is left open while CS2 runs; close it once the game is closed.
+    launched.close_all(wait_for_game=True, poll=poll, stop_waiting=app_running, sleep=sleep)
+    return result
 
 
 def put_back(wait_for_game: bool = False, live_ok: bool = False, poll: float = 5.0,

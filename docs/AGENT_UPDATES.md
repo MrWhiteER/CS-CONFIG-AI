@@ -220,6 +220,12 @@
 - Writes `selectedDisplayMode` (0 simple overlay, 1 Game Bar) and, for the screen, `last_target` -1 plus `last_target_fingerprint` (bounds in scaled units + scaleFactor), matching Crosshair X 's own resolveTargetDisplay fallback. Closes Crosshair X before writing and restarts it.
 - Checks: new tests 7 passed; crosshairx tests unchanged (4 known Linux errors); Apps browser check 108 passed. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
 
+## 2026-12-03 | CLOSE-LAUNCHED-001 | Claude -> Codex
+
+- Owner asked that quitting the app closes the apps it started. Branch `claude/project-thread-baakja` from main 2e7ddcf (v1.27.5). Files: new cs2cfg/launched.py (list in user data `launched-apps.json`), cs2cfg/companions.py and cs2cfg/crosshairx.py (note what was started), cs2cfg/desktop.py (prune on start, close on quit), cs2cfg/pcstate.py (pc-guard closes them after a crash; FACEIT only after CS2 closes), tests/test_launched.py.
+- Only programs this app started and that were not already running. FACEIT client and anti-cheat are never closed while cs2.exe runs. Window X still hides to the tray; closing happens on real quit. Not touched: CS2 itself, FACEIT's service/driver.
+- Checks: test_launched 7 passed; pcstate/companions/crosshairx/faceit modules show only the 6 known Linux failures. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
+
 ## 2026-12-03 | RESTORED-PROFILE-KEYS-001 | Claude -> Codex
 
 - Owner saw "Unknown command: !5v5" (and !warmup) in CS2. Cause: on Nov 17 the lan, warmup and help profiles were deleted in the app, which commented out their aliases in tools/alias.vcfg; the files came back later but the aliases stayed off, so GM (F8) and !help failed.

@@ -133,6 +133,12 @@ def start() -> Dict[str, Any]:
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return {"ok": False, "error": f"could not ask Steam to start it: {exc}"}
+    try:
+        from . import launched
+
+        launched.note(EXE, APP_NAME)    # closed again when the app is quit
+    except Exception:
+        pass
     # Deliberately not waiting to confirm: it takes its time to appear, and a
     # blocking wait here would hold up the launch it is meant to accompany.
     return {"ok": True, "already": False,

@@ -235,14 +235,26 @@ def start(entry: Dict[str, Any]) -> Dict[str, Any]:
         if elevated:
             return {"ok": False, "error": f"could not start {exe.name}: {elevated}"}
         forget_running()
+        _note_launched(exe, entry)
         return {"ok": True, "already": False, "elevated": True,
                 "detail": f"Started {entry.get('name') or exe.stem} "
                           "(Windows asks for permission first)"}
     except (subprocess.SubprocessError, ValueError) as exc:
         return {"ok": False, "error": f"could not start {exe.name}: {exc}"}
     forget_running()
+    _note_launched(exe, entry)
     return {"ok": True, "already": False,
             "detail": f"Started {entry.get('name') or exe.stem}"}
+
+
+def _note_launched(exe: Path, entry: Dict[str, Any]) -> None:
+    """Remember it, so quitting the app closes it again (cs2cfg/launched.py)."""
+    try:
+        from . import launched
+
+        launched.note(exe.name, entry.get("name") or exe.stem)
+    except Exception:
+        pass
 
 
 ERROR_ELEVATION_REQUIRED = 740
