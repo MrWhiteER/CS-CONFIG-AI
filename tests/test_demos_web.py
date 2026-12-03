@@ -135,6 +135,7 @@ class WatchingOnLaunch(unittest.TestCase):
         fake = Path(self.tmp.name) / "steam.exe"
         fake.write_text("", encoding="utf-8")
         with mock.patch.object(launcher, "steam_exe", return_value=fake), \
+             mock.patch.object(launcher, "start_steam_and_wait", return_value=True), \
              mock.patch.object(launcher.subprocess, "Popen") as run:
             launcher.launch_via_steam(extra)
         argv = run.call_args[0][0]
@@ -149,6 +150,7 @@ class WatchingOnLaunch(unittest.TestCase):
         fake = Path(self.tmp.name) / "steam.exe"
         fake.write_text("", encoding="utf-8")
         with mock.patch.object(launcher, "steam_exe", return_value=fake), \
+             mock.patch.object(launcher, "start_steam_and_wait", return_value=True), \
              mock.patch.object(launcher.subprocess, "Popen") as run:
             launcher.launch_via_steam("+playdemo replays/faceit_ab997f74_dedust2")
         argv = run.call_args[0][0]
@@ -159,18 +161,20 @@ class WatchingOnLaunch(unittest.TestCase):
         itself if it is closed."""
         from cs2cfg import launcher
 
-        with mock.patch.object(launcher.os, "startfile") as opened:
+        with mock.patch.object(launcher.subprocess, "Popen") as opened:
             launcher.launch_via_steam("")
-        self.assertEqual(opened.call_args[0][0], launcher.STEAM_RUN_URL)
+        # Through the shell, like a shortcut, so Steam is never the app's child.
+        self.assertEqual(opened.call_args[0][0], ["explorer.exe", launcher.STEAM_RUN_URL])
 
     def test_a_missing_steam_exe_still_launches_the_game(self):
         """Without the demo beats not starting at all."""
         from cs2cfg import launcher
 
         with mock.patch.object(launcher, "steam_exe", return_value=None), \
-             mock.patch.object(launcher.os, "startfile") as opened:
+             mock.patch.object(launcher, "start_steam_and_wait", return_value=True), \
+             mock.patch.object(launcher.subprocess, "Popen") as opened:
             launcher.launch_via_steam("+playdemo replays/x")
-        self.assertEqual(opened.call_args[0][0], launcher.STEAM_RUN_URL)
+        self.assertEqual(opened.call_args[0][0], ["explorer.exe", launcher.STEAM_RUN_URL])
 
     def test_only_a_demo_that_exists_can_be_launched_into(self):
         listed = {d["name"] for d in demos.installed(self.replays)}
