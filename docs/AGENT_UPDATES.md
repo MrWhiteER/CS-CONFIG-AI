@@ -235,5 +235,6 @@
 ## 2026-12-03 | LINEUP-PICTURES-001 | Claude -> Codex
 
 - Owner: new lineup shows the same picture for stand and aim; review buttons do not respond. Branch `claude/project-thread-hi31or` from main e46ebd6 (v1.27.6). Files: cs2cfg/lineups/window_capture.py (screen DC at client origin instead of the game window DC), cs2cfg/lineups/creating.py (refuse identical stand/aim, `snapshot(frames=False)`, saved picture cache), cs2cfg/overlay/tools/lineups.py (refresh carries no frames), cs2cfg/web/assets/overlay/tools/lineups.js (fetch frames once per shot), tests.
-- Checks: tests/test_lineups*.py 60 passed; the same 4 Windows-only failures as before the change. Browser/Windows harnesses not run. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
+- Also: Save lineup was unclickable; panel.css generic `footer` (pointer-events:none) hit the editor footer. Scoped to `body>footer`, editor footer sets pointer-events:auto (tests/test_lineups_editor_css.py).
+- Checks: tests/test_lineups*.py 62 passed; the same 4 Windows-only failures as before the change. Browser/Windows harnesses not run. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
 
