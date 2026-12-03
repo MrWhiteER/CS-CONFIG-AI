@@ -5598,6 +5598,10 @@ def _demo_pick(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     known = {d["name"] for d in demos.installed(folder)}
     if wanted and wanted not in known:
         return {"ok": False, "error": f"there is no demo called {wanted!r}"}
+    if wanted and not re.fullmatch(r"[A-Za-z0-9_.\-]+", wanted):
+        # The name goes into a key bind, where a space or ; would cut the
+        # command short or run a second one.
+        return {"ok": False, "error": "Rename this demo file to letters, digits, - and _ only, then pick it again."}
 
     key = str(body.get("key") or "F9").strip() or "F9"
     # A bind put there by Watch is for that one launch; one asked for by the

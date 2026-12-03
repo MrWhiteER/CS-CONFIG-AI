@@ -337,12 +337,17 @@ def save_agreed(account: str, digest: str) -> None:
         fileio.write_text(path, json.dumps(held, indent=1))
 
 
-def save_pending(account: str, remote_hash: str, failed=None) -> None:
+def save_pending(account: str, remote_hash: str, failed=None,
+                 prefs_applied: Optional[bool] = None) -> None:
     from . import fileio
 
     with fileio.LOCK:
         held = load_agreed()
         entry = dict(held.get(str(account)) or {})
+        if entry.get("pending") != remote_hash:
+            entry["prefs_applied"] = False
+        if prefs_applied is not None:
+            entry["prefs_applied"] = bool(prefs_applied)
         entry.update(pending=remote_hash, failed=list(failed or []))
         held[str(account)] = entry
         path = _state_path()
@@ -353,7 +358,8 @@ def save_pending(account: str, remote_hash: str, failed=None) -> None:
 # --- applying a pull ---------------------------------------------------------
 
 def apply(bundle: Dict[str, Any], prefs: Dict[str, Any], account: str,
-          cfg_root: Optional[Path], may_write: bool) -> Dict[str, Any]:
+          cfg_root: Optional[Path], may_write: bool,
+          apply_prefs: bool = True) -> Dict[str, Any]:
     """Bring a cloud bundle into this PC. Changes ``prefs`` in place.
 
     Every file write is backed up first, like every other write this app
@@ -368,7 +374,13 @@ def apply(bundle: Dict[str, Any], prefs: Dict[str, Any], account: str,
         target = safe_folder(cfg_root, collection)
         if target is not None:
             changes["cfg_folder"] = str(target)
-    profiles.remember(prefs, account, changes)
+    if apply_prefs:
+        profiles.remember(prefs, account, changes)
+    else:
+        # Already brought in by an earlier round of this same pull; only the
+        # files are still waiting. Writing the prefs again would undo every
+        # change the player made since.
+        changes = {}
 
     written: List[str] = []
     failed: List[Dict[str, str]] = []
@@ -507,16 +519,20 @@ def run(account: Optional[str], cfg_root: Optional[Path], generated_folder: str 
             out.update(action="push", files=len(local["files"]))
         elif action == "pull":
             bundle = unpack(entry)
+            prefs_done = (sync_state.get("pending") == remote_hash
+                          and bool(sync_state.get("prefs_applied")))
             save_pending(account, remote_hash)
             prefs = load_prefs()
             may_write = bool(prefs.get("ui", {}).get(CFG_WRITE_KEY))
-            result = apply(bundle, prefs, account, cfg_root, may_write)
+            result = apply(bundle, prefs, account, cfg_root, may_write,
+                           apply_prefs=not prefs_done)
             save_prefs(prefs)
             if result["waiting"]:
                 # Not agreed yet: the files have not landed. The next round
                 # after permission is given will pull again.
                 out.update(action="pull", **result)
-                save_pending(account, remote_hash, result["failed"])
+                save_pending(account, remote_hash, result["failed"],
+                             prefs_applied=True)
                 if result["failed"]:
                     out.update(ok=False, reason="Some files could not be saved. The cloud version is preserved; the download will retry.")
             else:

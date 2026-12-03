@@ -498,7 +498,12 @@ class ServerLock:
             with self.lock:
                 self.data.update(needs_setup=True, can_lock=False, detail=SETUP_MESSAGE, error="")
             return
-        if action == "apply":
+        if action == "apply" and not result.get("ok"):
+            # The helper failed: the old rules are what is in force, so the
+            # saved plan goes back to them. Keeping the new one would make
+            # the working lock read as damaged.
+            self._remember(previous_intent)
+        elif action == "apply":
             # Conservatively include Steam/CS2 started while the helper was
             # running: they must restart to re-measure the new firewall policy.
             self._remember(plan | {"applied_at": time.time()})

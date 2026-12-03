@@ -817,8 +817,15 @@ def panel(intent: str, manual: Optional[Dict[str, int]] = None) -> dict:
     """Everything the Settings → NVIDIA tab shows."""
     known = known_settings()
     managed = MANAGED.get(intent) or MANAGED["balanced"]
-    manual = {int(str(k), 16): int(v) for k, v in (manual or {}).items()
-              if str(k).lower().startswith("0x")}
+    clean: Dict[int, int] = {}
+    for k, v in (manual or {}).items():
+        # One damaged saved entry must not stop the whole tab loading.
+        try:
+            if str(k).lower().startswith("0x"):
+                clean[int(str(k), 16)] = int(v)
+        except (TypeError, ValueError):
+            continue
+    manual = clean
     try:
         with _Session() as session:
             driver, _branch = session.driver_version()

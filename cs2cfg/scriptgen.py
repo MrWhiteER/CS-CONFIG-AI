@@ -199,7 +199,9 @@ def _script_steps(scan) -> List[Dict[str, Any]]:
 
 def steps(scan=None) -> List[Dict[str, Any]]:
     """Every step the builder offers, in display order."""
-    every = _catalogue_steps() + EXTRA_STEPS + _script_steps(scan)
+    # Copies: the loop below writes per-scan values (the "go back to" value
+    # read from this player's config) that must not stick to the shared list.
+    every = [dict(s) for s in _catalogue_steps() + EXTRA_STEPS + _script_steps(scan)]
     for step in every:
         step["move"] = bool(_moves_of(step["command"], scan))
         step["group_name"] = GROUP_NAMES.get(step["group"], step["group"].title())
@@ -394,10 +396,16 @@ def own_blocks(text: str) -> List[Dict[str, Any]]:
             start -= 1
             if start <= i - 3:
                 break
+        # Without its ECHO line (edited by hand) the block must not run on
+        # into the next script or the rest of the file: a blank line or the
+        # next banner ends it too.
         end = i
         while end + 1 < len(lines):
+            nxt = lines[end + 1].strip()
+            if not nxt or nxt.startswith(MARK) or nxt.startswith("// ----"):
+                break
             end += 1
-            if lines[end].strip().upper().startswith("ECHO"):
+            if nxt.upper().startswith("ECHO"):
                 break
         out.append({"spec": spec, "first": start + 1, "last": end + 1})
     return out

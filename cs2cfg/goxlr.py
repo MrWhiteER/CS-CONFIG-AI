@@ -22,6 +22,9 @@ from pathlib import Path
 from typing import Any
 
 TIMEOUT = 0.7
+# Listing processes is far slower than the loopback call TIMEOUT is sized
+# for; at 0.7 s a busy PC reported "GoXLR not found" with the app running.
+PROCESS_TIMEOUT = 3.0
 MAX_RESPONSE = 2 * 1024 * 1024
 # UNVERIFIED on Edy's PC: default port 14564, reported in the supplied brief.
 # API path and JSON shapes are confirmed by the upstream API wiki and ipc source.
@@ -70,7 +73,7 @@ def _processes() -> set[str]:
         return set()
     try:
         result = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True,
-                                text=True, timeout=TIMEOUT, creationflags=0x08000000)
+                                text=True, timeout=PROCESS_TIMEOUT, creationflags=0x08000000)
         return {row[0].casefold() for row in csv.reader(result.stdout.splitlines()) if row}
     except (OSError, subprocess.TimeoutExpired):
         return set()

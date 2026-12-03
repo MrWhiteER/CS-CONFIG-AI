@@ -264,8 +264,18 @@ def _run_elevated(body: str, timeout: float = ELEVATED_TIMEOUT) -> Dict[str, Any
 
         arguments = f'-NoProfile -ExecutionPolicy Bypass -File "{script_path}"'
         if _elevated():
-            # Already administrator, so no prompt is needed or wanted.
-            _powershell(f'& "{script_path}"', timeout=int(timeout))
+            # Already administrator, so no prompt is needed or wanted. Same
+            # Bypass as the prompted path: run through "-Command &" the
+            # default execution policy refuses the script and nothing is
+            # ever written back.
+            try:
+                subprocess.run(
+                    ["powershell", "-NoProfile", "-NonInteractive",
+                     "-ExecutionPolicy", "Bypass", "-File", script_path],
+                    capture_output=True, text=True, timeout=int(timeout),
+                    creationflags=_CREATE_NO_WINDOW if sys.platform == "win32" else 0)
+            except (OSError, subprocess.SubprocessError):
+                pass
         else:
             code = ctypes.windll.shell32.ShellExecuteW(
                 None, "runas", "powershell", arguments, None, 0)
@@ -277,6 +287,7 @@ def _run_elevated(body: str, timeout: float = ELEVATED_TIMEOUT) -> Dict[str, Any
                         "error": f"Windows would not start the repair ({code})"}
 
         deadline = time.time() + timeout
+        last_bad = ""
         while time.time() < deadline:
             try:
                 raw = open(result_path, encoding="utf-8-sig").read().strip()
@@ -286,8 +297,11 @@ def _run_elevated(body: str, timeout: float = ELEVATED_TIMEOUT) -> Dict[str, Any
                 try:
                     return json.loads(raw)
                 except ValueError:
-                    return {"ok": False, "error": "the repair returned nothing readable"}
+                    # Possibly read while PowerShell is still writing it.
+                    last_bad = raw
             time.sleep(0.4)
+        if last_bad:
+            return {"ok": False, "error": "the repair returned nothing readable"}
         return {"ok": False, "error": "the repair did not finish in time"}
     finally:
         for path in (script_path, result_path):

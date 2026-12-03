@@ -88,7 +88,8 @@ def _icon_url(description: Dict[str, Any]) -> str:
 
 
 def _combine(assets: List[Dict[str, Any]],
-            descriptions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+            descriptions: List[Dict[str, Any]],
+            owner: str = "") -> List[Dict[str, Any]]:
     """Assets are *how many* and *which copy*; descriptions are *what it
     is*, shared by every copy of the same item. Steam links them by a pair
     of ids rather than repeating the description per copy."""
@@ -112,7 +113,11 @@ def _combine(assets: List[Dict[str, Any]],
             "tradable": description.get("tradable") in (1, "1"),
             "marketable": description.get("marketable") in (1, "1"),
             "icon": _icon_url(description),
-            "inspect": _inspect_link(description),
+            # Steam sends the inspect link as a template; without the owner
+            # and this copy's id filled in, the game cannot find the item.
+            "inspect": _inspect_link(description)
+                .replace("%owner_steamid%", str(owner or ""))
+                .replace("%assetid%", str(asset.get("assetid") or "")),
         })
     return out
 
@@ -135,7 +140,7 @@ def fetch(steam_id64: int, force: bool = False) -> Dict[str, Any]:
         descriptions.extend(data.get("descriptions") or [])
         if not data.get("more_items"):
             items = _combine(list({a["assetid"]: a for a in assets if a.get("assetid")}.values()),
-                             descriptions)
+                             descriptions, key)
             checked_at = time.time()
             result = {"ok": True, "items": items, "count": len(items),
                       "more": False, "checked_at": checked_at}
@@ -232,7 +237,9 @@ def _inventory_json(raw: str) -> Dict[str, Any]:
 # vanishing, because a tag Valve adds later should not make an owned item
 # disappear from somebody's own inventory.
 GROUPS: List[tuple] = [
-    ("Weapon skins", lambda it: bool(it["weapon"]) and it["type"] not in ("Music Kit",)),
+    # Knives carry a Weapon tag too ("Karambit"): they belong below, not here.
+    ("Weapon skins", lambda it: bool(it["weapon"]) and it["type"] not in ("Music Kit",)
+     and "Knife" not in it["type"] and "Gloves" not in it["type"]),
     ("Knives & gloves", lambda it: "Knife" in it["type"] or "Gloves" in it["type"]),
     ("Music kits", lambda it: it["type"] == "Music Kit"),
     ("Agents", lambda it: it["type"] == "Agent"),

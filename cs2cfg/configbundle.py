@@ -45,6 +45,19 @@ def storage(account, folder="mrwhiteer"):
     return user_data_dir() / "generated" / key / "cfg" / safe_relative(folder)
 
 
+def _read_config(path) -> str:
+    """A config already on disk: UTF-8 when it is, else the Windows code page.
+
+    Players' own files are often saved as ANSI (an accented name in a comment
+    is enough); a strict UTF-8 read stopped the whole install on those.
+    """
+    raw = Path(path).read_bytes()
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")
+
+
 def write_changed(root, files, note):
     """Back up *all* changed destinations before the first replacement."""
     changed = []
@@ -52,7 +65,7 @@ def write_changed(root, files, note):
         path = root / safe_relative(relative)
         if linked(path) or any(linked(p) for p in path.parents):
             raise ValueError("Config destinations cannot be links.")
-        if not path.is_file() or path.read_text(encoding="utf-8") != text:
+        if not path.is_file() or _read_config(path) != text:
             changed.append((path, text))
     session = backup.BackupSession(note)
     for path, _ in changed:
@@ -115,7 +128,7 @@ def install(root, cfg_root, folder):
         before = previous.get("files", {}).get(relative)
         imported = relative == IMPORTED or relative.startswith(PROFILES + "/")
         if imported and before == digest and (target / relative).is_file():
-            current = (target / relative).read_text(encoding="utf-8")
+            current = _read_config(target / relative)
             if hashlib.sha256(current.encode()).hexdigest() != before:
                 preserved.append(relative)
                 hashes[relative] = before
@@ -124,7 +137,7 @@ def install(root, cfg_root, folder):
         hashes[relative] = digest
     entry = target / starter.AUTOEXEC
     if entry.is_file():
-        text = entry.read_text(encoding="utf-8")
+        text = _read_config(entry)
         existing = {cfglang.normalise_exec_path(c.arg_text(0))
                     for c in cfglang.parse(text).commands() if c.lname in ("exec", "execifexists")}
         # Follow the prepared load order, independent of filesystem traversal.
