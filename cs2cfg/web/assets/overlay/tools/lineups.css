@@ -45,3 +45,4 @@
 .lineup-thumbnail img{aspect-ratio:16/9;max-height:148px;object-fit:fill}.lineup-detail .lineup-meta{margin-bottom:6px}.lineup-detail-body{gap:8px}.lineup-detail ol{font-size:11px}
 
 .lineup-thumbnail img{max-height:160px}.preview button:disabled{opacity:1}
+.lineup-card-settings{display:flex;flex-wrap:wrap;gap:12px;align-items:center;flex-shrink:0;font-size:12px;margin:6px 0}.lineup-card-settings label{display:flex;gap:6px;align-items:center;margin:0}.lineup-card-settings select{min-height:26px;font-size:12px}

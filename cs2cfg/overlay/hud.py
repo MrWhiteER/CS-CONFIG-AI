@@ -85,6 +85,7 @@ class Hud:
         self.tool = None
         self.opacity = 10
         self.theme = "violet"
+        self.card_scale = 1.0
         self.exclude = exclude_from_capture
         self.corner, self.fields, self.hotkey = corner, tuple(fields), hotkey
         self._chord = parse_hotkey(hotkey)
@@ -257,6 +258,8 @@ class Hud:
             return user.DefWindowProcW(hwnd, message, wp, lp)
 
         hwnd = dc = bitmap = old_bitmap = old_font = wake = None
+        # Second surface for a resized lineup card: (dc, bitmap, old, bits, width, height).
+        scaled_surface = None
         font = None
         registered = False
         shortcuts = None
@@ -329,6 +332,7 @@ class Hud:
                     lines, graph = model['lines'], model['graph']
                     raster = model.get('raster')
                     opacity, colors = self.opacity, palette(self.theme)
+                    card_scale = self.card_scale if self.tool == 'lineups' else 1.0
                     position = self._position
                     if excluded != self.exclude:
                         set_capture_exclusion(hwnd, self.exclude)
@@ -337,7 +341,7 @@ class Hud:
                 if shown and not self.visible:
                     user.ShowWindow(hwnd, 0)
                     shown = False
-                state = lines, graph, position, opacity, colors, raster
+                state = lines, graph, position, opacity, colors, raster, card_scale
                 now = time.monotonic()
                 changed = state != last_drawn
                 if self.visible and changed and now - last_at >= 0.5:
@@ -371,10 +375,35 @@ class Hud:
                             output[begin:begin+336*4] = raster[row*336*4:(row+1)*336*4]
                     ctypes.memmove(bits, bytes(output), len(output))
                     shown_height = min(height, max(120,len(lines)*21+14)) if self.tool == 'lineups' and not raster else height
-                    destination, size, source = w.POINT(*position), w.SIZE(PIN_WIDTH if self.tool else WIDTH, shown_height), w.POINT(0, 0)
+                    shown_width, source_dc = PIN_WIDTH if self.tool else WIDTH, dc
+                    if card_scale != 1.0:
+                        from .pinned import scale_bgra
+                        shown_width, shown_height, scaled = scale_bgra(output, WIDTH, shown_width, shown_height, card_scale)
+                        if not scaled_surface or scaled_surface[4:] != (shown_width, shown_height):
+                            if scaled_surface:
+                                gdi.SelectObject(scaled_surface[0], scaled_surface[2])
+                                gdi.DeleteObject(scaled_surface[1])
+                                gdi.DeleteDC(scaled_surface[0])
+                                scaled_surface = None
+                            card_dc = gdi.CreateCompatibleDC(None)
+                            card_info = BITMAPINFO()
+                            card_info.header = BITMAPINFOHEADER(size=ctypes.sizeof(BITMAPINFOHEADER), width=shown_width,
+                                                                height=-shown_height, planes=1, bits=32)
+                            card_bits = ptr()
+                            card_bitmap = gdi.CreateDIBSection(card_dc, ctypes.byref(card_info), 0,
+                                                               ctypes.byref(card_bits), None, 0) if card_dc else None
+                            if not card_bitmap:
+                                if card_dc:
+                                    gdi.DeleteDC(card_dc)
+                                raise ctypes.WinError(ctypes.get_last_error())
+                            scaled_surface = (card_dc, card_bitmap, gdi.SelectObject(card_dc, card_bitmap),
+                                              card_bits.value, shown_width, shown_height)
+                        ctypes.memmove(scaled_surface[3], scaled, len(scaled))
+                        source_dc = scaled_surface[0]
+                    destination, size, source = w.POINT(*position), w.SIZE(shown_width, shown_height), w.POINT(0, 0)
                     blend = BLEND(0, 0, 255, 1)
                     if not user.UpdateLayeredWindow(hwnd, None, ctypes.byref(destination), ctypes.byref(size),
-                                                     dc, ctypes.byref(source), 0, ctypes.byref(blend), 2):
+                                                     source_dc, ctypes.byref(source), 0, ctypes.byref(blend), 2):
                         raise ctypes.WinError(ctypes.get_last_error())
                     last_drawn, last_at = state, now
                     changed = False
@@ -394,6 +423,10 @@ class Hud:
                 if shortcuts:
                     shortcuts.close()
                 user.DestroyWindow(hwnd)
+            if scaled_surface:
+                gdi.SelectObject(scaled_surface[0], scaled_surface[2])
+                gdi.DeleteObject(scaled_surface[1])
+                gdi.DeleteDC(scaled_surface[0])
             if old_font:
                 gdi.SelectObject(dc, old_font)
             if font:

@@ -6,12 +6,16 @@ from .layout import IDS, validate
 
 FIELDS = ("fps", "one_percent_low", "frame_time_ms", "cpu_percent", "gpu_percent", "gpu_temp_c")
 CORNERS = ("top_left", "top_right", "bottom_left", "bottom_right")
+CARD_PLACES = ("top_left", "top_right", "middle_left", "middle_right", "bottom_left", "bottom_right")
+CARD_SIZES = {"small": 0.8, "normal": 1.0, "large": 1.3}
 DEFAULTS = {
     "overlay_dim_game": True,
     "overlay_layout": {},
     "overlay_tools": [key for key in IDS if key != 'lineups'],
     "overlay_enabled": False,
     "overlay_lineups_round_start": True,
+    "overlay_lineups_card_place": "top_left",
+    "overlay_lineups_card_size": "normal",
     "overlay_lineups_picture_key": "F8",
     "overlay_lineups_create_key": "F9",
     "overlay_hide_in_rounds": False,
@@ -69,6 +73,10 @@ def read(ui: dict | None = None, *, strict: bool = False) -> dict:
             valid = isinstance(value, bool)
         elif key == "overlay_corner":
             valid = value in CORNERS
+        elif key == "overlay_lineups_card_place":
+            valid = value in CARD_PLACES
+        elif key == "overlay_lineups_card_size":
+            valid = value in CARD_SIZES
         elif key == "overlay_fields":
             valid = (isinstance(value, list) and bool(value)
                      and all(isinstance(v, str) and v in FIELDS for v in value))

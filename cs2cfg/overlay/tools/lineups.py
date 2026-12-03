@@ -41,6 +41,7 @@ def data(state, args=None):
             'position': player_position(state),
             'position_notice': position_notice(state),
             'creating': _creating_summary(state),
+            'card': _card_settings(state),
             'undo_available': bool(getattr(state.overlay, 'lineups_undo', None)),
             'notice': getattr(state.overlay, 'lineups_notice', '')}
 
@@ -82,6 +83,26 @@ def player_position(state):
                     'map': snapshot.get('map', {}).get('name', '').removeprefix('de_')}
         except (KeyError, ValueError, TypeError, AttributeError):
             return None
+
+
+def _card_settings(state):
+    values = getattr(state.overlay, '_settings', {}) or {}
+    return {'round_start': bool(values.get('overlay_lineups_round_start', True)),
+            'place': values.get('overlay_lineups_card_place', 'top_left'),
+            'size': values.get('overlay_lineups_card_size', 'normal')}
+
+
+CARD_KEYS = ('overlay_lineups_round_start', 'overlay_lineups_card_place', 'overlay_lineups_card_size')
+
+
+def card(state, args=None):
+    """Round-start card on/off, place and size, saved like every overlay setting."""
+    from ...webui import _overlay_settings
+    try:
+        _overlay_settings(state, {k: v for k, v in (args or {}).items() if k in CARD_KEYS})
+    except ValueError:
+        return {'ok': False, 'error': 'Choose a place and size from the list.'}
+    return {'ok': True, 'card': _card_settings(state)}
 
 
 def _creating_summary(state):
@@ -240,5 +261,6 @@ def change(state, args=None):
 
 
 TOOL = Tool('lineups', 'Lineups', 'globe', data, refresh_hz=1,
-            actions={'stop_pictures': stop_pictures, 'change': change, 'editing': editing, 'creating': creating},
+            actions={'stop_pictures': stop_pictures, 'change': change, 'editing': editing, 'creating': creating,
+                     'card': card},
             default_size=(1000, 620), pinnable=True)

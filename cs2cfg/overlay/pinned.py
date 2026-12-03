@@ -117,3 +117,20 @@ def composite(mask, opacity=10, colors=None):
             color = ink if r > 128 else accent if g > 128 else outline
             result[i:i+4] = bytes((*reversed(color), 255))
     return result
+
+
+def scale_bgra(pixels, stride, width, height, factor):
+    """Nearest-neighbour resize of the top-left width x height of a BGRA buffer."""
+    from array import array
+    out_w, out_h = max(1, round(width * factor)), max(1, round(height * factor))
+    source = memoryview(bytes(pixels)).cast('I')
+    columns = [min(width - 1, int(x / factor)) for x in range(out_w)]
+    rows, out = {}, array('I')
+    for y in range(out_h):
+        sy = min(height - 1, int(y / factor))
+        row = rows.get(sy)
+        if row is None:
+            base = sy * stride
+            row = rows[sy] = array('I', [source[base + x] for x in columns])
+        out.extend(row)
+    return out_w, out_h, out.tobytes()

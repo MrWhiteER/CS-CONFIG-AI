@@ -17,8 +17,8 @@ def context(game_state, settings, *, now=None):
             or provider['steamid'] != player.get('steamid') or key not in MAPS
             or state.get('map', {}).get('phase') not in ('warmup','live')):
         return {'show': False}
-    buying = (state.get('map', {}).get('phase') == 'warmup'
-              or state.get('round', {}).get('phase') == 'freezetime')
+    # Only the buy time at the start of a round; a whole warmup is not round start.
+    buying = state.get('round', {}).get('phase') == 'freezetime'
     pinned = settings.get('overlay_layout', {}).get('lineups', {}).get('pinned', False)
     return {'map':key,'name':MAPS[key],'side':side,'buying':buying,'pinned':pinned,
             'show':pinned or (buying and settings.get('overlay_lineups_round_start',True))}

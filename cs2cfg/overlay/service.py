@@ -48,6 +48,18 @@ def pinned_position(rect, row, corner="top_left", offset=0):
     return (max(left, min(x, right - PIN_WIDTH)), max(top, min(y, bottom - HEIGHT)))
 
 
+def card_position(rect, place="top_left", scale=1.0):
+    """Round-start lineup card spot on the game's screen, chosen by the player."""
+    from .hud import PIN_WIDTH
+    left, top, right, bottom = rect
+    width, height = round(PIN_WIDTH * scale), round(580 * scale)
+    vertical, horizontal = place.split("_")
+    x = left + 20 if horizontal == "left" else right - width - 20
+    y = {"top": top + 20, "middle": top + (bottom - top - height) // 2,
+         "bottom": bottom - height - 20}[vertical]
+    return max(left, x), max(top, y)
+
+
 class OverlayService:
     def __init__(self) -> None:
         self._lock = threading.RLock()
@@ -559,12 +571,14 @@ class OverlayService:
                          exclude_from_capture=self._settings['overlay_hide_from_capture'],
                          tool='lineups', opacity=row.get('opacity', 10),
                          theme=context.get('theme','violet'), auto_visible=True)
+        from .settings import CARD_SIZES
+        scale = CARD_SIZES.get(self._settings.get('overlay_lineups_card_size'), 1.0)
+        widget.card_scale = scale
         try:
             art = self.lineups_art(round_state['map'])
         except (OSError, ValueError, RuntimeError):
             art = None
-        x,y = pinned_position(found.rect, row, self._settings['overlay_corner'])
-        y = max(found.rect[1], min(y,found.rect[3]-580))
+        x,y = card_position(found.rect, self._settings.get('overlay_lineups_card_place', 'top_left'), scale)
         widget.update({'round':round_state,'rows':rows,'art':art,
                        'picture_status': self.picture_session.text if self.picture_session else ''}, (x,y))
         widget.set_allowed(True)

@@ -28,7 +28,9 @@ class RoundCard(unittest.TestCase):
     def test_buy_warmup_live_pin_and_optout(self):
         self.assertTrue(self.send()['show'])
         self.assertFalse(self.send('live')['show'])
-        self.assertTrue(self.send('live',map_phase='warmup')['show'])
+        # Warmup is not round start: only its buy time shows the card.
+        self.assertFalse(self.send('live',map_phase='warmup')['show'])
+        self.assertTrue(self.send('freezetime',map_phase='warmup')['show'])
         self.service._settings['overlay_lineups_round_start']=False
         self.assertFalse(self.send()['show'])
         self.service._settings['overlay_layout']={'lineups':{'pinned':True}}
@@ -115,3 +117,47 @@ class NativeRadar(unittest.TestCase):
 
 
 if __name__=='__main__': unittest.main()
+
+
+class RoundCardPlaceAndSize(unittest.TestCase):
+    def test_settings_accept_only_listed_place_and_size(self):
+        values = settings.read({'overlay_lineups_card_place': 'bottom_right', 'overlay_lineups_card_size': 'large'}, strict=True)
+        self.assertEqual((values['overlay_lineups_card_place'], values['overlay_lineups_card_size']), ('bottom_right', 'large'))
+        self.assertEqual(settings.read()['overlay_lineups_card_place'], 'top_left')
+        for bad in ({'overlay_lineups_card_place': 'centre'}, {'overlay_lineups_card_size': 3}):
+            with self.assertRaises(ValueError):
+                settings.read(bad, strict=True)
+
+    def test_card_position_follows_place_and_size(self):
+        from cs2cfg.overlay.service import card_position
+        screen = (0, 0, 1920, 1080)
+        self.assertEqual(card_position(screen, 'top_left'), (20, 20))
+        self.assertEqual(card_position(screen, 'top_right'), (1920-360-20, 20))
+        self.assertEqual(card_position(screen, 'middle_left'), (20, (1080-580)//2))
+        self.assertEqual(card_position(screen, 'bottom_right', 0.8), (1920-288-20, 1080-464-20))
+        self.assertEqual(card_position((100, 50, 900, 650), 'bottom_left', 1.3), (120, 50))
+
+    def test_scale_keeps_pixels_and_size(self):
+        from cs2cfg.overlay.pinned import scale_bgra
+        source = bytes([1,1,1,255, 2,2,2,255, 9,9,9,9,
+                        3,3,3,255, 4,4,4,255, 9,9,9,9])
+        width, height, out = scale_bgra(source, 3, 2, 2, 2.0)
+        self.assertEqual((width, height, len(out)), (4, 4, 64))
+        self.assertEqual(out[:16], bytes([1,1,1,255]*2 + [2,2,2,255]*2))
+        self.assertEqual(out[48:], bytes([3,3,3,255]*2 + [4,4,4,255]*2))
+        self.assertEqual(scale_bgra(source, 3, 2, 2, 0.5)[:2], (1, 1))
+
+    def test_card_action_saves_only_card_settings(self):
+        from types import SimpleNamespace
+        from cs2cfg.overlay.tools import lineups as tool
+        overlay = SimpleNamespace(_settings=settings.read({'overlay_lineups_card_size': 'small'}))
+        with mock.patch('cs2cfg.webui._overlay_settings') as save:
+            answer = tool.card(SimpleNamespace(overlay=overlay), {'overlay_lineups_round_start': False,
+                                                                 'overlay_lineups_card_place': 'middle_right',
+                                                                 'overlay_enabled': False})
+        save.assert_called_once()
+        self.assertEqual(save.call_args[0][1], {'overlay_lineups_round_start': False,
+                                                'overlay_lineups_card_place': 'middle_right'})
+        self.assertTrue(answer['ok'])
+        with mock.patch('cs2cfg.webui._overlay_settings', side_effect=ValueError('bad')):
+            self.assertFalse(tool.card(SimpleNamespace(overlay=overlay), {'overlay_lineups_card_size': 'huge'})['ok'])
