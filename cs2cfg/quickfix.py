@@ -751,9 +751,8 @@ def _fix_restart_steam(body: Dict[str, Any]) -> Dict[str, Any]:
         steps.append("Steam was not running")
 
     try:
-        subprocess.Popen([str(exe)],
-                         creationflags=_CREATE_NO_WINDOW if sys.platform == "win32" else 0)
-    except (OSError, subprocess.SubprocessError) as exc:
+        launcher.open_through_shell("steam://open/main")
+    except (OSError, launcher.LaunchError) as exc:
         raise FixError(f"Steam was closed but would not start again: {exc}")
     steps.append("started Steam")
 
