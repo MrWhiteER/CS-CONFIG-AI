@@ -183,6 +183,23 @@ class Outside(Case):
         history.set_answer(line["id"], history.BACK)
         self.assertEqual(history.waiting(), [])
 
+    def test_values_the_game_tracks_itself_are_not_asked_about(self):
+        history.add_game_finding("1", {"after": time.time(), "sources": {
+            "In-game settings": [
+                {"key": "player_teamplayedlast", "kind": "changed", "was": "2", "now": "3"},
+                {"key": "ui_playsettings_maps_official_casual", "kind": "changed",
+                 "was": "a", "now": "b"}],
+        }})
+        self.assertEqual(history.waiting(), [])
+        history.add_game_finding("1", {"after": time.time(), "sources": {
+            "In-game settings": [
+                {"key": "player_teamplayedlast", "kind": "changed", "was": "3", "now": "2"},
+                {"key": "sensitivity", "kind": "changed", "was": "1", "now": "2"}],
+        }})
+        entry = history.waiting()[0]
+        self.assertEqual(len(entry["items"]), 1)
+        self.assertTrue(entry["items"][0]["id"].endswith("#1"))   # ids keep their place
+
     def test_nvidia_compare(self):
         before = {"Every game": {"0x1": {"name": "Vertical sync", "value": "On"}}}
         after = {"Every game": {"0x1": {"name": "Vertical sync", "value": "Off"},

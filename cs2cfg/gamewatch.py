@@ -46,6 +46,32 @@ NOISE = {
     "Machine settings": set(),
 }
 
+# In-game settings CS2 writes by itself while you play: the last team you
+# played on, the play menu's last picks, news and popups already seen, the
+# main menu backdrop. Nobody chose these, so they are never asked about.
+GAME_MANAGED = {
+    "In-game settings": {
+        "player_teamplayedlast", "ui_mainmenu_bkgnd_movie", "ui_news_last_read_link",
+        "ui_popup_weaponupdate_version", "ui_inventorysettings_recently_acknowledged",
+        "ui_deepstats_radio_heat_figurine", "ui_deepstats_radio_heat_team",
+        "ui_deepstats_radio_heat_tab", "ui_deepstats_toplevel_mode",
+        "cl_redemption_reset_timestamp", "lobby_default_privacy_bits2",
+    },
+}
+GAME_MANAGED_PREFIXES = {
+    "In-game settings": ("ui_playsettings_", "ui_vanitysetting_", "ui_mainmenu_bkgnd_movie_",
+                         "ui_popup_", "ui_news_", "ui_deepstats_", "ui_inventorysettings_"),
+}
+
+
+def is_noise(source: str, key: str) -> bool:
+    """True for a value the game rewrites on its own, not a player's choice."""
+    if key in NOISE.get(source, ()):
+        return True
+    low = (key or "").lower()
+    return (low in GAME_MANAGED.get(source, ())
+            or low.startswith(GAME_MANAGED_PREFIXES.get(source, ())))
+
 
 @dataclass
 class Change:
@@ -155,10 +181,8 @@ def compare(before: Snapshot, after: Snapshot,
             # A file that was unreadable one side of the session says nothing
             # useful; claiming every key changed would be worse than silence.
             continue
-        skip = NOISE.get(source, set())
-
         for key in sorted(set(old) | set(new)):
-            if key in skip:
+            if is_noise(source, key):
                 continue
             was, now = old.get(key), new.get(key)
             if was == now:

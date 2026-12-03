@@ -97,6 +97,12 @@ class TestCompare(FolderCase):
         self.assertEqual(changes[0].kind, "changed")
         self.assertEqual((changes[0].was, changes[0].now), ("3", "2"))
 
+    def test_values_the_game_tracks_itself_are_left_out(self):
+        self.assertTrue(gamewatch.is_noise("In-game settings", "player_teamplayedlast"))
+        self.assertTrue(gamewatch.is_noise("In-game settings", "ui_playsettings_mode_official_v20"))
+        self.assertFalse(gamewatch.is_noise("In-game settings", "cl_crosshairsize"))
+        self.assertFalse(gamewatch.is_noise("Key binds", "player_teamplayedlast"))
+
     def test_a_new_and_a_removed_setting_are_distinguished(self):
         before = gamewatch.take(self.folder())
         after = gamewatch.take(self.folder(
