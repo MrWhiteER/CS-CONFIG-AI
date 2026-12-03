@@ -79,6 +79,8 @@ async function runStatsChecks(){
   check('no map or mode ids on screen',!/\b(de|cs|ar)_[a-z]|scrimcomp|premier-/.test($('fc-wrap').textContent));
   check('Dust II by its name',$('fc-wrap').textContent.includes('Dust II')&&$('fc-wrap').textContent.includes('Wingman'));
   const mapPicture = document.querySelector('.fc-map-art');
+  // The art is lazy; headless Chrome may leave a lazy image unloaded, so load it now.
+  mapPicture.loading='eager';
   await mapPicture.decode();
   check('Stats loads and displays offline art',mapPicture.getAttribute('src')==='assets/maps/de_mirage.webp'&&mapPicture.naturalWidth>0&&mapPicture.clientWidth>0);
   check('map aliases and unknown maps use the right local assets',fcMapAsset('de_dustii')==='assets/maps/de_dust2.webp'&&fcMapAsset('unknown_workshop_map')===FC_MAP_PLAIN);
