@@ -226,3 +226,8 @@
 - Only programs this app started and that were not already running. FACEIT client and anti-cheat are never closed while cs2.exe runs. Window X still hides to the tray; closing happens on real quit. Not touched: CS2 itself, FACEIT's service/driver.
 - Checks: test_launched 7 passed; pcstate/companions/crosshairx/faceit modules show only the 6 known Linux failures. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
 
+## 2026-12-03 | RESTORED-PROFILE-KEYS-001 | Claude -> Codex
+
+- Owner saw "Unknown command: !5v5" (and !warmup) in CS2. Cause: on Nov 17 the lan, warmup and help profiles were deleted in the app, which commented out their aliases in tools/alias.vcfg; the files came back later but the aliases stayed off, so GM (F8) and !help failed.
+- Branch `claude/project-thread-f3n7fz` from main 2e7ddcf (v1.27.5). Files: cs2cfg/cfgscan.py (`rewire_restored_profiles`), cs2cfg/webui.py (`_cfg_scan` re-enables, backed up), tests/test_cfg.py.
+- Checks: test_cfg + test_mapconfig 157 passed; dry run on owner's real cfg copy re-enables !help, !5v5, !warmup. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.

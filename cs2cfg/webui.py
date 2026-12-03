@@ -1140,6 +1140,15 @@ def _cfg_scan(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         return {"ok": False, "error": f"not a folder: {folder}"}
 
     result = cfgscan.scan(folder)
+    rewired = cfgscan.rewire_restored_profiles(result)
+    if rewired:
+        session = backup.BackupSession(note="turn back on keys of restored profiles")
+        for relative, text in rewired:
+            config = next(c for c in result.files.values() if c.relative == relative)
+            session.add(config.path)
+            cfglang.write_config_text(config.path, text, config.document.encoding)
+        backup.prune()
+        result = cfgscan.scan(folder)
     state.cfg_scan = result
 
     files = []

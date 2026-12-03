@@ -1685,6 +1685,49 @@ def disable_line(result: ScanResult, file: str, line: int, reason: str) -> Tuple
     return file, text
 
 
+_DELETED_PROFILE_RE = re.compile(
+    r"^(?P<indent>\s*)// (?P<line>.*?)  // disabled by cs2-autoconfig: "
+    r"profile (?P<file>\S+) deleted\s*$"
+)
+
+
+def rewire_restored_profiles(result: ScanResult) -> List[Tuple[str, str]]:
+    """Turn a deleted profile's switch key back on once its file is back.
+
+    Deleting a profile comments out the alias that execs it (``disable_line``).
+    If the file later comes back -- copied in by hand, re-imported, put back
+    some other way than restoring that exact backup -- the alias stays
+    commented out, and any key or toggle still calling it prints "Unknown
+    command" in game. Only lines this app disabled for that one reason are
+    touched, only when the profile is in the scan again, and only when the
+    line still names that file. Returns ``(file, new_text)`` per changed file.
+    """
+    present = {c.relative.replace("\\", "/").lower() for c in result.files.values()}
+    changes: List[Tuple[str, str]] = []
+    for config in result.files.values():
+        if not config.is_commands:
+            continue
+        raw = config.path.read_bytes().decode(config.document.encoding, errors="replace")
+        if "disabled by cs2-autoconfig: profile" not in raw:
+            continue
+        lines = raw.splitlines()
+        changed = False
+        for index, text in enumerate(lines):
+            match = _DELETED_PROFILE_RE.match(text)
+            if not match:
+                continue
+            target = match.group("file").replace("\\", "/")
+            if target.lower() not in present or target not in match.group("line"):
+                continue
+            lines[index] = match.group("indent") + match.group("line")
+            changed = True
+        if changed:
+            newline = config.document.newline
+            changes.append((config.relative, newline.join(lines) + (
+                newline if config.document.trailing_newline else "")))
+    return changes
+
+
 def layout_switch_path(profile_file: str) -> str:
     """Where the generated switch file for ``profile_file`` lives.
 

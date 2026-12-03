@@ -4,6 +4,12 @@
 | --- | --- | --- |
 | Close launched apps when app closes | Quitting the app (tray Quit, crash or kill) closes the programs it started this run: Crosshair X, FACEIT, FACEIT Anti-Cheat, companions. FACEIT waits until CS2 is closed. Local commit on `claude/project-thread-baakja` (base 2e7ddcf, v1.27.5). 7 new tests pass; related modules no new failures | Owner GUPDATE to push and open the PR; owner check on the home PC |
 
+# Unknown command !5v5 / !warmup (Claude, 2026-12-03)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Fix unknown command 5v5 in CS2 | App now turns a deleted profile's switch alias back on when the file is back (scan, backed up). Local commit on `claude/project-thread-f3n7fz` (base 2e7ddcf, v1.27.5). test_cfg + test_mapconfig 157 passed | Owner GUPDATE to push and open the PR; owner OK to fix alias.vcfg now by hand |
+
 # Crosshair X display mode (Claude, 2026-12-03)
 
 | Task | State | Next step |
