@@ -213,3 +213,9 @@
 
 - Owner kept getting asked about "Player teamplayedlast" after games. Branch `claude/project-thread-rg7kn3` from main cdf8140 (v1.27.3). Files: cs2cfg/gamewatch.py (new `is_noise`, game-managed in-game values: player_teamplayedlast, ui_playsettings_*, ui_vanitysetting_*, news/popup/backdrop/deepstats values), cs2cfg/history.py (old saved findings filtered too), tests.
 - Checks: test_history, test_gamewatch, test_gamewatch_auto 40 passed. Local only; push and PR wait for GUPDATE.
+
+## 2026-12-03 | XHAIR-DISPLAY-001 | Claude -> Codex
+
+- Owner asked for Crosshair X's display mode and screen choice in our app. Branch `claude/project-thread-a27apf` from main 0218bea (v1.27.4). Files: cs2cfg/crosshairx.py (display_summary, screens, stop, apply_display), cs2cfg/webui.py (/api/crosshairx/display, /display/set), cs2cfg/web/index.html (Crosshair X card), tools/check_apps_tiles.cjs (stub), tests/test_crosshairx_display.py.
+- Writes `selectedDisplayMode` (0 simple overlay, 1 Game Bar) and, for the screen, `last_target` -1 plus `last_target_fingerprint` (bounds in scaled units + scaleFactor), matching Crosshair X 's own resolveTargetDisplay fallback. Closes Crosshair X before writing and restarts it.
+- Checks: new tests 7 passed; crosshairx tests unchanged (4 known Linux errors); Apps browser check 108 passed. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.

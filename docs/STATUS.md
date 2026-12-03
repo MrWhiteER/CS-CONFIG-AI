@@ -1,3 +1,9 @@
+# Crosshair X display mode (Claude, 2026-12-03)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Add crosshair display mode setting | Apps > Crosshair X card picks Simple overlay or Game Bar widget, and the screen for Simple overlay; written to Crosshair X's own settings file (restarts it if running). Local commit on `claude/project-thread-a27apf` (base 0218bea, v1.27.4). 7 new tests pass; Apps browser check 108 passed | Owner GUPDATE to push and open the PR; owner check on the home PC |
+
 # Bug sweep (Claude, 2026-12-03)
 
 | Task | State | Next step |

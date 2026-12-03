@@ -748,6 +748,16 @@
   .xh-opt b { font-weight: 500; color: var(--ink); }
   .xh-opt .sub2 { display: block; margin-top: 3px; line-height: 1.45; }
 
+  /* How Crosshair X shows in the game, and on which screen. */
+  .xh-disp { margin: 12px 0 4px; padding: 12px; border: 1px solid var(--line);
+    border-radius: 11px; background: var(--bg-2); display: grid; gap: 12px; }
+  .xh-disp h4 { margin: 0; font-size: 12.5px; font-weight: 650; color: var(--ink); }
+  .xh-disp .sub2 { display: block; margin: 2px 0 8px; }
+  .xh-disp .xh-screen { padding-left: 12px; border-left: 2px solid var(--line); }
+  .xh-disp .xh-screen.off { opacity: .55; }
+  .xh-disp .seg button:disabled { cursor: default; }
+  .xh-disp .xh-note { margin: 0; font-size: 11px; color: var(--muted); }
+
   /* Whether it is up, said as a state rather than a sentence. */
   .xh-live {
     display: inline-flex; align-items: center; gap: 6px;
@@ -13725,9 +13735,79 @@ function renderCrosshairX() {
       "about them." +
     "</p>";
   box.insertAdjacentHTML('beforeend','<div class="actions"><button class="btn small" data-app-launch="gamebar">Wake overlay ↗</button><span class="sub">Opens Game Bar. Enable your Crosshair X widget there.</span></div>');
+  const rules = box.querySelector('.xh-rules');
+  if (rules) rules.insertAdjacentHTML('beforebegin', '<div class="xh-disp" id="xhair-disp"></div>');
+  paintCrosshairDisplay();
+  if (!xhairDisp) loadCrosshairDisplay();
   paintCrosshairLive();
   paintAppTiles();
 }
+
+/* Display mode and screen (Edy, Dec 3).
+
+   Crosshair X can draw its crosshair two ways: a simple overlay window on
+   top of the screen, or its Xbox Game Bar widget. The simple overlay also
+   takes a screen. Both live in Crosshair X's own settings file; changing
+   them closes Crosshair X, saves, and starts it again if it was running. */
+let xhairDisp = null, xhairDispBusy = false;
+const XH_MODES = [
+  ['overlay', 'Simple overlay', 'Drawn on top of the screen. Best with borderless or windowed CS2.'],
+  ['gamebar', 'Game Bar widget', 'Drawn by its Xbox Game Bar widget. Also works in full screen. Pin the widget once with Win+G.'],
+];
+
+async function loadCrosshairDisplay() {
+  try { xhairDisp = await api('/api/crosshairx/display', {}); }
+  catch (err) { xhairDisp = {known: false, screens: [], error: String(err && err.message || err)}; }
+  paintCrosshairDisplay();
+}
+
+function paintCrosshairDisplay() {
+  const box = $('xhair-disp');
+  if (!box) return;
+  const d = xhairDisp;
+  if (!d) { box.innerHTML = '<p class="xh-note">Reading Crosshair X settings…</p>'; return; }
+  if (!d.known) {
+    box.innerHTML = '<p class="xh-note">Open Crosshair X once so it saves its settings, then the display mode and screen can be picked here.</p>';
+    return;
+  }
+  const busy = xhairDispBusy ? ' disabled' : '';
+  const modes = XH_MODES.map(([id, name, what]) =>
+    '<button type="button" data-xh-mode="' + id + '" aria-pressed="' + (d.mode === id) + '"' + busy + '>' +
+    '<strong>' + name + '</strong><span>' + what + '</span></button>').join('');
+  const other = d.mode === 'overwolf' ? '<p class="xh-note">Crosshair X is set to its Overwolf mode. Pick one above to switch.</p>' : '';
+  const overlay = d.mode === 'overlay';
+  const screens = (d.screens || []).map(sc =>
+    '<button type="button" data-xh-screen="' + esc(sc.id) + '" aria-pressed="' + (d.screen === sc.id) + '"' +
+    (overlay && !xhairDispBusy ? '' : ' disabled') + '>' +
+    '<strong>Screen ' + sc.number + (sc.primary ? ' (main)' : '') + '</strong>' +
+    '<span>' + sc.width + ' × ' + sc.height + (sc.refresh ? ' at ' + sc.refresh + ' Hz' : '') + '</span></button>').join('');
+  box.innerHTML =
+    '<div><h4>Display mode</h4><span class="sub2">How the crosshair is shown in the game.</span>' +
+      '<div class="seg">' + modes + '</div>' + other + '</div>' +
+    '<div class="xh-screen' + (overlay ? '' : ' off') + '"><h4>Screen</h4>' +
+      '<span class="sub2">' + (overlay ? 'Which monitor shows the crosshair.'
+        : 'Only used with Simple overlay. Game Bar shows it where the game is.') + '</span>' +
+      (screens ? '<div class="seg">' + screens + '</div>' : '<p class="xh-note">No screens found.</p>') + '</div>' +
+    (xhairData && xhairData.running ? '<p class="xh-note">Changing these restarts Crosshair X.</p>' : '');
+}
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('#xhair-disp [data-xh-mode], #xhair-disp [data-xh-screen]');
+  if (!b || b.disabled || xhairDispBusy || b.getAttribute('aria-pressed') === 'true') return;
+  const body = b.dataset.xhMode ? {mode: b.dataset.xhMode} : {screen: b.dataset.xhScreen};
+  xhairDispBusy = true;
+  paintCrosshairDisplay();
+  try {
+    const r = await api('/api/crosshairx/display/set', body);
+    if (r.ok) {
+      xhairDisp = r;
+      status(body.mode ? 'Crosshair X display mode changed' + (r.restarted ? ' and restarted.' : '.')
+                       : 'Crosshair X screen changed' + (r.restarted ? ' and restarted.' : '.'));
+    } else status(r.error || 'Could not change Crosshair X.', true);
+  } catch (err) { status(String(err && err.message || err), true); }
+  xhairDispBusy = false;
+  paintCrosshairDisplay();
+});
 
 /* The two parts of the card that are only true for this second.
 

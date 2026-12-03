@@ -5687,6 +5687,29 @@ def _crosshairx_start(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     return crosshairx.start()
 
 
+def _crosshairx_display(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
+    """Crosshair X's display mode and screen, and the screens there are."""
+    from . import crosshairx
+
+    return {"ok": True, **crosshairx.display_summary()}
+
+
+def _crosshairx_display_set(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Change Crosshair X's display mode or screen (restarts it if it is up)."""
+    from . import crosshairx
+
+    mode = body.get("mode")
+    screen = body.get("screen")
+    if mode is None and screen is None:
+        return {"ok": False, "error": "nothing to change"}
+    done = crosshairx.apply_display(
+        mode=str(mode) if mode is not None else None,
+        screen=str(screen) if screen is not None else None)
+    if done.get("ok"):
+        done.update(crosshairx.display_summary())
+    return done
+
+
 def _companions(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     """Every companion this account has added, and whether each is running."""
     from . import companions, profiles
@@ -7085,6 +7108,8 @@ def make_handler(state: State):
         "/api/wingraphics/apply": _win_graphics_apply,
         "/api/crosshairx": _crosshairx,
         "/api/crosshairx/start": _crosshairx_start,
+        "/api/crosshairx/display": _crosshairx_display,
+        "/api/crosshairx/display/set": _crosshairx_display_set,
         "/api/companions": _companions,
         "/api/inventory": _inventory,
         "/api/inventory/inspect": _inventory_inspect,
