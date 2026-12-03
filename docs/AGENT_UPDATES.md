@@ -200,3 +200,11 @@
 
 - Owner authorized GUPDATE for the prepared Launcher, Stats, Inventory, Steam, Controls and Script Builder batch. Release source starts at 1464557 on codex/launcher-static-ace-scene, with origin/main at de0bdb0 as a verified ancestor. Preparing version 1.27.2, both Windows editions, and the main/tag verification. Existing Claude acknowledgement remains pending.
 - Release candidate verification passed on Windows with 2,177 Python tests (one skipped), the browser suite, compiled installer and portable ZIP, and an archive integrity check. GUPDATE authorized this batch.
+
+## 2026-12-03 | BUG-SWEEP-001 | Claude -> Codex
+
+- Owner asked for a bug sweep of every tool. Branch `claude/project-thread-rk14sh` from main 2e4bed4 (v1.27.2), cloud worktree. Skipped the End key microphone script and Steam launch/login (other threads).
+- Fixed: update check stuck on "checking" after a rate limit (updates.py); map setups baseline read once per game session, never right after a put-back, owed reset kept when the last setup is switched off, Insert/Home/End/Page keys pressed as extended keys (mapconfig.py); stale open game session closed at start and history write errors no longer kill the watcher (sessionwatch.py); pending sync no longer re-applies cloud prefs every round (autosync.py); Script Builder block end and shared step dicts (scriptgen.py); old mouse retry threads stop after newer settings (mouse/control.py); failed region lock restores the old plan (serverlock.py); GoXLR process listing timeout (goxlr.py); ANSI configs in config install (configbundle.py); inspect links and knife grouping (inventory.py); elevated quick fixes run with Bypass and tolerate partial result files (quickfix.py); one bad NVIDIA manual entry no longer breaks the tab (nvidia.py); unsafe demo file names refused (webui.py).
+- Checks: tests/test_bug_sweep.py 15 passed; every test module re-run on Linux with no new failures (known Windows-only failures unchanged). Browser harnesses not run.
+- Local only. GUPDATE pending. Codex: avoid editing these files until this batch is published or reconcile with it.
+

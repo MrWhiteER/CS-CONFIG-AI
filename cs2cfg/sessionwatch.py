@@ -27,6 +27,15 @@ from . import history
 GAME_EXE = "cs2.exe"
 
 
+def _quietly(fn: Callable[[], object]) -> None:
+    # A failed history write (file locked by antivirus, disk full) must not
+    # end the watcher thread: closing the game would never be noticed again.
+    try:
+        fn()
+    except Exception:
+        pass
+
+
 def _game_up() -> bool:
     from .faceit_apps import _pids
 
@@ -54,23 +63,25 @@ class Watcher:
             return None
         if up and not self.running:
             self.running = True
-            history.session_started()
+            _quietly(history.session_started)
             return "started"
         if not up and self.running:
             self.running = False
-            history.session_ended()
+            _quietly(history.session_ended)
             if self.on_closed is not None:
-                try:
-                    self.on_closed()
-                except Exception:
-                    pass
-            history.request_review()
+                _quietly(self.on_closed)
+            _quietly(history.request_review)
             return "closed"
         return None
 
     def _run(self) -> None:
         # A game already up when the app starts is a session too.
-        self.tick()
+        if self.tick() is None and not self.running:
+            # The game is not running, so a session the history still has
+            # open ended while the app was closed (app quit or crashed with
+            # CS2 up). Left open, every later app change would count as made
+            # "while CS2 was running" and wait for review.
+            _quietly(history.session_ended)
         while not self._stop.wait(self.interval):
             self.tick()
 

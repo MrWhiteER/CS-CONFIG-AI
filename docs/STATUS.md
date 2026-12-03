@@ -1,3 +1,11 @@
+# Bug sweep (Claude, 2026-12-03)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Find and fix bugs across all tools | 17 fixes plus 15 regression tests, local commit on `claude/project-thread-rk14sh` (base 2e4bed4, v1.27.2). Module tests show no new failures; Linux-only failures unchanged | Owner GUPDATE to push and open the PR; in-game checks on the home PC |
+
+Not fixed, reported for follow-up: launcher stretch restore on failed or `--no-wait` launch (left for the Steam launch thread), lineup picture key kept bound after an aborted session, RGB sync double thread on slow providers, NVIDIA preset compare, private inventory retry timing, map put-back for keys with no known normal bind.
+
 # Current batch
 
 | Task | State | Next step |

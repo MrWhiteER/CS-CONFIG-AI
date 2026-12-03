@@ -186,7 +186,7 @@ class Discovery(Isolated):
                  stdout='"GoXLR App.exe","123","Console"\n"Other.exe","1","Console"')) as run:
             self.assertIn("goxlr app.exe", goxlr._processes())
         self.assertEqual(run.call_args.args[0], ["tasklist", "/FO", "CSV", "/NH"])
-        self.assertEqual(run.call_args.kwargs["timeout"], goxlr.TIMEOUT)
+        self.assertEqual(run.call_args.kwargs["timeout"], goxlr.PROCESS_TIMEOUT)
         self.assertEqual(run.call_args.kwargs["creationflags"], 0x08000000)
 
     def test_process_timeout_is_empty(self):

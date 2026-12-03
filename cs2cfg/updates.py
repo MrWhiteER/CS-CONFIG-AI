@@ -702,8 +702,15 @@ class Checker:
             with self._lock:
                 self._rate = exc.rate
                 self._checked = time.time()
-            self._set(state=IDLE if self._latest is None else self._state,
-                      error=str(exc))
+            # The state was set to CHECKING above; put back what the known
+            # release says, or the panel sits on "checking" and no download
+            # starts until a later check gets through.
+            latest = self._latest
+            if latest is None or not is_newer(latest.version, self.current):
+                state = IDLE
+            else:
+                state = READY if is_ready(latest) else AVAILABLE
+            self._set(state=state, error=str(exc))
             return
         except Exception as exc:                      # network, DNS, refusal
             self._set(state=ERROR, error=str(exc), checked=time.time())

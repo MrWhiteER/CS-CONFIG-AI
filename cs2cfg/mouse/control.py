@@ -62,6 +62,9 @@ class MouseControl:
         self.problem = ""
         self.retries, self.retry_every = 10, 30.0
         self._wake = threading.Event()   # set only by tests, to skip waiting
+        # Bumped by every apply: a background retry started for older
+        # settings stops instead of putting the old speed back later.
+        self._generation = 0
 
     def _each(self):
         for brand in self._brands():
@@ -81,6 +84,7 @@ class MouseControl:
 
     def apply(self, settings: Mapping[str, Any]) -> List[Reading]:
         """Put the chosen speed and rate on every mouse found. 0 = leave it."""
+        self._generation += 1
         dpi = settings.get("mouse_dpi") or None
         poll = settings.get("mouse_poll") or None
         with self._lock:
@@ -107,17 +111,24 @@ class MouseControl:
 
     def apply_later(self, settings: Mapping[str, Any]) -> None:
         """Apply in the background (app start, after a cloud pull)."""
+        self._generation += 1
+        mine = self._generation
         if not (settings.get("mouse_dpi") or settings.get("mouse_poll")):
             return
+        settings = dict(settings)
 
         def run():
             # A wireless mouse that is asleep, or a receiver Windows is still
             # setting up, doesn't answer at first: try again for a few minutes.
+            nonlocal mine
             for attempt in range(self.retries):
+                if mine != self._generation:
+                    return      # newer settings were applied since
                 try:
                     mice = self.apply(settings)
                 except Exception:
                     mice = []   # a mouse is never worth crashing over
+                mine = self._generation     # this round's own apply
                 if mice and all(_took(m, settings) for m in mice):
                     return
                 if attempt + 1 < self.retries:

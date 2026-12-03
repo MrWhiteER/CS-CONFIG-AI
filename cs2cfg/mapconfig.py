@@ -91,6 +91,9 @@ def update(changes: Dict[str, Any]) -> Dict[str, Any]:
     with _STATE_LOCK:
         data = load()
         data.update(changes)
+        if changes.get("needs_reset") is False:
+            # Nothing owed any more: setups kept only for their put-back go.
+            data["setups"] = [s for s in data["setups"] if not s.get("retired")]
         save(data)
         return data
 
@@ -124,7 +127,12 @@ def setups_for(data: Dict[str, Any], result: Optional[cfgscan.ScanResult]) -> Li
     for setup in data.get("setups", []):
         real = files.get(str(setup.get("file", "")).lower())
         if real:
-            out.append({"file": real, "maps": [str(m).lower() for m in setup.get("maps") or []]})
+            item = {"file": real, "maps": [str(m).lower() for m in setup.get("maps") or []]}
+            if setup.get("retired"):
+                # Switched off while a put-back was still owed: it no longer
+                # counts on any map, but what it changed is still put back.
+                item["retired"] = True
+            out.append(item)
     return out
 
 
@@ -136,6 +144,8 @@ def belongs(setups: List[Dict[str, Any]], map_id: Optional[str]) -> bool:
 
     wanted = maps.canonical(map_id).lower()
     for setup in setups:
+        if setup.get("retired"):
+            continue
         picked = setup.get("maps") or []
         if not picked or wanted in {maps.canonical(m).lower() for m in picked}:
             return True
@@ -386,6 +396,10 @@ def _virtual_key(binding: str) -> Optional[int]:
     return None
 
 
+_EXTENDED_VKS = frozenset({0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28,
+                           0x2D, 0x2E})
+
+
 def press_key(binding: str) -> bool:
     """Press and let go of one key, the way the keyboard would. Windows only."""
     import sys
@@ -405,6 +419,11 @@ def press_key(binding: str) -> bool:
     user32.MapVirtualKeyW.restype = wintypes.UINT
     scan = user32.MapVirtualKeyW(vk, 0)
     scancode_flag, up_flag = 0x0008, 0x0002
+    # Insert/Home/Page Up/Delete/End/Page Down and the arrows share their
+    # scancodes with the number pad; without the extended flag the game reads
+    # numpad 0, numpad 7 ... and the apply key is never pressed.
+    if vk in _EXTENDED_VKS:
+        scancode_flag |= 0x0001
     events = []
     for up in (False, True):
         item = _Input(type=1)
@@ -448,6 +467,10 @@ class MapWatch:
         self.in_menu = False
         self.last_press = 0.0
         self.last_event = ""
+        # The normal baseline is read from CS2's saved files once per game
+        # session: they only change when the game closes, and right after a
+        # put-back they still hold the practice binds saved at the last quit.
+        self._captured = False
         self._lock = threading.Lock()
 
     def _owed(self, value: Optional[bool] = None) -> bool:
@@ -463,7 +486,9 @@ class MapWatch:
             self.map_id = map_id
             self.in_menu = not map_id and str(player.get("activity") or "menu") == "menu"
             result = self.scan()
-            if not self.on_setup_map and not self._owed() and self.capture:
+            if (not self._captured and not self.on_setup_map
+                    and not self._owed() and self.capture):
+                self._captured = True
                 self.capture()
             setups = setups_for(load(), result)
             if not setups:
@@ -504,6 +529,7 @@ class MapWatch:
             missing = restore_missing(result)
             self.last_event = "partial_restore" if missing else "put_back"
             if not missing:
+                self._captured = True
                 self._owed(False)
 
     def game_closed(self) -> None:
@@ -512,6 +538,7 @@ class MapWatch:
             self.on_setup_map = False
             self.in_menu = False
             self.map_id = ""
+            self._captured = False
             self.refresh(self.scan())
 
     def status(self) -> Dict[str, Any]:
@@ -582,7 +609,7 @@ def summary(result: Optional[cfgscan.ScanResult]) -> Dict[str, Any]:
                 "name": _plain_name(relative),
                 "keys": sorted({keys.label(spelled) for spelled, _ in found["keys"].values()}),
                 "settings": len(found["settings"]),
-                "on": item is not None,
+                "on": item is not None and not item.get("retired"),
                 "maps": [{"id": m, "name": maps.display(m)} for m in (item or {}).get("maps", [])],
             })
     key = applynow.current_key(result) if result is not None else None
@@ -617,6 +644,10 @@ def set_setup(result: Optional[cfgscan.ScanResult], file: str, on: bool,
                 if mid and mid not in clean:
                     clean.append(mid)
             rest.append({"file": file, "maps": clean})
+        elif data.get("needs_reset"):
+            # Its keys may still be in the game (a quit on the practice map
+            # saves them). Keep it for the put-back, then drop it.
+            rest.append({"file": file, "maps": [], "retired": True})
         data["setups"] = rest
         if not rest:
             data["needs_reset"] = False
