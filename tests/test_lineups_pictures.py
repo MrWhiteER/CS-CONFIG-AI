@@ -30,7 +30,12 @@ class Pictures(unittest.TestCase):
         def bits(dc, bitmap, start, height, pixels, info, usage):
             ctypes.memmove(pixels,bytes([1,2,3,0,4,5,6,0]),8)
             return 1
+        def origin(hwnd, pointer):
+            value = ctypes.cast(pointer,ctypes.POINTER(w.POINT)).contents
+            value.x, value.y = 100, 50
+            return True
         user.GetWindowThreadProcessId.side_effect = pid
+        user.ClientToScreen.side_effect = origin
         user.GetClientRect.side_effect = rect
         user.GetDC.return_value = 10
         kernel.OpenProcess.return_value = 20
@@ -49,7 +54,11 @@ class Pictures(unittest.TestCase):
                              (2,1,bytes([3,2,1,255,6,5,4,255])))
         kernel.OpenProcess.assert_called_once_with(0x1000,False,42)
         kernel.CloseHandle.assert_called_once_with(20)
-        user.ReleaseDC.assert_called_once_with(123,10)
+        # Composed screen pixels at the game's client area, not the game's
+        # own window surface (DirectX keeps that one stale).
+        user.GetDC.assert_called_once_with(None)
+        gdi.BitBlt.assert_called_once_with(30,0,0,2,1,10,100,50,0x00CC0020)
+        user.ReleaseDC.assert_called_once_with(None,10)
         gdi.DeleteDC.assert_called_once_with(30)
         gdi.DeleteObject.assert_called_once_with(40)
 
@@ -61,7 +70,7 @@ class Pictures(unittest.TestCase):
         gdi.GetDIBits.assert_not_called()
         gdi.SelectObject.assert_called_with(30,50)
         gdi.DeleteObject.assert_called_once_with(40)
-        user.ReleaseDC.assert_called_once_with(123,10)
+        user.ReleaseDC.assert_called_once_with(None,10)
 
     def test_native_capture_rejects_focus_change(self):
         user,gdi,kernel = self.native_capture_apis()

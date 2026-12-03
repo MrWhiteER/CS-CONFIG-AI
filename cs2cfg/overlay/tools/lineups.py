@@ -40,7 +40,7 @@ def data(state, args=None):
             'picture_active': bool(session and session.active),
             'position': player_position(state),
             'position_notice': position_notice(state),
-            'creating': state.overlay.creating_session.snapshot() if getattr(state.overlay, 'creating_session', None) else None,
+            'creating': _creating_summary(state),
             'undo_available': bool(getattr(state.overlay, 'lineups_undo', None)),
             'notice': getattr(state.overlay, 'lineups_notice', '')}
 
@@ -82,6 +82,17 @@ def player_position(state):
                     'map': snapshot.get('map', {}).get('name', '').removeprefix('de_')}
         except (KeyError, ValueError, TypeError, AttributeError):
             return None
+
+
+def _creating_summary(state):
+    """The 1 Hz refresh carries no picture data; full pictures are sent once,
+    when the panel asks for them with the 'status' action after a new shot."""
+    session = getattr(state.overlay, 'creating_session', None)
+    if not session:
+        return None
+    snapshot = session.snapshot(frames=False)
+    snapshot.pop('frames', None)
+    return snapshot
 
 
 def position_notice(state):

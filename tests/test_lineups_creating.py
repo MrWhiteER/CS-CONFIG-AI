@@ -28,7 +28,8 @@ class CreatingPictures(unittest.TestCase):
         from pathlib import Path
         from cs2cfg.lineups.creating import CreatingSession, crop_frame
         frame = (4, 4, bytes(range(64)))
-        capture = Mock(return_value=frame)
+        shots = iter(range(1, 100))
+        capture = Mock(side_effect=lambda: (4, 4, bytes([next(shots)])*64))
         keys = []
         def factory(key, callback):
             handle = Mock()
@@ -41,7 +42,7 @@ class CreatingPictures(unittest.TestCase):
         capture.side_effect = OSError('failed')
         session.press()
         self.assertEqual(session.waiting, 'stand')
-        capture.side_effect = None
+        capture.side_effect = lambda: (4, 4, bytes([next(shots)])*64)
         session.press()
         self.assertEqual(session.waiting, 'aim')
         keys[0].close.assert_not_called()
@@ -74,7 +75,7 @@ class CreatingPictures(unittest.TestCase):
         service._settings.update(overlay_enabled=True, overlay_tools=['lineups'], overlay_lineups_create_key='F9')
         service.panel = Mock(visible=False)
         state = SimpleNamespace(overlay=service)
-        with patch.object(PictureHotkey, 'start'), patch.object(PictureHotkey, 'close'), patch('cs2cfg.overlay.hud.Hud') as hud, patch('cs2cfg.lineups.window_capture.capture_cs2', return_value=(2,2,bytes(range(16)))) as capture, patch('cs2cfg.launcher.launch_via_steam') as launch:
+        with patch.object(PictureHotkey, 'start'), patch.object(PictureHotkey, 'close'), patch('cs2cfg.overlay.hud.Hud') as hud, patch('cs2cfg.lineups.window_capture.capture_cs2', side_effect=[(2,2,bytes(range(16))),(2,2,bytes(range(1,17)))]) as capture, patch('cs2cfg.launcher.launch_via_steam') as launch:
             answer = creating(state, {'action':'start'})
             self.assertTrue(answer['active'])
             hud.assert_called_once_with(exclude_from_capture=True, register_hotkeys=False)
@@ -106,6 +107,49 @@ class PictureFixes(unittest.TestCase):
         self.assertEqual(second['frames']['aim'], first['frames']['aim'])
         session.cancel()
         self.assertFalse(session.snapshot()['review'])
+
+    def test_same_game_picture_twice_is_not_kept_as_aim(self):
+        from cs2cfg.lineups.creating import CreatingSession
+        stale = (1, 1, b'\x05'*4)
+        frames = iter([stale, stale, (1, 1, b'\x06'*4)])
+        session = CreatingSession(lambda: next(frames), hotkey=lambda k, c: Mock())
+        session.wait(); session.press()
+        session.press()
+        self.assertEqual(session.waiting, 'aim')
+        self.assertNotIn('aim', session.frames)
+        self.assertIn('did not change', session.text)
+        session.press()
+        review = session.snapshot()
+        self.assertTrue(review['review'])
+        self.assertNotEqual(review['frames']['stand'], review['frames']['aim'])
+
+    def test_panel_refresh_carries_no_picture_data(self):
+        from cs2cfg.lineups.creating import CreatingSession
+        from cs2cfg.overlay.tools.lineups import _creating_summary
+        frames = iter([(1, 1, b'\x01'*4), (1, 1, b'\x02'*4)])
+        session = CreatingSession(lambda: next(frames), hotkey=lambda k, c: Mock())
+        session.wait(); session.press(); session.press()
+        state = SimpleNamespace(overlay=SimpleNamespace(creating_session=session))
+        summary = _creating_summary(state)
+        self.assertTrue(summary['review'])
+        self.assertNotIn('frames', summary)
+        self.assertEqual(set(session.snapshot()['frames']), {'stand', 'aim'})
+        self.assertIsNone(_creating_summary(SimpleNamespace(overlay=SimpleNamespace(creating_session=None))))
+
+    def test_saved_pictures_are_read_once_until_changed(self):
+        import tempfile
+        from pathlib import Path
+        from cs2cfg.lineups import creating as module
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)/'lineups'/'pictures'/'a'
+            folder.mkdir(parents=True)
+            (folder/'stand.png').write_bytes(b'one')
+            row = {'pictures': {'stand': {'file': 'pictures/a/stand.png'}}}
+            first = module.pictures(row, directory)['stand']
+            with patch.object(Path, 'read_bytes', side_effect=AssertionError('read again')):
+                self.assertEqual(module.pictures(row, directory)['stand'], first)
+            (folder/'stand.png').write_bytes(b'second')
+            self.assertNotEqual(module.pictures(row, directory)['stand'], first)
 
     def test_save_problems_become_plain_notice(self):
         from cs2cfg.overlay.tools import lineups as tool

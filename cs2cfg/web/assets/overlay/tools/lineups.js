@@ -124,8 +124,15 @@
   dialog.querySelector('[data-position]').onclick=position;
   let shownShot=null,shownSession=null;const dropped=new Set();
   const removePictures=async()=>{if(shownSession)dropped.add(shownSession);dialog.querySelector('.lineup-review')?.remove();pictureEdits=null;shownShot=null;await call('creating',{action:'cancel'});dialog.querySelector('.lineup-editor-columns').hidden=false;dialog.querySelector('[data-create-note]').textContent='Pictures removed. Take pictures again or save without them.';};
-  root.updateLineupCapture=capture=>{
+  let fetchingShot=null;
+  root.updateLineupCapture=async capture=>{
    if(!capture?.review||dropped.has(capture.session)||(capture.session===shownSession&&capture.shot===shownShot))return;
+   // The 1 Hz refresh has no picture data; fetch the two pictures once per shot.
+   if(!capture.frames?.stand||!capture.frames?.aim){
+    const want=capture.session+':'+capture.shot;if(fetchingShot===want)return;fetchingShot=want;
+    try{capture=await call('creating',{action:'status'});}finally{fetchingShot=null;}
+    if(!capture?.review||!capture.frames?.stand||!capture.frames?.aim||dropped.has(capture.session)||(capture.session===shownSession&&capture.shot===shownShot))return;
+   }
    const replaced=shownShot!==null&&capture.session===shownSession;shownShot=capture.shot;shownSession=capture.session;dialog.querySelector('.lineup-review')?.remove();
    pictureEdits={stand:replaced&&pictureEdits?pictureEdits.stand:{crop:[0,0,1,1],marker:[.5,.5]},aim:replaced&&pictureEdits?pictureEdits.aim:{crop:[0,0,1,1],marker:[.5,.5]}};
    const review=document.createElement('section');review.className='lineup-review';
