@@ -1,5 +1,6 @@
 """Two player-triggered pictures. No game configuration or game input."""
 import base64
+import functools
 import math
 import threading
 import uuid
@@ -131,6 +132,11 @@ class CreatingSession:
                 return
             if self.waiting != kind:
                 return
+            other = self.frames.get('aim' if kind == 'stand' else 'stand')
+            if other is not None and other == frame:
+                self.text = 'The game picture did not change. Keep CS2 visible and press ' + self.key + ' again.'
+                self.changed()
+                return
             self.frames[kind] = frame
             self.previews.pop(kind, None)
             self.shot += 1
@@ -143,15 +149,15 @@ class CreatingSession:
                 self.text = 'Review both pictures. Crop removes the game HUD.'
         self.changed()
 
-    def snapshot(self):
+    def snapshot(self, frames=True):
         with self.lock:
-            if not self.active:
+            if frames and not self.active:
                 for kind,frame in self.frames.items():
                     if kind not in self.previews:
                         self.previews[kind] = 'data:image/png;base64,'+base64.b64encode(png(*frame)).decode('ascii')
             return {'active':self.active, 'text':self.text,
                     'review':bool(not self.active and len(self.frames)==2), 'shot':self.shot, 'session':self.id,
-                    'frames':dict(self.previews) if not self.active else {}}
+                    'frames':dict(self.previews) if frames and not self.active else {}}
 
     def cancel(self):
         # Release outside the lock so an in-flight key callback can finish.
@@ -194,8 +200,16 @@ def pictures(row, root):
         path = (Path(root)/'lineups'/item.get('file','')).resolve()
         if folder not in path.parents or not path.is_file():
             continue
-        result[kind] = 'data:image/png;base64,'+base64.b64encode(path.read_bytes()).decode('ascii')
+        stat = path.stat()
+        result[kind] = _data_url(str(path), stat.st_mtime_ns, stat.st_size)
     return result
+
+
+@functools.lru_cache(maxsize=64)
+def _data_url(path, modified, size):
+    # Keyed by change time and size, so the 1 Hz panel refresh stops re-reading
+    # and re-encoding every saved picture.
+    return 'data:image/png;base64,'+base64.b64encode(Path(path).read_bytes()).decode('ascii')
 
 
 def builtin_metadata(key, root):

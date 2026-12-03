@@ -1,6 +1,9 @@
 """External GDI capture for player-triggered practice pictures.
 
-No game memory, input, hooks or injection. DirectX may return a blank frame;
+No game memory, input, hooks or injection. Pixels come from the composed
+screen over the CS2 client area: a DirectX flip-model window's own DC keeps
+returning one stale frame, so every picture looked the same. Windows marked
+exclude-from-capture (the picture status) stay out. DirectX may return a blank frame;
 that is a capture failure, not a successful cached picture. Foreground window
 and process identity must still match after copying. Offline provenance and
 GSI readiness must be established by the caller before invoking this backend.
@@ -37,6 +40,7 @@ def capture_cs2():
     foreground = bind(user, 'GetForegroundWindow', w.HWND)
     iconic = bind(user, 'IsIconic', w.BOOL, w.HWND)
     rect_for = bind(user, 'GetClientRect', w.BOOL, w.HWND, ctypes.POINTER(w.RECT))
+    to_screen = bind(user, 'ClientToScreen', w.BOOL, w.HWND, ctypes.POINTER(w.POINT))
     pid_for = bind(user, 'GetWindowThreadProcessId', w.DWORD, w.HWND, ctypes.POINTER(w.DWORD))
     open_process = bind(kernel, 'OpenProcess', w.HANDLE, w.DWORD, w.BOOL, w.DWORD)
     image_name = bind(kernel, 'QueryFullProcessImageNameW', w.BOOL, w.HANDLE,
@@ -75,9 +79,12 @@ def capture_cs2():
     width, height = rect.right - rect.left, rect.bottom - rect.top
     if not 1 <= width <= 4096 or not 1 <= height <= 4096:
         raise OSError('The picture size is unavailable')
+    origin = w.POINT(0, 0)
+    if not to_screen(hwnd, ctypes.byref(origin)):
+        raise OSError('The picture size is unavailable')
     source = target = bitmap = old = None
     try:
-        source = get_dc(hwnd)
+        source = get_dc(None)
         target = compatible_dc(source) if source else None
         bitmap = bitmap_for(source, width, height) if target else None
         if not bitmap:
@@ -86,7 +93,7 @@ def capture_cs2():
         if not old or old == ctypes.c_void_p(-1).value:
             old = None
             raise OSError('The game picture is unavailable')
-        if not blit(target, 0, 0, width, height, source, 0, 0, 0x00CC0020):
+        if not blit(target, 0, 0, width, height, source, origin.x, origin.y, 0x00CC0020):
             raise OSError('The game picture is unavailable')
         select(target, old)
         old = None
@@ -114,7 +121,7 @@ def capture_cs2():
         if target:
             delete_dc(target)
         if source:
-            release(hwnd, source)
+            release(None, source)
 
 
 def process_started(hwnd):
