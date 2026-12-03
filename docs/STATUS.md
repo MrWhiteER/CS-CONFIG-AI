@@ -1,3 +1,9 @@
+# Unknown command !5v5 / !warmup (Claude, 2026-12-03)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Fix unknown command 5v5 in CS2 | App now turns a deleted profile's switch alias back on when the file is back (scan, backed up). Local commit on `claude/project-thread-f3n7fz` (base 2e7ddcf, v1.27.5). test_cfg + test_mapconfig 157 passed | Owner GUPDATE to push and open the PR; owner OK to fix alias.vcfg now by hand |
+
 # Crosshair X display mode (Claude, 2026-12-03)
 
 | Task | State | Next step |
