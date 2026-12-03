@@ -395,3 +395,198 @@ def wake_overlay(
     windowmod.nudge_focus(target.hwnd)
     notes.append("refocused the game")
     return {"ok": True, "detail": "; ".join(notes)}
+
+
+# ---------------------------------------------------------------------------
+# How it shows in the game, and on which screen
+# ---------------------------------------------------------------------------
+
+# Crosshair X keeps its choices in one JSON file in the user's Roaming
+# folder. Two of them are set from here, on request, because both decide
+# whether the crosshair is visible in CS2 at all:
+#
+# * ``selectedDisplayMode``: 0 simple overlay (a window on top of the
+#   screen), 1 Game Bar (its Xbox Game Bar widget, which also works over
+#   exclusive full screen), 2 Overwolf. Read from its own code
+#   (``DISPLAY_MODES``); Overwolf is shown when set but not offered, since it
+#   needs Crosshair X's Overwolf edition.
+# * the screen, for simple overlay only. It keeps ``last_target`` (an
+#   Electron display id nothing else can compute) and a fingerprint of that
+#   screen's bounds and scale. When the id matches no screen it falls back to
+#   the fingerprint: exact bounds first, then a unique size-and-scale match.
+#   So a screen is chosen here by writing an id that cannot match and the
+#   fingerprint of the wanted screen.
+#
+# It holds the file in memory while running and writes it back on its own
+# schedule, so it is closed before the write and started again after.
+
+PREFS_NAME = "crosshairx-user-preferences.json"
+MODE_KEY = "selectedDisplayMode"
+MODES = {0: "overlay", 1: "gamebar", 2: "overwolf"}
+MODE_IDS = {v: k for k, v in MODES.items()}
+NO_MATCH_ID = -1
+STOP_TIMEOUT = 10.0
+
+
+def prefs_path() -> Optional[Path]:
+    import os
+
+    base = os.environ.get("APPDATA")
+    return Path(base) / "CrosshairX" / PREFS_NAME if base else None
+
+
+def _read_prefs(path: Optional[Path]) -> Optional[Dict[str, Any]]:
+    import json
+
+    if path is None or not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _scale_of(x: int, y: int) -> float:
+    """Windows' scale for the screen holding this physical point."""
+    try:
+        user32 = ctypes.WinDLL("user32")
+        shcore = ctypes.WinDLL("shcore")
+    except (OSError, AttributeError):
+        return 1.0
+    old = None
+    try:
+        # Per-monitor aware for this call only; otherwise Windows reports 96.
+        user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+        user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        old = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))
+        user32.MonitorFromPoint.restype = ctypes.c_void_p
+        user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+        mon = user32.MonitorFromPoint(wintypes.POINT(x, y), 2)
+        dx, dy = wintypes.UINT(), wintypes.UINT()
+        if shcore.GetDpiForMonitor(ctypes.c_void_p(mon), 0,
+                                   ctypes.byref(dx), ctypes.byref(dy)) != 0:
+            return 1.0
+        return round(dx.value / 96.0, 2) or 1.0
+    except (OSError, AttributeError):
+        return 1.0
+    finally:
+        if old:
+            user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(old))
+
+
+def screens() -> List[Dict[str, Any]]:
+    """Every screen on the desktop, with the bounds Crosshair X compares."""
+    from . import displays
+
+    out: List[Dict[str, Any]] = []
+    if displays._user32 is None:
+        return out
+    for n, d in enumerate(displays.list_displays(), 1):
+        mode = displays.DEVMODEW()
+        mode.dmSize = ctypes.sizeof(displays.DEVMODEW)
+        if not displays._user32.EnumDisplaySettingsW(
+                d.device, displays.ENUM_CURRENT_SETTINGS, ctypes.byref(mode)):
+            continue
+        x, y = mode.dmPositionX, mode.dmPositionY
+        w, h = mode.dmPelsWidth, mode.dmPelsHeight
+        scale = _scale_of(x + w // 2, y + h // 2)
+        out.append({"id": d.device, "number": n, "primary": d.primary,
+                    "width": w, "height": h, "refresh": mode.dmDisplayFrequency,
+                    "scale": scale,
+                    # Electron's bounds are in scaled units.
+                    "bounds": {"x": round(x / scale), "y": round(y / scale),
+                               "width": round(w / scale), "height": round(h / scale)}})
+    return out
+
+
+def _chosen_screen(prefs: Dict[str, Any], found: List[Dict[str, Any]]) -> str:
+    """Which of ``found`` Crosshair X will draw on, as best this can tell."""
+    fp = prefs.get("last_target_fingerprint")
+    if isinstance(fp, dict) and isinstance(fp.get("bounds"), dict):
+        b = fp["bounds"]
+        for s in found:
+            if all(s["bounds"].get(k) == b.get(k) for k in ("x", "y", "width", "height")):
+                return s["id"]
+        same = [s for s in found if s["bounds"]["width"] == b.get("width")
+                and s["bounds"]["height"] == b.get("height")
+                and s["scale"] == fp.get("scaleFactor")]
+        if len(same) == 1:
+            return same[0]["id"]
+    # No fingerprint: an id written by Crosshair X itself, or nothing yet. It
+    # falls back to the main screen when the id is unknown.
+    main = next((s for s in found if s["primary"]), None)
+    return main["id"] if main else ""
+
+
+def display_summary() -> Dict[str, Any]:
+    """The mode and screen it is set to, and the screens there are."""
+    path = prefs_path()
+    prefs = _read_prefs(path)
+    found = screens()
+    if prefs is None:
+        return {"known": False, "mode": "", "screen": "", "screens": found}
+    mode = MODES.get(prefs.get(MODE_KEY), "overlay")
+    return {"known": True, "mode": mode, "screen": _chosen_screen(prefs, found),
+            "screens": found}
+
+
+def stop(timeout: float = STOP_TIMEOUT) -> bool:
+    """Close Crosshair X and wait until it is gone. True once it is."""
+    global _RUNNING_SEEN
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    for force in (False, True):
+        args = ["taskkill", "/IM", EXE, "/T"] + (["/F"] if force else [])
+        try:
+            subprocess.run(args, capture_output=True, timeout=15, creationflags=flags)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        deadline = time.monotonic() + timeout / 2
+        while time.monotonic() < deadline:
+            if not _running_now():
+                _RUNNING_SEEN = (time.time(), False)
+                return True
+            time.sleep(0.25)
+    return False
+
+
+def apply_display(mode: Optional[str] = None, screen: Optional[str] = None,
+                  restart: bool = True) -> Dict[str, Any]:
+    """Set the display mode and/or the screen in Crosshair X's own file."""
+    import json
+    import os
+
+    if mode is not None and mode not in ("overlay", "gamebar"):
+        return {"ok": False, "error": "unknown display mode"}
+    path = prefs_path()
+    if _read_prefs(path) is None:
+        return {"ok": False, "error": f"{APP_NAME} has not saved its settings yet. "
+                                      "Open it once, then try again."}
+    target = None
+    if screen is not None:
+        target = next((s for s in screens() if s["id"] == screen), None)
+        if target is None:
+            return {"ok": False, "error": "that screen is not connected"}
+
+    was_up = _running_now()
+    if was_up and not stop():
+        return {"ok": False, "error": f"{APP_NAME} did not close, so nothing was changed"}
+
+    prefs = _read_prefs(path) or {}          # re-read: it saves on the way out
+    if mode is not None:
+        prefs[MODE_KEY] = MODE_IDS[mode]
+    if target is not None:
+        prefs["last_target"] = NO_MATCH_ID
+        prefs["last_target_fingerprint"] = {"bounds": dict(target["bounds"]),
+                                            "scaleFactor": target["scale"]}
+    tmp = path.with_name(path.name + ".cs2cfg-tmp")
+    try:
+        tmp.write_text(json.dumps(prefs, indent="\t", ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+    except OSError as exc:
+        return {"ok": False, "error": f"could not save {APP_NAME}'s settings: {exc}"}
+
+    restarted = False
+    if was_up and restart:
+        restarted = bool(start().get("ok"))
+    return {"ok": True, "restarted": restarted, "was_running": was_up}
