@@ -219,3 +219,9 @@
 - Owner asked for Crosshair X's display mode and screen choice in our app. Branch `claude/project-thread-a27apf` from main 0218bea (v1.27.4). Files: cs2cfg/crosshairx.py (display_summary, screens, stop, apply_display), cs2cfg/webui.py (/api/crosshairx/display, /display/set), cs2cfg/web/index.html (Crosshair X card), tools/check_apps_tiles.cjs (stub), tests/test_crosshairx_display.py.
 - Writes `selectedDisplayMode` (0 simple overlay, 1 Game Bar) and, for the screen, `last_target` -1 plus `last_target_fingerprint` (bounds in scaled units + scaleFactor), matching Crosshair X 's own resolveTargetDisplay fallback. Closes Crosshair X before writing and restarts it.
 - Checks: new tests 7 passed; crosshairx tests unchanged (4 known Linux errors); Apps browser check 108 passed. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
+
+## 2026-12-03 | RESTORED-PROFILE-KEYS-001 | Claude -> Codex
+
+- Owner saw "Unknown command: !5v5" (and !warmup) in CS2. Cause: on Nov 17 the lan, warmup and help profiles were deleted in the app, which commented out their aliases in tools/alias.vcfg; the files came back later but the aliases stayed off, so GM (F8) and !help failed.
+- Branch `claude/project-thread-f3n7fz` from main 2e7ddcf (v1.27.5). Files: cs2cfg/cfgscan.py (`rewire_restored_profiles`), cs2cfg/webui.py (`_cfg_scan` re-enables, backed up), tests/test_cfg.py.
+- Checks: test_cfg + test_mapconfig 157 passed; dry run on owner's real cfg copy re-enables !help, !5v5, !warmup. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.

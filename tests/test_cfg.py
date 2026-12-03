@@ -955,6 +955,32 @@ class TestLayoutProfiles(unittest.TestCase):
         with self.assertRaises(ValueError):
             cfgscan.disable_line(again, trigger["file"], trigger["line"], "test again")
 
+    def _disable_for_delete(self):
+        trigger = cfgscan.layout_profiles(self.result)[0]["trigger"]
+        _, text = cfgscan.disable_line(
+            self.result, trigger["file"], trigger["line"],
+            "profile mrwhiteer/lan/warmup.vcfg deleted")
+        config = next(c for c in self.result.files.values()
+                      if c.relative == trigger["file"])
+        config.path.write_text(text, encoding="utf-8")
+        return config
+
+    def test_restored_profile_gets_its_switch_key_back(self):
+        # Edy's "Unknown command: !warmup": the profile file came back after
+        # a delete, but its alias stayed commented out.
+        config = self._disable_for_delete()
+        changes = cfgscan.rewire_restored_profiles(self.rescan())
+        self.assertEqual([c[0] for c in changes], [config.relative])
+        self.assertIn('\nalias "!warmup" "exec mrwhiteer/lan/warmup.vcfg"',
+                      "\n" + changes[0][1])
+        self.assertNotIn("disabled by cs2-autoconfig", changes[0][1])
+
+    def test_still_deleted_profile_stays_switched_off(self):
+        self._disable_for_delete()
+        next(c for c in self.result.files.values()
+             if c.relative == "mrwhiteer/lan/warmup.vcfg").path.unlink()
+        self.assertEqual(cfgscan.rewire_restored_profiles(self.rescan()), [])
+
     def test_registry_tracks_created_and_hidden_profiles(self):
         layouts.mark_created(self.collection, "mrwhiteer/lan/new.vcfg")
         self.assertTrue(layouts.is_created(self.collection, "mrwhiteer/lan/new.vcfg"))
