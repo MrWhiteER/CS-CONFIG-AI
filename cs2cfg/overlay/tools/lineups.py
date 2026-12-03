@@ -89,10 +89,14 @@ def _card_settings(state):
     values = getattr(state.overlay, '_settings', {}) or {}
     return {'round_start': bool(values.get('overlay_lineups_round_start', True)),
             'place': values.get('overlay_lineups_card_place', 'top_left'),
-            'size': values.get('overlay_lineups_card_size', 'normal')}
+            'size': values.get('overlay_lineups_card_size', 'normal'),
+            'mark_size': values.get('overlay_lineups_mark_size', 'normal'),
+            'feet_icon': values.get('overlay_lineups_feet_icon', 'feet'),
+            'aim_icon': values.get('overlay_lineups_aim_icon', 'ring')}
 
 
-CARD_KEYS = ('overlay_lineups_round_start', 'overlay_lineups_card_place', 'overlay_lineups_card_size')
+CARD_KEYS = ('overlay_lineups_round_start', 'overlay_lineups_card_place', 'overlay_lineups_card_size',
+             'overlay_lineups_mark_size', 'overlay_lineups_feet_icon', 'overlay_lineups_aim_icon')
 
 
 def card(state, args=None):
@@ -101,7 +105,7 @@ def card(state, args=None):
     try:
         _overlay_settings(state, {k: v for k, v in (args or {}).items() if k in CARD_KEYS})
     except ValueError:
-        return {'ok': False, 'error': 'Choose a place and size from the list.'}
+        return {'ok': False, 'error': 'Choose an option from the list.'}
     return {'ok': True, 'card': _card_settings(state)}
 
 

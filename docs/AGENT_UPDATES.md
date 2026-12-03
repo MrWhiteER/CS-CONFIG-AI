@@ -238,3 +238,9 @@
 - Also: Save lineup was unclickable; panel.css generic `footer` (pointer-events:none) hit the editor footer. Scoped to `body>footer`, editor footer sets pointer-events:auto (tests/test_lineups_editor_css.py).
 - Checks: tests/test_lineups*.py 62 passed; the same 4 Windows-only failures as before the change. Browser/Windows harnesses not run. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
 
+## 2026-12-03 | LINEUP-CARD-001 | Claude -> Codex
+
+- LINEUP-PICTURES-001 released in v1.27.7 (PR 73, release 91a11d4).
+- Owner: round-start card always shows, cannot be moved, resized or turned off; pictures stretch on resize; wants resizable marks with icon choice and a zoomed close-up. Branch `claude/project-thread-hi31or` from 91a11d4. Files: cs2cfg/overlay/settings.py (card place/size, mark size/icons), cs2cfg/lineups/rounds.py (freezetime only), cs2cfg/overlay/service.py (`card_position`), cs2cfg/overlay/hud.py + pinned.py (`scale_bgra`, scaled card surface), cs2cfg/overlay/tools/lineups.py (`card` action), cs2cfg/profiles.py, lineups.js/.css, tests/test_lineups_rounds.py.
+- Checks: lineups/overlay/profiles modules on Linux with WinDLL shim: 1 known failure (also on base). Browser render checked. Native scaled card untested on Windows. Local only; push waits for GUPDATE. Delivery to Codex pending.
+

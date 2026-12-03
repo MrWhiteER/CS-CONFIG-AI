@@ -2,7 +2,8 @@
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Fix lineup stand and aim pictures | Save lineup could not be clicked: the panel's click-through bottom bar style also hit the editor's footer; fixed. Both pictures were the same: the game's own window surface returns a stale frame. Now copies the screen over the game area; same picture twice is refused. Review buttons froze because every 1 s refresh sent both full pictures; now sent once. Local commit on `claude/project-thread-hi31or` (base e46ebd6, v1.27.6), patch in project files `lineup-pictures/`. | Owner in-game check on home PC; GUPDATE |
+| Lineups round card and picture marks | Round card: on/off, place (6 spots), size (3) in the Lineups window; shows only at round buy time, not all warmup. Pictures keep their shape on resize; stand/aim marks resizable with icon choice; close-up beside each picture. Local on `claude/project-thread-hi31or` (base 91a11d4). | Owner GUPDATE; in-game check |
+| Fix lineup stand and aim pictures | Save lineup could not be clicked: the panel's click-through bottom bar style also hit the editor's footer; fixed. Both pictures were the same: the game's own window surface returns a stale frame. Now copies the screen over the game area; same picture twice is refused. Review buttons froze because every 1 s refresh sent both full pictures; now sent once. Local commit on `claude/project-thread-hi31or` (base e46ebd6, v1.27.6), patch in project files `lineup-pictures/`. | Released in v1.27.7 (91a11d4); owner in-game check |
 
 # Close launched apps on quit (Claude, 2026-12-03)
 

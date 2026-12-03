@@ -124,7 +124,13 @@ class RoundCardPlaceAndSize(unittest.TestCase):
         values = settings.read({'overlay_lineups_card_place': 'bottom_right', 'overlay_lineups_card_size': 'large'}, strict=True)
         self.assertEqual((values['overlay_lineups_card_place'], values['overlay_lineups_card_size']), ('bottom_right', 'large'))
         self.assertEqual(settings.read()['overlay_lineups_card_place'], 'top_left')
-        for bad in ({'overlay_lineups_card_place': 'centre'}, {'overlay_lineups_card_size': 3}):
+        marks = settings.read({'overlay_lineups_mark_size': 'large', 'overlay_lineups_feet_icon': 'pin',
+                               'overlay_lineups_aim_icon': 'crosshair'}, strict=True)
+        self.assertEqual((marks['overlay_lineups_mark_size'], marks['overlay_lineups_feet_icon'],
+                          marks['overlay_lineups_aim_icon']), ('large', 'pin', 'crosshair'))
+        self.assertEqual((settings.read()['overlay_lineups_feet_icon'], settings.read()['overlay_lineups_aim_icon']), ('feet', 'ring'))
+        for bad in ({'overlay_lineups_card_place': 'centre'}, {'overlay_lineups_card_size': 3},
+                    {'overlay_lineups_feet_icon': 'ring'}, {'overlay_lineups_mark_size': 'huge'}):
             with self.assertRaises(ValueError):
                 settings.read(bad, strict=True)
 
