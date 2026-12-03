@@ -231,3 +231,9 @@
 - Owner saw "Unknown command: !5v5" (and !warmup) in CS2. Cause: on Nov 17 the lan, warmup and help profiles were deleted in the app, which commented out their aliases in tools/alias.vcfg; the files came back later but the aliases stayed off, so GM (F8) and !help failed.
 - Branch `claude/project-thread-f3n7fz` from main 2e7ddcf (v1.27.5). Files: cs2cfg/cfgscan.py (`rewire_restored_profiles`), cs2cfg/webui.py (`_cfg_scan` re-enables, backed up), tests/test_cfg.py.
 - Checks: test_cfg + test_mapconfig 157 passed; dry run on owner's real cfg copy re-enables !help, !5v5, !warmup. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
+
+## 2026-12-03 | LINEUP-PICTURES-001 | Claude -> Codex
+
+- Owner: new lineup shows the same picture for stand and aim; review buttons do not respond. Branch `claude/project-thread-hi31or` from main e46ebd6 (v1.27.6). Files: cs2cfg/lineups/window_capture.py (screen DC at client origin instead of the game window DC), cs2cfg/lineups/creating.py (refuse identical stand/aim, `snapshot(frames=False)`, saved picture cache), cs2cfg/overlay/tools/lineups.py (refresh carries no frames), cs2cfg/web/assets/overlay/tools/lineups.js (fetch frames once per shot), tests.
+- Checks: tests/test_lineups*.py 60 passed; the same 4 Windows-only failures as before the change. Browser/Windows harnesses not run. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
+

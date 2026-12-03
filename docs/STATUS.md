@@ -1,3 +1,9 @@
+# Lineup stand and aim pictures (Claude, 2026-12-03)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Fix lineup stand and aim pictures | Both pictures were the same: the game's own window surface returns a stale frame. Now copies the screen over the game area; same picture twice is refused. Review buttons froze because every 1 s refresh sent both full pictures; now sent once. Local commit on `claude/project-thread-hi31or` (base e46ebd6, v1.27.6), patch in project files `lineup-pictures/`. | Owner in-game check on home PC; GUPDATE |
+
 # Close launched apps on quit (Claude, 2026-12-03)
 
 | Task | State | Next step |
