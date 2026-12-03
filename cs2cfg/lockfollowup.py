@@ -102,7 +102,7 @@ def run(action: str, region_ping: Optional[float] = None) -> Dict[str, Any]:
             steps.append(f"max matchmaking ping {max_ping} ms" if max_ping else "max matchmaking ping back to CS2's setting")
 
         if exe is not None and (was_running or action == "apply"):
-            subprocess.Popen([str(exe)], creationflags=0x08000000 if sys.platform == "win32" else 0)
+            launcher.open_through_shell("steam://open/main")
             steps.append("started Steam")
         return {"ok": True, "steps": steps, "max_ping": max_ping,
                 "detail": "Done for you: " + ", ".join(steps) + "." if steps else ""}

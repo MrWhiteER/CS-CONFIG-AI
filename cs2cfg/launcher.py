@@ -248,6 +248,40 @@ def run_url(extra: str = "") -> str:
     return f"{STEAM_RUN_URL}//{urllib.parse.quote(extra.strip())}"
 
 
+def open_through_shell(url: str) -> None:
+    """Hand a steam:// URL to Windows the way a desktop shortcut does.
+
+    Run by explorer.exe, so Steam (if this starts it) gets the user's normal
+    desktop session: not a child of this app, no inherited environment or
+    hidden-window flag, never elevated. Starting steam.exe directly from the
+    app is what left Steam stuck on "not logged on".
+    """
+    try:
+        subprocess.Popen(["explorer.exe", url])
+        return
+    except OSError:
+        pass
+    try:
+        os.startfile(url)  # noqa: S606 - a protocol handler, not a shell command
+    except (AttributeError, OSError) as exc:
+        raise LaunchError(f"could not hand {url} to Steam: {exc}") from exc
+
+
+def start_steam_and_wait(limit: float = 90.0) -> bool:
+    """Start Steam like a shortcut would, then wait until it has signed in.
+
+    True once signed in (or already running). No fixed sleep: it returns the
+    moment Steam is ready.
+    """
+    from . import quickfix
+
+    if quickfix._steam_running():
+        return True
+    started = time.time()
+    open_through_shell("steam://open/main")
+    return quickfix._wait_until(lambda: quickfix._signed_in_since(started), limit)
+
+
 def launch_via_steam(extra_args: str = "", *, require_args: bool = False) -> None:
     """Ask Steam to run CS2.
 
@@ -265,6 +299,9 @@ def launch_via_steam(extra_args: str = "", *, require_args: bool = False) -> Non
     """
     extra = extra_args.strip()
     if extra:
+        # -applaunch only forwards to a running Steam. If Steam is closed,
+        # start it the shortcut way first so steam.exe never boots as our child.
+        start_steam_and_wait()
         exe = steam_exe()
         if exe is not None:
             try:
@@ -280,20 +317,7 @@ def launch_via_steam(extra_args: str = "", *, require_args: bool = False) -> Non
 
     if extra and require_args:
         raise LaunchError("Steam could not start the requested practice map")
-    url = run_url("")
-    try:
-        os.startfile(url)  # noqa: S606 - a protocol handler, not a shell command
-        return
-    except (AttributeError, OSError):
-        pass
-
-    try:
-        subprocess.Popen(
-            ["cmd", "/c", "start", "", url],
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-    except OSError as exc:
-        raise LaunchError(f"could not hand {url} to Steam: {exc}") from exc
+    open_through_shell(run_url(""))
 
 
 def game_started_at() -> Optional[float]:
