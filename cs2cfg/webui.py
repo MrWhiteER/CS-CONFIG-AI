@@ -661,8 +661,12 @@ def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         try:
             window.set_mode(width, height, refresh, test_only=True)
         except window.WindowError as exc:
-            return {"ok": False, "error":
-                    f"{exc}. Create the mode with Custom Resolution Utility, or choose native aspect."}
+            # The launcher adds the mode to the NVIDIA driver on its own.
+            from . import customres
+            if not customres.can_make():
+                return {"ok": False, "error":
+                        f"{exc}. This PC has no NVIDIA driver to add it to, so pick another "
+                        f"resolution or native aspect."}
 
     # Watch now: start the game already playing a demo. Only for this launch,
     # and only for a demo that is actually in the replay folder -- the name

@@ -210,6 +210,85 @@ def ensure_windowed_launch_options(
     return True
 
 
+SIZE_FLAGS = ("-w", "-h", "-width", "-height")
+WINDOW_FLAGS = ("-fullscreen", "-full", "-sw", "-windowed", "-window", "-noborder")
+
+
+def resolution_line(current: str, width: int, height: int, stretch_mode: str) -> str:
+    """The launch options with CS2's size set to ``width`` x ``height``.
+
+    Any older -w/-h (or -width/-height) and their numbers go, so there is only
+    ever one size. Exclusive fullscreen also gets ``-fullscreen`` and loses the
+    windowed flags; the borderless mode loses anything forcing fullscreen.
+    """
+    tokens = current.split()
+    kept: List[str] = []
+    skip = False
+    for token in tokens:
+        if skip:
+            skip = False
+            if token.isdigit():
+                continue
+        low = token.lower()
+        if low in SIZE_FLAGS:
+            skip = True
+            continue
+        if stretch_mode == "fullscreen" and low in WINDOW_FLAGS:
+            continue
+        if stretch_mode != "fullscreen" and low in CONFLICTING_FLAGS:
+            continue
+        kept.append(token)
+    kept += ["-w", str(width), "-h", str(height)]
+    if stretch_mode == "fullscreen":
+        kept.append("-fullscreen")
+    return " ".join(kept)
+
+
+def match_launch_resolution(
+    user: steam.SteamUser,
+    width: int,
+    height: int,
+    stretch_mode: str,
+    session: Optional[BackupSession] = None,
+    report: Optional[Callable[[str, str], None]] = None,
+) -> str:
+    """Put the CS2 size into Steam's launch options.
+
+    Written into localconfig.vdf when Steam is closed. When Steam is open it
+    would undo that on exit, so the size is returned instead and handed to
+    this one launch; the file gets it next time Steam is closed.
+    """
+    say = report or (lambda message, tag="": None)
+    current = steam.read_launch_options(user)
+    wanted = resolution_line(current, width, height, stretch_mode)
+    if wanted == current:
+        return ""
+    if steam.steam_running():
+        say(f"  Steam is open, so -w {width} -h {height} goes to this launch only", "dim")
+        extra = f"-w {width} -h {height}"
+        return extra + (" -fullscreen" if stretch_mode == "fullscreen" else "")
+    try:
+        steam.write_launch_options(user, wanted, session)
+    except Exception as exc:
+        say(f"  could not write the launch options: {exc}", "warn")
+        return f"-w {width} -h {height}"
+    say(f"  Steam launch options  {wanted}", "good")
+    return ""
+
+
+def _make_mode(width: int, height: int, refresh: int,
+               report: Callable[[str, str], None]) -> None:
+    """Add the CS2 size to the NVIDIA driver if Windows does not offer it."""
+    from . import customres
+
+    result = customres.ensure(width, height, refresh)
+    if result.get("created"):
+        report(f"  added {width}x{height} to the NVIDIA driver (used only while CS2 runs)", "good")
+    elif not result.get("ok"):
+        raise LaunchError(f"{width}x{height} could not be added: {result.get('error')}. "
+                          f"Pick another resolution, or the standard fullscreen mode.")
+
+
 def apply_video(
     user: steam.SteamUser,
     wanted: Dict[str, int],
@@ -653,6 +732,18 @@ def play(
             # options outranks everything above, so check that too.
             ensure_windowed_launch_options(user, session, report)
 
+    # The CS2 size goes into Steam's launch options too, so the game opens at
+    # it however it was started. Exclusive fullscreen sets the mode itself, so
+    # a size Windows does not offer has to be added before the game asks.
+    size_args = ""
+    if width and height:
+        size_args = match_launch_resolution(user, width, height, stretch_mode, session, report)
+        if stretch_mode == "fullscreen":
+            try:
+                window.set_mode(width, height, refresh, test_only=True)
+            except window.WindowError:
+                _make_mode(width, height, refresh, report)
+
     # 2. Only the borderless mode touches the display. Exclusive fullscreen
     #    takes the mode itself, so switching the desktop first would just be
     #    undone by the game.
@@ -673,10 +764,8 @@ def play(
         else:
             try:
                 window.set_mode(width, height, refresh, test_only=True)
-            except window.WindowError as exc:
-                raise LaunchError(
-                    f"{exc}. Create the mode with Custom Resolution Utility, or use the standard fullscreen mode."
-                ) from exc
+            except window.WindowError:
+                _make_mode(width, height, refresh, report)
             # Written down before the change, not after. If this application
             # is closed or killed while the desktop is still narrow, this file
             # is the only thing that knows what to put back.
@@ -716,7 +805,7 @@ def play(
             borrowed = ""
         if borrowed:
             report(f"  adding the app's launch options for this game: {borrowed}", "dim")
-        launch_via_steam(" ".join(part for part in (borrowed, extra_args) if part.strip()))
+        launch_via_steam(" ".join(part for part in (borrowed, size_args, extra_args) if part.strip()))
 
         if not wait:
             report("  launched; not waiting (desktop mode will not be restored automatically)", "warn")

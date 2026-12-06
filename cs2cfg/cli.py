@@ -986,9 +986,13 @@ def cmd_play(ctx: Context) -> int:
             window.set_mode(width, height, refresh, test_only=True)
             print(out.dim(f"  the driver accepts {width}x{height}; nothing applied yet"))
         except window.WindowError as exc:
-            print(out.yellow(f"  {exc}"))
-            print(out.dim("  create the mode with Custom Resolution Utility, or use --no-stretch"))
-            return 1
+            from . import customres
+            if customres.can_make():
+                print(out.dim(f"  {width}x{height} will be added to the NVIDIA driver at launch"))
+            else:
+                print(out.yellow(f"  {exc}"))
+                print(out.dim("  no NVIDIA driver to add it to; pick another size or use --no-stretch"))
+                return 1
 
     print()
     if stretch_mode == "borderless":
