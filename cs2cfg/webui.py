@@ -661,8 +661,12 @@ def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         try:
             window.set_mode(width, height, refresh, test_only=True)
         except window.WindowError as exc:
-            return {"ok": False, "error":
-                    f"{exc}. Create the mode with Custom Resolution Utility, or choose native aspect."}
+            # The launcher adds the mode to the NVIDIA driver on its own.
+            from . import customres
+            if not customres.can_make():
+                return {"ok": False, "error":
+                        f"{exc}. This PC has no NVIDIA driver to add it to, so pick another "
+                        f"resolution or native aspect."}
 
     # Watch now: start the game already playing a demo. Only for this launch,
     # and only for a demo that is actually in the replay folder -- the name
@@ -4876,6 +4880,27 @@ def _display_refresh(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                                 force=bool(body.get("force")))
 
 
+def _customres(_state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
+    """Screens, the main one, their rates, and resolutions already added."""
+    from . import customres
+
+    return customres.screens()
+
+
+def _customres_create(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Add a resolution to the NVIDIA driver for one screen."""
+    from . import customres
+
+    try:
+        width, height = int(body.get("width")), int(body.get("height"))
+        refresh = int(body.get("refresh") or 0)
+    except (TypeError, ValueError):
+        raise ValueError("width, height and Hz must be whole numbers")
+    if steam.cs2_running():
+        return {"ok": False, "error": "Close CS2 first; the screen flickers once while this is made."}
+    return customres.ensure(width, height, refresh, str(body.get("device") or "") or None)
+
+
 def _backups(_state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "sets": [
         {"stamp": s.stamp, "when": s.when, "note": s.note, "files": s.originals}
@@ -7070,6 +7095,8 @@ def make_handler(state: State):
         "/api/gpu": _gpu,
         "/api/display/refresh": _display_refresh,
         "/api/display/fill": _display_fill,
+        "/api/customres": _customres,
+        "/api/customres/create": _customres_create,
         "/api/env": _environment,
         "/api/profile": _profile,
         "/api/profile/use": _profile_use,
