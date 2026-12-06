@@ -67,7 +67,10 @@ class Ensure(unittest.TestCase):
         api = mock.MagicMock()
         api.__enter__.return_value.try_and_save.side_effect = customres.CustomResError("no")
         saved = object()
-        with mock.patch.object(customres, "_windows_has", return_value=False), \n                mock.patch.object(customres, "_NvApi", return_value=api), \n                mock.patch.object(customres, "_snapshot", return_value=saved), \n                mock.patch.object(customres, "_put_back") as put_back:
+        with mock.patch.object(customres, "_windows_has", return_value=False), \
+                mock.patch.object(customres, "_NvApi", return_value=api), \
+                mock.patch.object(customres, "_snapshot", return_value=saved), \
+                mock.patch.object(customres, "_put_back") as put_back:
             result = customres.ensure(1500, 1440, 240, "DISPLAY2")
         self.assertFalse(result["ok"])
         put_back.assert_called_once_with("DISPLAY2", saved)
