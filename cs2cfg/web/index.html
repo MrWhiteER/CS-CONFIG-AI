@@ -5892,6 +5892,14 @@
 #gpu-out .gfx-section { margin:0 0 30px; }
 #gpu-out .gfx-note { color:var(--muted); font-size:12px; line-height:1.65; margin:12px 0; }
 #gpu-out .gfx-monitors { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+#cres-card .cres-screens { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px; }
+#cres-card .cres-screen { display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:150px; padding:10px 12px; text-align:left; border:1px solid var(--line); border-radius:10px; background:var(--panel-2); color:inherit; cursor:pointer; }
+#cres-card .cres-screen[aria-pressed="true"] { border-color:var(--accent, currentColor); box-shadow:0 0 0 1px var(--accent, currentColor) inset; }
+#cres-card .cres-screen b { display:flex; align-items:center; gap:6px; }
+#cres-card .cres-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px; }
+#cres-card .cres-form label { display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+#cres-card .cres-form input { width:96px; }
+#cres-card .cres-added { margin:12px 0 0; }
 #gpu-out .gfx-monitor { border:1px solid var(--line); border-radius:var(--gfx-radius); padding:18px; background:linear-gradient(145deg,var(--panel-2),var(--panel)); min-width:0; }
 #gpu-out .gfx-monitor header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:0; border:0; background:none; }
 #gpu-out .gfx-monitor header b { font-size:13px; }
@@ -7074,6 +7082,15 @@ const startup = (() => {
         <div id="nv-out" aria-live="polite"><span class="sub">Reading NVIDIA settings&hellip;</span></div>
         <div class="nv-all-bar"><button class="btn" id="nv-show-all" type="button" aria-expanded="false" aria-controls="nv-all">Show all settings</button><input id="nv-filter" type="search" placeholder="Find a setting" aria-label="Find an NVIDIA setting" hidden></div>
         <div id="nv-all" hidden></div>
+      </section>
+
+      <!-- Custom resolution (Edy, Dec 6): add a size such as 1500x1440 to the
+           NVIDIA driver for one screen at a chosen Hz. The desktop stays as it
+           is; the Launcher only switches to it while CS2 runs. -->
+      <section class="panel wide" id="cres-card">
+        <h2>Custom resolution</h2>
+        <p class="sub" style="margin:0 0 10px">Add a size like 1500 &times; 1440 to the NVIDIA driver. Your desktop stays as it is; the Launcher only uses it while CS2 runs. CS2 opens on your main screen.</p>
+        <div id="cres-out" aria-live="polite"><span class="sub">Reading your screens&hellip;</span></div>
       </section>
       </div>
 
@@ -15692,10 +15709,60 @@ document.addEventListener("click", async e => {
    "Show all settings" opens every NVIDIA 3D setting the driver knows, each
    editable the same way. Changes save at once, through the one-time helper
    where the driver wants an administrator -- never a prompt here. */
+/* Custom resolution card: pick a screen, a size and a rate, then Create. */
+var cresData = null, cresPick = '';
+async function loadCustomRes() {
+  const box = $('cres-out');
+  if (!box) return;
+  try { cresData = await api('/api/customres', {}); }
+  catch (err) { box.innerHTML = '<p class="sub">Could not read your screens: ' + esc(err && err.message || err) + '</p>'; return; }
+  const screens = cresData.screens || [];
+  if (!screens.length) { box.innerHTML = '<p class="sub">No screens found.</p>'; return; }
+  if (!screens.some(s => s.device === cresPick)) cresPick = (screens.find(s => s.main) || screens[0]).device;
+  renderCustomRes();
+}
+function renderCustomRes() {
+  const box = $('cres-out');
+  const screens = cresData.screens || [];
+  const pick = screens.find(s => s.device === cresPick) || screens[0];
+  const keep = {w: $('cres-w') && $('cres-w').value, h: $('cres-h') && $('cres-h').value};
+  let html = '';
+  if (!cresData.nvidia) html += '<p class="sub">No NVIDIA driver found on this PC, so a resolution cannot be added here.</p>';
+  html += '<div class="cres-screens" role="group" aria-label="Screen">' + screens.map(s =>
+    '<button type="button" class="cres-screen" data-cres-screen="' + esc(s.device) + '" aria-pressed="' + (s.device === pick.device) + '">' +
+    '<b>Screen ' + esc(s.number) + (s.main ? ' <span class="flag">Main</span>' : '') + '</b>' +
+    '<span class="sub">' + esc(s.width + ' × ' + s.height + ' · ' + s.refresh + ' Hz') + '</span></button>').join('') + '</div>';
+  const rates = (pick.rates || []).length ? pick.rates : [pick.refresh || 60];
+  html += '<div class="cres-form">' +
+    '<label>Width<input id="cres-w" type="number" min="640" max="7680" step="1" value="' + esc(keep.w || 1500) + '"></label>' +
+    '<label>Height<input id="cres-h" type="number" min="480" max="4320" step="1" value="' + esc(keep.h || pick.height || 1440) + '"></label>' +
+    '<label>Hz<select id="cres-hz">' + rates.map(r => '<option value="' + Number(r) + '"' + (r === pick.refresh ? ' selected' : '') + '>' + esc(r) + ' Hz</option>').join('') + '</select></label>' +
+    '<button type="button" class="btn primary" id="cres-make"' + (cresData.nvidia ? '' : ' disabled') + '>Create</button></div>';
+  html += '<p class="sub cres-added">' + ((pick.added || []).length ? 'Already added on this screen: ' + pick.added.map(esc).join(', ') : 'Nothing added on this screen yet.') + '</p>';
+  box.innerHTML = html;
+}
+document.addEventListener('click', async e => {
+  const tile = e.target.closest('[data-cres-screen]');
+  if (tile) { cresPick = tile.dataset.cresScreen; renderCustomRes(); return; }
+  const make = e.target.closest('#cres-make');
+  if (!make) return;
+  const width = Number($('cres-w').value), height = Number($('cres-h').value), refresh = Number($('cres-hz').value);
+  make.disabled = true; make.textContent = 'Creating…';
+  try {
+    const r = await api('/api/customres/create', {device: cresPick, width, height, refresh});
+    status(r.created ? width + ' × ' + height + ' at ' + refresh + ' Hz added. Your screen flickered once; that is normal.'
+                     : width + ' × ' + height + ' at ' + refresh + ' Hz was already there.');
+  } catch (err) {
+    status('Not added: ' + (err && err.message || err), true);
+  }
+  await loadCustomRes();
+});
+
 let nvData = null, nvAllOpen = false, nvBusy = false;
 async function loadNvidia() {
   const box = $('nv-out');
   if (!box) return;
+  loadCustomRes();
   try { nvData = await api('/api/nvidia', {intent}); }
   catch (err) { nvData = {available:false, reason:String(err && err.message || err)}; }
   renderNvidia();

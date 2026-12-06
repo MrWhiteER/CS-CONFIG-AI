@@ -29,6 +29,7 @@ _FN = {
     "Unload": 0xD22BDD7E,
     "GetErrorMessage": 0x6C2D048C,
     "DISP_GetGDIPrimaryDisplayId": 0x1E9D8A31,
+    "DISP_GetDisplayIdByDisplayName": 0xAE457190,
     "DISP_GetTiming": 0x175167E9,
     "DISP_EnumCustomDisplay": 0xA2072D59,
     "DISP_TryCustomDisplay": 0x1F7DB630,
@@ -160,6 +161,17 @@ class _NvApi:
             ctypes.byref(out)), "finding the main screen")
         return out.value
 
+    def display_id(self, device: Optional[str]) -> int:
+        """The driver's id for a Windows screen name such as DISPLAY2."""
+        if not device:
+            return self.primary_id()
+        out = ctypes.c_uint32(0)
+        self.check(self.fn("DISP_GetDisplayIdByDisplayName", ctypes.c_char_p,
+                           ctypes.POINTER(ctypes.c_uint32))(
+            device.encode("ascii", "replace"), ctypes.byref(out)),
+            f"finding {device} in the NVIDIA driver")
+        return out.value
+
     def custom_modes(self, display_id: int) -> List[Tuple[int, int, int]]:
         enum = self.fn("DISP_EnumCustomDisplay", ctypes.c_uint32, ctypes.c_uint32,
                        ctypes.POINTER(_CustomDisplay))
@@ -226,14 +238,47 @@ class _NvApi:
             pass
 
 
-def _windows_has(width: int, height: int, refresh: int) -> bool:
+def _device(device: Optional[str]) -> str:
+    """The Windows name of the screen meant, the main one when none is given."""
+    from . import displays
+
+    if device:
+        return device
+    main = next((d for d in displays.list_displays() if d.primary), None)
+    return main.device if main else ""
+
+
+def _windows_has(width: int, height: int, refresh: int, device: Optional[str] = None) -> bool:
+    from . import displays
+
+    rates = displays._modes_for(_device(device)).get((width, height), [])
+    return bool(rates) and (not refresh or refresh in rates)
+
+
+def _snapshot(device: str):
     from . import window
 
-    try:
-        window.set_mode(width, height, refresh, test_only=True)
-        return True
-    except window.WindowError:
-        return False
+    mode = window.DEVMODEW()
+    mode.dmSize = ctypes.sizeof(window.DEVMODEW)
+    if not window.user32.EnumDisplaySettingsW(device, window.ENUM_CURRENT_SETTINGS,
+                                              ctypes.byref(mode)):
+        return None
+    return mode
+
+
+def _put_back(device: str, mode) -> None:
+    """Set one screen back to a saved mode, position included, in the registry."""
+    from . import window
+
+    if mode is None:
+        return
+    mode.dmFields |= (window.DM_PELSWIDTH | window.DM_PELSHEIGHT
+                      | window.DM_DISPLAYFREQUENCY | window.DM_BITSPERPEL | _DM_POSITION)
+    window.user32.ChangeDisplaySettingsExW(device, ctypes.byref(mode), None,
+                                           window.CDS_UPDATEREGISTRY, None)
+
+
+_DM_POSITION = 0x00000020
 
 
 def can_make() -> bool:
@@ -246,54 +291,86 @@ def can_make() -> bool:
         return False
 
 
+def screens() -> Dict[str, object]:
+    """Every screen, which one is main, the rates it offers, and the
+    resolutions already added to the NVIDIA driver for it."""
+    from . import displays
+
+    found = displays.list_displays()
+    out: List[Dict[str, object]] = []
+    nvidia, error = True, ""
+    try:
+        nv_ctx = _NvApi()
+        nv = nv_ctx.__enter__()
+    except CustomResError as exc:
+        nvidia, error, nv, nv_ctx = False, str(exc), None, None
+    try:
+        for index, d in enumerate(found, 1):
+            rates = sorted({r for rs in d.rates.values() for r in rs if r > 1}, reverse=True)
+            added: List[str] = []
+            if nv is not None:
+                try:
+                    added = [f"{w}x{h} @ {r} Hz" for w, h, r in
+                             nv.custom_modes(nv.display_id(d.device))]
+                except CustomResError:
+                    pass
+            out.append({
+                "device": d.device, "number": index, "name": d.name, "main": d.primary,
+                "width": d.current.width if d.current else 0,
+                "height": d.current.height if d.current else 0,
+                "refresh": d.current.refresh if d.current else 0,
+                "rates": rates, "added": added,
+            })
+    finally:
+        if nv_ctx is not None:
+            nv_ctx.__exit__(None, None, None)
+    return {"ok": True, "nvidia": nvidia, "error": error, "screens": out}
+
+
 def status(width: int, height: int, refresh: int = 0) -> Dict[str, object]:
     """Read-only: is the mode there, and could it be made here."""
-    out: Dict[str, object] = {"width": width, "height": height, "refresh": refresh,
-                              "available": _windows_has(width, height, refresh)}
-    try:
-        with _NvApi() as nv:
-            display_id = nv.primary_id()
-            out["nvidia"] = True
-            out["custom"] = [f"{w}x{h}@{r}" for w, h, r in nv.custom_modes(display_id)]
-    except CustomResError as exc:
-        out["nvidia"] = False
-        out["error"] = str(exc)
-    return out
+    return {"width": width, "height": height, "refresh": refresh,
+            "available": _windows_has(width, height, refresh), "nvidia": can_make()}
 
 
-def ensure(width: int, height: int, refresh: int = 0) -> Dict[str, object]:
-    """Make sure Windows can switch to ``width`` x ``height``.
+def ensure(width: int, height: int, refresh: int = 0,
+           device: Optional[str] = None) -> Dict[str, object]:
+    """Make sure Windows can switch ``device`` (the main screen by default) to
+    ``width`` x ``height`` at ``refresh`` Hz (its current rate when 0).
 
     Returns ``{"ok": True, "created": False}`` when the mode is already there,
     ``{"ok": True, "created": True}`` after adding it, and ``{"ok": False,
-    "error": ...}`` otherwise. The desktop is put back to its current mode, in
-    the registry as well, before this returns.
+    "error": ...}`` otherwise. The screen is put back to its current mode and
+    position, in the registry as well, before this returns.
     """
     from . import window
 
-    if _windows_has(width, height, refresh):
+    if width < 640 or height < 480 or width > 7680 or height > 4320:
+        return {"ok": False, "error": f"{width}x{height} is outside 640x480 to 7680x4320"}
+    name = _device(device)
+    if not name:
+        return {"ok": False, "error": "no screen found"}
+    if _windows_has(width, height, refresh, name):
         return {"ok": True, "created": False}
 
-    before = window.current_mode()
-    rate = refresh or before[2]
+    before = _snapshot(name)
+    rate = refresh or (before.dmDisplayFrequency if before is not None else 60)
     try:
         with _NvApi() as nv:
-            display_id = nv.primary_id()
+            display_id = nv.display_id(name)
             timing = nv.timing(display_id, width, height, rate)
             nv.try_and_save(display_id, width, height, timing)
     except CustomResError as exc:
         return {"ok": False, "error": str(exc)}
     finally:
-        # The trial switches the screen. Whatever happened, the everyday
-        # desktop goes back, in the registry too, so a later "restore" can
-        # only ever land on it.
+        # The trial switches the screen. Whatever happened, it goes back, in
+        # the registry too, so a later "restore" can only ever land on it.
         try:
-            if window.current_mode() != before:
-                window.set_mode(before[0], before[1], before[2], persist=True)
-        except window.WindowError:
+            _put_back(name, before)
+        except (OSError, AttributeError, window.WindowError):
             pass
 
-    if not _windows_has(width, height, rate):
+    if not _windows_has(width, height, rate, name):
         return {"ok": False, "error": f"{width}x{height} was saved in the NVIDIA driver "
                                       f"but Windows does not offer it yet"}
     return {"ok": True, "created": True, "refresh": rate}

@@ -63,19 +63,20 @@ class Ensure(unittest.TestCase):
             self.assertEqual(customres.ensure(1500, 1440), {"ok": True, "created": False})
         nv.assert_not_called()
 
-    def test_failure_puts_the_desktop_back(self):
-        from cs2cfg import window
-
-        modes = iter([(2560, 1440, 240), (1500, 1440, 240)])
+    def test_failure_puts_the_screen_back(self):
         api = mock.MagicMock()
         api.__enter__.return_value.try_and_save.side_effect = customres.CustomResError("no")
-        with mock.patch.object(customres, "_windows_has", return_value=False), \
-                mock.patch.object(customres, "_NvApi", return_value=api), \
-                mock.patch.object(window, "current_mode", side_effect=lambda: next(modes)), \
-                mock.patch.object(window, "set_mode") as set_mode:
-            result = customres.ensure(1500, 1440)
+        saved = object()
+        with mock.patch.object(customres, "_windows_has", return_value=False), \n                mock.patch.object(customres, "_NvApi", return_value=api), \n                mock.patch.object(customres, "_snapshot", return_value=saved), \n                mock.patch.object(customres, "_put_back") as put_back:
+            result = customres.ensure(1500, 1440, 240, "DISPLAY2")
         self.assertFalse(result["ok"])
-        set_mode.assert_called_once_with(2560, 1440, 240, persist=True)
+        put_back.assert_called_once_with("DISPLAY2", saved)
+        api.__enter__.return_value.display_id.assert_called_once_with("DISPLAY2")
+
+    def test_silly_sizes_are_refused(self):
+        with mock.patch.object(customres, "_NvApi") as nv:
+            self.assertFalse(customres.ensure(100, 100)["ok"])
+        nv.assert_not_called()
 
 
 if __name__ == "__main__":
