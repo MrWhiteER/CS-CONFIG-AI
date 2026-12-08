@@ -124,4 +124,4 @@ from synthetic tests or mark publication complete before it actually occurs.
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Aim match GUI round 2 part B: PNG explanations and more motion | Complete locally, UNCOMMITTED on `codex/aim-match-gui`, base `e316ea6f3e66dff5f709e6e4a3f1df1b3406398d`. 13 transparent 2x PNGs; motion skills applied. 343 checks passed, 10 themes × 860/1100/1440 px; JS syntax/diff checks passed. Six screenshots and ~13 s WebM (75 frames) inspected. Backend/API unchanged. | Claude: review, run Python aim tests (no Python/py on PATH here), then commit locally. Owner visual/live-game review outstanding. No commit/push/PR/release made here; existing-session delivery local/unacknowledged until Claude resumes and reads the log. |
+| Aim match GUI round 2 part B: PNG explanations and more motion | Published on GUPDATE (Dec 9): branch rebased on main 5081b34, pushed, PR #78 open. test_aimmatch 7/7, full suite OK (1 skip), 343 browser checks. Owner approved the screenshots. | Owner review/merge of PR #78; release only with explicit release approval; live in-game check. |
