@@ -1,8 +1,14 @@
+# Overlay liquid glass + neon (Codex, 2026-12-09)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Liquid glass + TRON overlay animation | Complete locally in `cs2-overlay-glass`, `claude/project-thread-9832wb` at unchanged `070529a` plus uncommitted edits. Required 54 Python tests, six Node scenarios, 7-renderer/10-theme smoke, standard/reduced-motion review pass. Idle trace: zero layout/paint. Report: `docs/overlay/GLASS_NEON_REVIEW.md`. | Owner live-CS2 brightness/acrylic/GPU feel check; existing Claude acknowledgement pending. No commits, pushes, PRs or merges performed or requested. |
+
 # Overlay see-through glass (Claude, 2026-12-09)
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Make in-game overlay see-through like Steam | Panel window now really see-through (Windows glass: game blurred and dimmed behind, Win11 acrylic / Win10 blur), placed in pixels on the game's screen (fixes stretched blurry text), no blurred text shadows. Game sound kept on (`snd_mute_losefocus 0` in saved convars while CS2 is closed). No Save buttons in the overlay: settings save on change, layouts/setups apply on pick, lineup editor saves on leaving. Local commit on `claude/project-thread-9832wb` (base 5081b34, v1.27.8), patch in project files `overlay-glass/`. Overlay module tests pass (Linux WinDLL shim) | Owner GUPDATE; real Windows check of the glass; Codex neon/TRON animation per docs/overlay/GLASS_NEON_BRIEF.md |
+| Make in-game overlay see-through like Steam | Panel window now really see-through (Windows glass: game blurred and dimmed behind, Win11 acrylic / Win10 blur), placed in pixels on the game's screen (fixes stretched blurry text), no blurred text shadows. Game sound kept on (`snd_mute_losefocus 0` in saved convars while CS2 is closed). No Save buttons in the overlay: settings save on change, layouts/setups apply on pick, lineup editor saves on leaving. Local commit on `claude/project-thread-9832wb` (base 5081b34, v1.27.8), patch in project files `overlay-glass/`. Overlay module tests pass (Linux WinDLL shim) | Real Windows check of the glass; Codex neon/TRON pass complete locally above; publication remains on hold |
 
 # Lineup stand and aim pictures (Claude, 2026-12-03)
 

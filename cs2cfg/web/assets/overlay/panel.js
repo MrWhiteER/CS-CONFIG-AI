@@ -1,7 +1,7 @@
 /* Single WebView scheduler. Hidden shell = zero timers, requests or rendering. */
 (() => {
  'use strict';
- const $=id=>document.getElementById(id),{icon,escape:e}=window.overlayUI;
+ const $=id=>document.getElementById(id),{icon,escape:e,label}=window.overlayUI;
  const params=new URLSearchParams(location.search),preview=params.get('preview')==='1';
  let closing=false,requested=false,active=false,generation=0,controller=null,clockTimer=null,z=1,manifest=null,settings={},layout={},saveChain=Promise.resolve();
  const windows=new Map(),timers=new Map(),requests=new Map();
@@ -65,28 +65,34 @@
   return saveChain;
  }
  function dock(){
-  $('dock').replaceChildren();
+  // Keep existing buttons across toggles: focus, hover and press transitions survive.
+  const buttons=new Map([...$('dock').querySelectorAll('[data-launch]')].map(b=>[b.dataset.launch,b]));
+  const children=[];
   for(const id of settings.overlay_tools){
    const tool=manifest.tools.find(t=>t.id===id);if(!tool)continue;
-   const button=document.createElement('button');button.type='button';button.dataset.launch=id;
-   button.innerHTML=icon(tool.icon)+'<span>'+e(tool.title)+'</span>';button.setAttribute('aria-pressed',String(!!entry(id).open));
-   button.onclick=()=>toggleTool(tool,!entry(id).open);$('dock').appendChild(button);
+   const button=buttons.get(id)||document.createElement('button');button.type='button';button.dataset.launch=id;
+   if(!buttons.has(id))button.innerHTML=icon(tool.id==='lineups'?'crosshair':tool.icon)+'<span>'+e(label(tool))+'</span>';
+   button.title=tool.title;button.setAttribute('aria-label',tool.title);button.setAttribute('aria-controls','overlay-tool-'+id);button.setAttribute('aria-pressed',String(!!entry(id).open));
+   button.onclick=()=>toggleTool(tool,!entry(id).open);children.push(button);
   }
-  const room=document.createElement('span');room.className='dock-space';room.textContent='+';room.title='Room for future tools';room.setAttribute('aria-hidden','true');$('dock').appendChild(room);
+  // Do not detach focused controls unless the enabled tools or their order changed.
+  const old=[...$('dock').querySelectorAll('[data-launch]')];
+  if(old.length!==children.length||old.some((b,i)=>b!==children[i]))$('dock').replaceChildren(...children);
  }
  function toggleTool(tool,open){
   entry(tool.id).open=open;const view=windows.get(tool.id);view.element.hidden=!open;
   cancelTool(tool.id);
   if(!open&&tool.id==='serverlock'&&!preview)api('/api/overlay/panel',{action:'region-close'}).catch(report);
-  if(open){view.element.style.zIndex=++z;place(tool);if(preview)render(tool,window.overlayPreview.data[tool.id]);else refresh(tool,generation);}
+  if(open){view.element.style.setProperty('--enter-delay','0ms');focusWindow(tool.id);place(tool);if(preview)render(tool,window.overlayPreview.data[tool.id]);else refresh(tool,generation);}
   dock();persist();
  }
  function createWindow(tool){
-  const element=document.createElement('section');element.className='tool-window';element.dataset.tool=tool.id;element.setAttribute('role','region');element.setAttribute('aria-label',tool.title);
-  element.innerHTML='<header class="window-head">'+icon(tool.icon)+'<h2>'+e(tool.title)+'</h2>'+(tool.pinnable?'<button data-pin aria-label="Pin '+e(tool.title)+'" title="Keep visible over game">'+icon('pin')+'</button>':'')+'<label class="opacity-control" title="Background opacity"><input data-opacity type="range" min="0" max="100" aria-label="'+e(tool.title)+' background opacity"><output></output></label><button data-close aria-label="Close '+e(tool.title)+'">'+icon('close')+'</button></header><div class="tool-body"></div><button class="resize" aria-label="Resize '+e(tool.title)+'" title="Drag to resize; arrow keys also resize"></button>';
+  const element=document.createElement('section');element.className='tool-window';element.id='overlay-tool-'+tool.id;element.dataset.tool=tool.id;element.setAttribute('role','region');element.setAttribute('aria-label',tool.title);
+  element.innerHTML='<header class="window-head">'+icon(tool.id==='lineups'?'crosshair':tool.icon)+'<h2 title="'+e(tool.title)+'">'+e(label(tool))+'</h2>'+(tool.pinnable?'<button data-pin aria-label="Pin '+e(tool.title)+'" title="Keep visible over game">'+icon('pin')+'</button>':'')+'<label class="opacity-control" title="Background opacity">'+icon('opacity')+'<input data-opacity type="range" min="0" max="100" aria-label="'+e(tool.title)+' background opacity"><output></output></label><button data-close aria-label="Close '+e(tool.title)+'" title="Close '+e(tool.title)+'">'+icon('close')+'</button></header><div class="tool-body"></div><button class="resize" aria-label="Resize '+e(tool.title)+'" title="Drag to resize; arrow keys also resize"></button>';
   const view={element,body:element.querySelector('.tool-body'),data:null};windows.set(tool.id,view);$('workspace').appendChild(element);
   const opacity=element.querySelector('[data-opacity]');opacity.oninput=()=>setOpacity(tool.id,opacity.value);opacity.onchange=()=>persist();setOpacity(tool.id,entry(tool.id).opacity);
-  element.onpointerdown=()=>element.style.zIndex=++z;
+  element.onpointerdown=()=>focusWindow(tool.id);
+  element.addEventListener('focusin',()=>focusWindow(tool.id));
   element.querySelector('[data-close]').onclick=()=>toggleTool(tool,false);
   const pin=element.querySelector('[data-pin]');if(pin){pin.setAttribute('aria-pressed',String(!!entry(tool.id).pinned));pin.onclick=()=>{entry(tool.id).pinned=!entry(tool.id).pinned;pin.setAttribute('aria-pressed',String(entry(tool.id).pinned));place(tool);persist();};}
   const head=element.querySelector('.window-head'),resize=element.querySelector('.resize');
@@ -100,6 +106,10 @@
   for(const [handle,resizing] of [[head,false],[resize,true]])handle.onkeydown=ev=>{if(ev.target&&ev.target!==handle&&ev.target.closest('input,button,select'))return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(ev.key))return;ev.preventDefault();const row=entry(tool.id),delta=ev.shiftKey?40:10;if(ev.key==='ArrowLeft'||ev.key==='ArrowRight')row[resizing?'width':'x']+=(ev.key==='ArrowLeft'?-delta:delta);else row[resizing?'height':'y']+=(ev.key==='ArrowUp'?-delta:delta);place(tool);persist();};
   element.hidden=!entry(tool.id).open||!settings.overlay_tools.includes(tool.id);place(tool);
  }
+ function focusWindow(id){
+  for(const [key,view] of windows)view.element.dataset.focused=String(key===id);
+  windows.get(id).element.style.zIndex=++z;
+ }
  function applySettings(value){
   settings={...settings,...value};dim();
   // Local geometry may have changed since the settings tool was opened.
@@ -110,7 +120,7 @@
  }
  function clock(){if(!active)return;$('clock').textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});if(!preview)clockTimer=setTimeout(clock,1000);}
  async function start(){
-  if(active)return;closing=false;active=true;const epoch=++generation;controller=new AbortController();document.body.classList.add('active');
+  if(active)return;closing=false;active=true;const epoch=++generation;controller=new AbortController();document.body.classList.remove('suspended');document.body.classList.add('active');
   try{
    manifest=preview?structuredClone(window.overlayPreview.manifest):await api('/api/overlay/tools');
    if(!active||epoch!==generation)return;
@@ -119,13 +129,18 @@
    dim();
    // Migrate the existing telemetry HUD to the native pinned forms.
    if(!Object.keys(layout).length){entry('performance').pinned=true;entry('hardware').pinned=true;}
-   for(const tool of manifest.tools){if(!windows.has(tool.id))createWindow(tool);else{const view=windows.get(tool.id);view.element.hidden=!visible(tool.id);place(tool);setOpacity(tool.id,entry(tool.id).opacity);}}
+   let beat=0;
+   for(const tool of manifest.tools){if(!windows.has(tool.id))createWindow(tool);else{const view=windows.get(tool.id);view.element.hidden=!visible(tool.id);place(tool);setOpacity(tool.id,entry(tool.id).opacity);}
+    // Whole windows overlap the dock; contents never receive a second entrance.
+    windows.get(tool.id).element.style.setProperty('--enter-delay',visible(tool.id)?[30,60,80][Math.min(beat++,2)]+'ms':'0ms');}
+   const front=manifest.tools.find(tool=>visible(tool.id));if(front)focusWindow(front.id);
    dock();clock();$('shortcut').textContent=settings.overlay_panel_hotkey+' to return to game';
    if(preview){document.body.classList.add('preview');$('preview').hidden=false;for(const tool of manifest.tools)if(visible(tool.id))render(tool,window.overlayPreview.data[tool.id]);}
    else for(const tool of manifest.tools)if(visible(tool.id))refresh(tool,epoch);
   }catch(error){report(error);}
  }
  function stop(){
+  if(document.hidden)document.body.classList.add('suspended');
   active=false;generation++;controller?.abort();clearTimeout(clockTimer);clockTimer=null;
   for(const tool of manifest?.tools||[])cancelTool(tool.id);
   for(const view of windows.values())for(const handle of view.element.querySelectorAll('.window-head,.resize')){handle.onpointermove=null;handle.onpointerup=null;handle.onpointercancel=null;}

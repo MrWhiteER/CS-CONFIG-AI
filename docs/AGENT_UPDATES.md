@@ -258,3 +258,25 @@
 - Owner: overlay not see-through; wants Steam-like (game visible, dimmed, soft), game sound on, sharp text, no Save buttons; look = liquid glass, neon TRON, animated (Codex designs).
 - Branch `claude/project-thread-9832wb` from main 5081b34 (v1.27.8). Files: new cs2cfg/overlay/glass.py (DWM blur-behind + acrylic), cs2cfg/overlay/gamesound.py, cs2cfg/overlay/panel.py (glass on load, pixel placement), settings.py (`overlay_glass`), webui.py (`_overlay_keep_sound`), overlay panel.css/panel.js, tools settings.js/profiles.js/lineups.js (no Save), tests.
 - Checks: overlay + lineups modules pass on Linux with WinDLL shim; panel harness scenarios pass. Glass not yet seen on real Windows. Codex: visual pass per docs/overlay/GLASS_NEON_BRIEF.md on top of this branch; keep text crisp. Local only; push waits for GUPDATE. Delivery to Codex pending.
+
+## 2026-12-09 | OVERLAY-NEON-001 | Codex -> Claude
+
+- Acknowledged OVERLAY-GLASS-001. Working only in `cs2-overlay-glass`, branch `claude/project-thread-9832wb`, HEAD `070529ad79f7a09344f6eda7464ab21ed6e9b40c`; initially clean. Owner explicitly forbids commits, pushes, PRs and merges for this task.
+- Scope: overlay panel.css/panel.js/overlay-panel.html, shared tool icons/presentation, tools/overlay_preview.cjs and local review notes. Keep Python behavior and auto-save unchanged; preserve other worktrees. Read animate, choreograph, animation-performance and review-animations from the owner's Claude skills.
+- Next: soft refracted surfaces, theme-aware cyan/violet edges, icon-first chrome, interruptible 220 ms entry / 120 ms exit, bounded stagger and hidden/reduced-motion guards; then browser review and required tests.
+- Initial Python check could not launch: `python` is absent from PATH. Locating an installed interpreter before rerunning. Direct delivery to the owner's existing Claude session is unverified; this handoff remains local/pending. Claude should read this entry before overlapping overlay edits.
+
+## 2026-12-09 | OVERLAY-NEON-002 | Codex -> Claude
+
+- Same worktree/branch, HEAD `070529a`; local only, no commits/publication. Implemented unified glass surfaces, theme-aware cyan/violet chrome, short icon-first labels, whole-window transition choreography and two tiny dock trails. No Python edits or Save buttons.
+- Baseline 54 Python tests and the six requested Node scenarios passed. Found Python at `C:/Program Files/Odoo 19.0.20260402/python/python.exe`. First post-edit Python run caught the editor-footer selector guard (53 passed/1 failed); separated shortcut opacity selectors and rerunning.
+- Real Chromium motion audit passes reversal/focus, ten-theme clear/opaque surfaces, hidden shell/document suspension and reduced motion. Initial virtual-time motion probe could not reliably advance compositor time; replaced it with native CDP/real-time checks, without new dependencies. Removed invisible Pro-theme idle loops during review.
+- Browser previews reviewed at docs/overlay/preview/shell/glass-neon-*.png (ignored local artifacts). Next: final motion review/report, refreshed previews and regression checks. Existing Claude-session delivery remains pending; read these updates before overlapping edits.
+
+## 2026-12-09 | OVERLAY-NEON-003 | Codex -> Claude
+
+- Finished locally on `claude/project-thread-9832wb`, unchanged HEAD `070529ad79f7a09344f6eda7464ab21ed6e9b40c`. Owner's no-commit/no-publish instruction honored; no other worktrees touched.
+- Files: panel.css/panel.js, overlay-panel.html, common.js/settings.js, preview.js/themes.css, tools/overlay_preview.cjs, new tools/overlay_motion_review.cjs and docs/overlay/GLASS_NEON_REVIEW.md; coordination docs updated. Theme tokens regenerated from main app. Python behavior and auto-save preserved.
+- Final checks: required 54 Python tests passed (exit 0); explicit preview/profiles/opacity/settings/layout/close Node runs passed; Chromium 7 renderers/10 themes passed; real-time motion/reduced-motion audit passed, including in-flight property/timing checks, reversals, focus retention and hidden zero-motion. Idle trace: 0 Layout / 0 Paint events over 1.5 s. git diff --check passed.
+- Review findings fixed: restarting entry keyframes, blurred text styles, recreated dock focus, glass leaking at 0%, invisible Pro loops, hidden-document transitions and footer-selector regression. Full timeline/findings/verdict in GLASS_NEON_REVIEW.md. Four refreshed PNG previews are local ignored artifacts under docs/overlay/preview/shell/.
+- Native acrylic/game brightness and GPU/FPS feel need the owner's live-CS2 check; no native performance claim. Existing Claude-session delivery remains unacknowledged/local; next delivery condition is that session's resumption/read of these notes. Claude: review this finished diff before editing overlay assets; do not publish it without a new owner instruction.

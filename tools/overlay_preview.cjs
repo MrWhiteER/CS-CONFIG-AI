@@ -20,11 +20,14 @@ function chrome(){
  const candidates=[process.env.CHROME_PATH,'C:/Program Files/Google/Chrome/Application/chrome.exe','C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe','/usr/bin/chromium','/usr/bin/google-chrome'];
  const found=candidates.find(p=>p&&fs.existsSync(p));if(!found)throw new Error('Chromium not found. Set CHROME_PATH to Chrome or Edge.');return found;
 }
-function render({name='shell',extra='',screenshot,query='preview=1',width=1440,height=1000,dump=false}){
+function render({name='shell',extra='',screenshot,query='preview=1',width=1440,height=1000,dump=false,motion=false,reduced=false,budget=1800}){
  const base=path.join(root,'tmp/overlay-shell');fs.mkdirSync(base,{recursive:true});
  const work=fs.mkdtempSync(path.join(base,name+'-')),file=path.join(work,'shell.html');
- fs.writeFileSync(file,bundle(extra).replace('</head>','<style>*,*::before,*::after{animation:none!important;transition:none!important}</style></head>'));
- const args=['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--disable-crash-reporter','--no-first-run','--no-default-browser-check','--hide-scrollbars','--user-data-dir='+path.join(work,'profile'),'--window-size='+width+','+height,'--force-device-scale-factor=1','--virtual-time-budget=1800'];
+ const html=bundle(extra);
+ fs.writeFileSync(file,motion?html:html.replace('</head>','<style>*,*::before,*::after{animation:none!important;transition:none!important}</style></head>'));
+ const args=['--headless','--no-sandbox','--disable-background-networking','--disable-crash-reporter','--no-first-run','--no-default-browser-check','--hide-scrollbars','--user-data-dir='+path.join(work,'profile'),'--window-size='+width+','+height,'--force-device-scale-factor=1','--virtual-time-budget='+budget];
+ if(!motion)args.push('--disable-gpu');
+ if(reduced)args.push('--force-prefers-reduced-motion=reduce');
  if(screenshot)args.push('--screenshot='+screenshot);
  if(dump)args.push('--dump-dom');
  args.push(require('url').pathToFileURL(file).href+'?'+query);
@@ -69,7 +72,7 @@ if(require.main===module){
  if(process.argv.includes('--sync-themes'))syncThemes();
  else if(process.argv.includes('--check')){
   const output=render({dump:true,extra:`try{
-    for(const id of ['performance','hardware','events','profiles','serverlock','settings']){
+    for(const id of ['performance','hardware','events','profiles','serverlock','lineups','settings']){
       window.overlayShell.showTool(id);
       const body=document.querySelector('.tool-window[data-tool="'+id+'"] .tool-body');
       if(!body||!body.children.length)throw new Error('Empty renderer: '+id);
@@ -82,11 +85,17 @@ if(require.main===module){
     document.body.dataset.shellCheck='OK';
   }catch(error){document.body.dataset.shellCheck='ERROR: '+error.message;}`});
   if(!output.includes('data-shell-check="OK"'))throw new Error(output.match(/data-shell-check="[^"]*/)?.[0]||'Smoke check did not finish');
-  console.log('Chromium smoke: 6 renderers / 10 themes OK');
+  console.log('Chromium smoke: 7 renderers / 10 themes OK');
  }
  else{
  const out=path.join(root,'docs/overlay/preview/shell');fs.mkdirSync(out,{recursive:true});
  const capture=(name,extra='',opts={})=>{render({name,screenshot:path.join(out,name+'.png'),extra,...opts});console.log(name+'.png');};
+ if(process.argv.includes('--neon')){
+  capture('glass-neon-dark',scenery,{query:'preview=1&theme=violet'});
+  capture('glass-neon-daylight',scenery,{query:'preview=1&theme=daylight'});
+  capture('glass-neon-compact',scenery+`for(const id of ['hardware','events'])document.querySelector('[data-launch="'+id+'"]').click();`,{query:'preview=1&theme=violet',width:850,height:720});
+  capture('glass-neon-settings',`for(const id of ['performance','hardware','events'])document.querySelector('[data-launch="'+id+'"]').click();window.overlayShell.layout.settings={x:150,y:0,width:850,height:720,open:true};window.overlayShell.showTool('settings');`,{query:'preview=1&theme=violet'});
+ }else{
  capture('shell-tools');
  capture('dock',`document.querySelectorAll('.tool-window').forEach(w=>w.hidden=true);document.querySelector('.shell-header').hidden=true;document.getElementById('preview').hidden=true;`,{width:1100,height:260});
  capture('settings',`for(const w of document.querySelectorAll('.tool-window'))w.hidden=true;window.overlayShell.layout.settings={x:60,y:0,width:900,height:1100,open:true};window.overlayShell.showTool('settings');`,{width:1100,height:1450});
@@ -94,6 +103,7 @@ if(require.main===module){
  capture('pinned-clear',pinned(0),{height:900});
  capture('pinned-60',pinned(60),{height:900});
  }
+ }
 }
-module.exports={render,bundle,syncThemes,scenery};
+module.exports={render,bundle,syncThemes,scenery,chrome};
 
