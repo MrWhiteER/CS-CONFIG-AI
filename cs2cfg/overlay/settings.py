@@ -13,6 +13,10 @@ FEET_ICONS = ("feet", "dot", "pin")
 AIM_ICONS = ("ring", "crosshair", "dot")
 DEFAULTS = {
     "overlay_dim_game": True,
+    "overlay_glass": True,
+    "overlay_sounds": True,
+    "overlay_sound_ambient": True,
+    "overlay_sound_volume": 40,
     "overlay_layout": {},
     "overlay_tools": [key for key in IDS if key != 'lineups'],
     "overlay_enabled": False,
@@ -77,6 +81,8 @@ def read(ui: dict | None = None, *, strict: bool = False) -> dict:
             valid = isinstance(value, str) and value in tuple('F'+str(n) for n in range(6, 12))
         elif isinstance(DEFAULTS[key], bool):
             valid = isinstance(value, bool)
+        elif key == "overlay_sound_volume":
+            valid = isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 100
         elif key == "overlay_corner":
             valid = value in CORNERS
         elif key == "overlay_lineups_card_place":

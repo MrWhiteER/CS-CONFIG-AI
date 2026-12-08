@@ -8,6 +8,7 @@
        scrollbar, a checkbox before this app draws its own) renders light. */
     color-scheme: dark;
   }
+:root { --nv-eye:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 16c4-7 9-10 14-10s10 3 14 10c-4 7-9 10-14 10S6 23 2 16Zm14-6.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7Z' fill='%23000'/%3E%3C/svg%3E"); }
 :root {
     /* What "lighten this surface" means in this theme.
        Used as rgba(var(--lift), .06) wherever a panel is raised off its
@@ -305,3 +306,13 @@
     --component-shadow: none;
     --floating-shadow: none;
   }
+:root { --status-bg:#1b1627; --status-ink:#f3efff; --status-track:#373044; --status-accent:#bfa0ff; --status-good:#70e0ac; --status-bad:#ff929f; --status-warn:#ffcc76; --status-border:#706580; --status-shadow:0 12px 36px #0005; --status-radius:12px; }
+:root[data-theme="ember"] { --status-bg:#261c10; --status-ink:#fff2df; --status-track:#493921; --status-accent:#ffc163; --status-good:#8fdfa1; --status-bad:#ff9b91; --status-warn:#ffcf75; --status-border:#856b47; }
+:root[data-theme="carbon"] { --status-bg:#1b2028; --status-ink:#f0f4fa; --status-track:#38424f; --status-accent:#c3d0de; --status-good:#86e4b3; --status-bad:#ff9baf; --status-warn:#f2ce83; --status-border:#6b798c; }
+:root[data-theme="acid"] { --status-bg:#101f16; --status-ink:#edfff2; --status-track:#284735; --status-accent:#65ff9f; --status-good:#92efb6; --status-bad:#ff9caa; --status-warn:#efda78; --status-border:#528768; }
+:root[data-theme="crimson"] { --status-bg:#28151b; --status-ink:#fff0f3; --status-track:#50303a; --status-accent:#ff9cac; --status-good:#88e3b5; --status-bad:#ff9a9a; --status-warn:#fbd28d; --status-border:#945c6c; }
+:root[data-theme="frost"] { --status-bg:#13232c; --status-ink:#edfaff; --status-track:#2e4654; --status-accent:#90ddff; --status-good:#8ce4bb; --status-bad:#ffa0b4; --status-warn:#f6d898; --status-border:#5e8498; }
+:root[data-theme="neon"] { --status-bg:#181529; --status-ink:#f8f1ff; --status-track:#3b3052; --status-accent:#e0a7ff; --status-good:#72f2c2; --status-bad:#ffa0c1; --status-warn:#ffdc8e; --status-border:#866aa5; }
+:root[data-theme="daylight"] { --status-bg:#ffffff; --status-ink:#202b3a; --status-track:#e1e7ef; --status-accent:#5d42ae; --status-good:#176c4b; --status-bad:#b02f48; --status-warn:#825100; --status-border:#8996a7; --status-shadow:0 10px 30px #26304726; }
+:root[data-theme="paper"] { --status-bg:#fffaf0; --status-ink:#362c21; --status-track:#e6ddcc; --status-accent:#765224; --status-good:#286438; --status-bad:#a83336; --status-warn:#795000; --status-border:#a08e75; --status-shadow:0 10px 30px #45321c26; }
+:root[data-theme="pro"] { --status-bg:#20242a; --status-ink:#f3f5f7; --status-track:#414851; --status-accent:#ffad74; --status-good:#91dfb0; --status-bad:#ff9fa8; --status-warn:#f3d18b; --status-border:#7c8794; --status-radius:4px; --status-shadow:none; }

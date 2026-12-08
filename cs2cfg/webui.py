@@ -1067,7 +1067,28 @@ def _overlay_settings(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     profiles.remember(prefs, None, wanted)
     save_prefs(prefs)
     state.overlay.configure(wanted)
+    _overlay_keep_sound(state)
     return _overlay(state, {})
+
+
+def _overlay_keep_sound(state: State) -> str:
+    """With the overlay on, CS2 keeps playing sound while the panel is open."""
+    from .overlay import gamesound
+
+    try:
+        if not state.overlay._settings.get("overlay_enabled"):
+            return "off"
+        user = state.user_for(_active_account(state))
+        path = user.video_cfg.parent / "cs2_user_convars_0_slot0.vcfg"
+        running = steam.cs2_running()
+        if not running and path.is_file():
+            session = backup.BackupSession(note="overlay: game sound while panel is open")
+            text = path.read_bytes().decode("utf-8", errors="replace")
+            if gamesound.updated(text) is not None:
+                session.add(path)
+        return gamesound.keep_on(path, game_running=running)
+    except Exception:
+        return "missing"
 
 
 def _rgb(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
@@ -8000,6 +8021,8 @@ def serve(port: int = 8765, cfg_folder: str = "mrwhiteer",
     except Exception:
         pass
     state.overlay.configure(overlay_settings(load_prefs().get("ui")))
+    threading.Thread(target=_overlay_keep_sound, args=(state,),
+                     name="overlay-sound", daemon=True).start()
     try:
         from .rgb import read_settings as rgb_settings
 

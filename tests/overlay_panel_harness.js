@@ -70,7 +70,7 @@ async function run(scenario){
  const count=id=>requests.filter(r=>r.path==='/api/overlay/tool'&&r.body.id===id&&r.body.action==='data').length;
  if(scenario==='preview'){
   await flush();assert.equal(requests.length,0);assert.equal(timers.size,0);assert.equal(q('performance','[data-fps]').textContent,'287.0');
-  assert.equal(q('profiles','[data-use-layout]').disabled,true);time+=101;q('performance','[data-range="600"]').click();assert.equal(q('performance','[data-range-label]').textContent,'10 minutes ago');hide();assert.equal(timers.size,0);return;
+  assert.equal(q('profiles','[data-layouts]').disabled,true);time+=101;q('performance','[data-range="600"]').click();assert.equal(q('performance','[data-range-label]').textContent,'10 minutes ago');hide();assert.equal(timers.size,0);return;
  }
  assert.equal(requests.length,0);assert.equal(timers.size,0);win.overlayPanelActive(true);await flush();
  if(scenario==='busy'){
@@ -78,9 +78,9 @@ async function run(scenario){
  }else if(scenario==='missing'){
   assert.match(tool('serverlock').textContent,/Coming soon/);await tick();assert.equal(count('serverlock'),1);
  }else if(scenario==='profiles'){
-  await q('profiles','[data-use-layout]').click();await flush();assert.equal(q('profiles','[data-note]').textContent,'Press F8 in game to load it');assert.equal(requests.at(-1).body.args.file,'competitive');
-  context.bound=false;await q('profiles','[data-use-layout]').click();assert.match(q('profiles','[data-note]').textContent,/No Apply Saved Settings key/);
-  await q('profiles','[data-use-setup]').click();assert.equal(requests.at(-1).body.action,'setup');
+  await q('profiles','[data-layouts]').onchange();await flush();assert.equal(q('profiles','[data-note]').textContent,'Press F8 in game to load it');assert.equal(requests.at(-1).body.args.file,'competitive');
+  context.bound=false;await q('profiles','[data-layouts]').onchange();assert.match(q('profiles','[data-note]').textContent,/No Apply Saved Settings key/);
+  await q('profiles','[data-setups]').onchange();assert.equal(requests.at(-1).body.action,'setup');
   const before=count('profiles');await tick();assert.equal(count('profiles'),before,'static profiles never poll');
  }else if(scenario==='permissions'){
   data.frame_capture_ready=false;data.frame_capture_hint='Finish setup to enable frame stats';await tick();assert.equal(q('performance','[data-fps]').textContent,'—');assert.match(tool('hardware').textContent,/32.0%/);
@@ -107,10 +107,10 @@ async function run(scenario){
   }
   hide();win.overlayPanelActive(true);await flush();assert.equal(Number(q('performance','[data-opacity]').value),0);
   win.overlayShell.showTool('settings');await flush();const slider=q('settings','[data-tool-opacity="hardware"]');slider.value=100;slider.oninput();slider.onchange();await flush();assert.equal(win.overlayShell.layout.hardware.opacity,100);assert.equal(Number(q('hardware','[data-opacity]').value),100);
-  const dim=q('settings','[data-setting="overlay_dim_game"]');assert.equal(dim.checked,true);dim.checked=false;await q('settings','[data-save]').click();await flush();assert(document.body.classList.contains('no-dim'));assert.equal(fixture.manifest.settings.overlay_dim_game,false);
+  const dim=q('settings','[data-setting="overlay_dim_game"]');assert.equal(dim.checked,true);dim.checked=false;await dim.onchange();await flush();assert(document.body.classList.contains('no-dim'));assert.equal(fixture.manifest.settings.overlay_dim_game,false);
   hide();win.overlayPanelActive(true);await flush();assert(document.body.classList.contains('no-dim'));
  }else if(scenario==='settings'){
-  win.overlayShell.showTool('settings');await flush();const check=q('settings','[data-tool="hardware"]');check.checked=false;check.onchange();await q('settings','[data-save]').click();await flush();assert.equal(document.querySelector('[data-launch="hardware"]'),null);assert.equal(tool('hardware').hidden,true);
+  win.overlayShell.showTool('settings');await flush();const check=q('settings','[data-tool="hardware"]');check.checked=false;await check.onchange();await flush();assert.equal(document.querySelector('[data-launch="hardware"]'),null);assert.equal(tool('hardware').hidden,true);
  }
  hide();assert.equal(timers.size,0);const before=requests.length;await tick();assert.equal(requests.length,before);assert(requests.every(r=>r.done||!r.signal||r.signal.aborted));
 }
