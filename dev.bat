@@ -14,6 +14,8 @@ cd /d "%~dp0"
 set "PY="
 set "PYARGS="
 
+REM The release script passes its own Python so the build uses the same version.
+if defined CS2CFG_PYTHON call :probe "%CS2CFG_PYTHON%" ""
 call :probe "py" "-3"
 if not defined PY (
     for /d %%D in ("%LOCALAPPDATA%\Programs\Python\Python3*") do call :probe "%%~fD\python.exe" ""
