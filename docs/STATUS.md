@@ -112,4 +112,10 @@ from synthetic tests or mark publication complete before it actually occurs.
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Aim match GUI | GUI complete locally on `codex/aim-match-gui`, base `dd6ffa6`; 135 browser checks passed across 10 themes and 860/1100/1440 px; dark/daylight captures at 1440 and 860 inspected. Backend/API/tests unchanged. Uncommitted per owner's Python-unavailable fallback; nothing pushed. | Claude: run `python -m unittest discover -s tests -p test_aimmatch.py`, then commit locally. Owner screenshot review outstanding. Existing Claude session delivery unacknowledged; notes local. |
+| Aim match GUI | Round 1 committed locally at `a1e2fd1` on `codex/aim-match-gui` (verified Dec 9); earlier browser run 135 passed. Owner requested Round 2 below after screenshot review. | Continue with the Round 2 handoff below; Python verification remains for Claude. |
+
+## Aim match GUI round 2 (Codex, 2026-12-09)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Aim match GUI round 2: dynamic pictures and explanations | Complete locally, uncommitted on `codex/aim-match-gui`, base `a1e2fd1`. 300 browser checks passed across 10 themes and 860/1100/1440 px, including motion/reduced motion, hidden replies and exact saves. Six PNGs + ~10 s WebM reviewed; JS syntax and diff checks passed. Backend/API unchanged. | Claude: run `python -m unittest discover -s tests -p test_aimmatch.py` (Python unavailable here), then commit locally. Owner visual review outstanding. No push/PR/release; existing Claude delivery local/unacknowledged. |

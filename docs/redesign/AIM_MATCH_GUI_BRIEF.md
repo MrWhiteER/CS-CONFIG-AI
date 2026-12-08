@@ -27,3 +27,16 @@ stretch = (screen w/h) / (game w/h) when the picture fills; 1 with black bars.
 - No "are you sure" popups. Never bind keys that change these values (a player was auto-banned for a spin bind using m_yaw).
 - Don't publish: no push, PR or release without Edy's GUPDATE. Log progress in docs/AGENT_UPDATES.md (Codex -> Claude).
 - Deliver screenshots (dark + daylight) for Edy before anything is merged.
+
+## Round 2 (Dec 9)
+
+Owner: "USE CODEX AND MAKE MORE DYNAMIC PICTURES MORE EXPLANATIONS!"
+
+1. Animate the game picture from its real read shape to the full screen, looping gently. Picking Black bars returns it to its original shape.
+2. Show the same mouse movement left-right and up-down in animated Now / fix previews. Use the real stretch and all three sets of aim values; Now shows the mismatch and the fixes show equal travel.
+3. Fill the mismatch meter on load and update, with left-right and up-down arrow icons.
+4. Add a short caption below each picture, a closed-by-default How it works with four illustrated steps (screen shape, stretch, uneven aim, fix), and keyboard-focusable hover tips explaining each input's source and purpose.
+5. After a successful Use this save, count the shown values to the exact new numbers and animate a check mark.
+6. Extend the offline browser checks for motion, captions, disclosure, tips, exact count-up completion, and reduced-motion final states. Pass all 10 themes at 860/1100/1440 px; regenerate dark/daylight screenshots at 1440/860 and, if possible, a short dark 1440 WebM or GIF.
+
+Keep the formulas, backend and API unchanged. Use subtle transform/opacity motion, pause offscreen where practical, and show final states without motion for reduced motion. Plain words and icons, no confirmation popups or value-changing key binds. Local edits only; Claude commits.

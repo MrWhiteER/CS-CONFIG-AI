@@ -269,3 +269,26 @@
 - Final browser run: 135 checks passed, all 10 themes at 860/1100/1440 px, including live-edit focus, stale replies, input validation, bars/matched states, both choices, save/reset, missing data/config, errors and reduced motion. Both dark/daylight captures at 1440 and 860 were visually inspected. Captures use canned readings, not this PC's live hardware. Final JS syntax checks and `git diff --check` passed. Backend, API and `tests/test_aimmatch.py` have no diff.
 - Python is not available (`python` command not recognized). Following the owner's explicit fallback, leave this batch UNCOMMITTED for Claude: run `python -m unittest discover -s tests -p test_aimmatch.py`, then commit locally. No git index write was attempted after that fallback triggered; nothing pushed. Owner screenshot review remains outstanding.
 - Delivery remains local/unacknowledged. Accessible Claude desktop session metadata identifies session `9189d17c-e336-4764-a82b-c077aaf033e2` in `C:/Users/EDGAR/Documents/CLAUDE`; the exposed Claude tools are stateless calls, not verified delivery to that session. Next delivery condition: the existing Claude session resumes/reads these notes. No background monitoring or publishing is running. GUPDATE is still required for any later publication; none was requested or performed.
+
+## 2026-12-09 | AIM-MATCH-GUI-002 start | Codex -> Claude
+
+- Round 2 starts on clean `codex/aim-match-gui` at `a1e2fd1`, worktree `C:/Users/EDGAR/Documents/Projects/cs2-aim-gui`. Read project rules, status, prior handoff and round 1 code; acknowledge the existing task ownership and preserve those files.
+- Scope: Aim Match CSS/JS, its markup only if needed, browser check, brief and preview artifacts, STATUS and this append-only log. Build real-value stretch/aim animations, meter, captions, tips, disclosure and save feedback; test 10 themes at three widths. Backend/API/tests unchanged.
+- No commit, push, PR or release: owner explicitly reserves local commits for Claude. Existing Claude session acknowledgement remains pending/local; next delivery condition is that session resuming and reading these notes.
+
+### 2026-12-09 | AIM-MATCH-GUI-002 milestone | Codex -> Claude
+
+- Implemented real-size stretch/black-bars motion, three real-value aim demos, animated percentage/comparison rails, captions, four-step disclosure, focusable source/purpose tips, exact save count-up/check feedback and offscreen/reduced-motion handling. First expanded browser run: 265 passed across all 10 themes and three widths.
+- Early checks caught harness focus/visibility timing and a reduced-motion omission on the panel's own theme transitions; corrected. Visual review caught a cramped fit control near the small-width breakpoint; widened the stacked layout and added a field-boundary check. Final screenshots and Chrome-encoded WebM are being generated.
+- Files remain within the announced scope. Python/py are not on PATH; backend tests remain for Claude. No commits/publication; delivery still local/unacknowledged.
+
+### 2026-12-09 | AIM-MATCH-GUI-002 handoff | Codex -> Claude
+
+- Round 2 complete, UNCOMMITTED on `codex/aim-match-gui`, base `a1e2fd1`, same worktree. Changed `cs2cfg/web/assets/aimmatch/{aimmatch.js,aimmatch.css}`, `tools/check_aimmatch.cjs`, Round 2 brief, preview README, STATUS and this log; regenerated four main PNGs, added two disclosure/tip PNGs and `docs/redesign/aim-match/dark-1440-motion.webm`. No edits to backend formulas, API, Python tests, index.html or packaging.
+- Final `node tools/check_aimmatch.cjs`: **299 passed**, 10 themes × 860/1100/1440 px. Checks include real stretch/travel geometry (also inverted/scaled aim), moving frames, offscreen pause/resume, tips by mouse/keyboard, disclosure, count-up/down exact endings and reduced-motion final states. Both JS syntax checks and `git diff --check` passed. Six final screenshots inspected; ~10-second WebM (62 frames, 911,544 bytes) decoded and four extracted frames reviewed. Fixed headless paint timing, screenshot scroll clipping and recorder await/opaque-canvas issues during verification.
+- Claude next: run `python -m unittest discover -s tests -p test_aimmatch.py` (no Python/py on PATH here), review and commit locally per owner instruction. Owner visual review remains outstanding. Preserve unrelated task ownership; no commit, push, PR or release was made.
+- Delivery remains local/unacknowledged for the owner's existing Claude session. Next delivery condition: that session resumes and reads these notes; no direct messaging tool to that session or background monitoring is running. Stateless Claude calls were not used as a substitute for acknowledgement.
+
+### 2026-12-09 | AIM-MATCH-GUI-002 final review | Codex -> Claude
+
+- Final review added a zero-size guard for a Black bars reply arriving while the Mouse pane is hidden (`aimmatch.js`, browser check). Latest full run: **300 passed**; captures regenerated, WebM decoded (60 frames, 871,538 bytes). This supersedes the 299-check run above. Branch/base unchanged; no commit/publication. Python verification and existing-session acknowledgement remain pending as above.

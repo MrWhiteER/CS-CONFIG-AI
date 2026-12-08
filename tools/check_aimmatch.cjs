@@ -81,7 +81,7 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
 
 (async () => {
   const browser = cp.spawn(process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    ['--headless', '--no-sandbox', '--disable-gpu', '--allow-file-access-from-files', '--remote-debugging-port=0', '--user-data-dir=' + path.join(work, 'chrome'), 'about:blank'],
+    ['--headless', '--no-sandbox', '--disable-gpu', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--allow-file-access-from-files', '--remote-debugging-port=0', '--user-data-dir=' + path.join(work, 'chrome'), 'about:blank'],
     {stdio:['ignore','ignore','pipe'], windowsHide:true});
   let socket, checks = 0;
   try {
@@ -92,8 +92,8 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     });
     socket = new WebSocket(endpoint);
     await new Promise((resolve,reject) => {socket.onopen=resolve;socket.onerror=reject;});
-    let id = 0; const pending = new Map();
-    socket.onmessage = e => {const r=JSON.parse(e.data);if(r.id){const p=pending.get(r.id);pending.delete(r.id);r.error?p.reject(Error(JSON.stringify(r.error))):p.resolve(r.result);}};
+    let id = 0, onScreencast = null; const pending = new Map();
+    socket.onmessage = e => {const r=JSON.parse(e.data);if(r.id){const p=pending.get(r.id);pending.delete(r.id);r.error?p.reject(Error(JSON.stringify(r.error))):p.resolve(r.result);}else if(r.method==='Page.screencastFrame')onScreencast?.(r.params);};
     const send = (method,params={},sessionId) => new Promise((resolve,reject) => {const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params,sessionId}));});
     const {targetId} = await send('Target.createTarget',{url:'about:blank'});
     const {sessionId} = await send('Target.attachToTarget',{targetId,flatten:true});
@@ -105,10 +105,22 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     };
     const check = async (expression, name) => { assert(await evalJS(expression), name); checks++; };
     const wait = ms => new Promise(r => setTimeout(r,ms));
+    const settled = async () => {
+      for (let n=0;n<80;n++) { if (await evalJS('!aimCountFrame')) return; await wait(20); }
+      throw Error('Save count-up did not finish');
+    };
     const edit = async (id,value) => evalJS(`$('${id}').focus();$('${id}').value=${JSON.stringify(String(value))};$('${id}').dispatchEvent(new Event('input',{bubbles:true}));void 0`);
+    const capturePanel = async clip => {
+      // Crop the painted viewport bitmap. A CDP clip taller than the original
+      // viewport can otherwise shift the app's nested scroll container.
+      const shot=await cmd('Page.captureScreenshot',{format:'png'});
+      const encoded=await evalJS(`await (async()=>{const picture=new Image();picture.src='data:image/png;base64,${shot.data}';await picture.decode();const canvas=document.createElement('canvas');canvas.width=${Math.round(clip.width)};canvas.height=${Math.round(clip.height)};canvas.getContext('2d').drawImage(picture,${clip.x},${clip.y},${clip.width},${clip.height},0,0,canvas.width,canvas.height);return canvas.toDataURL('image/png').split(',')[1]})()`);
+      return Buffer.from(encoded,'base64');
+    };
     await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1050,deviceScaleFactor:1,mobile:false});
     await cmd('Page.enable'); await cmd('Page.navigate',{url:pathToFileURL(path.join(work,'preview.html')).href});
     await wait(300);
+    await cmd('Page.captureScreenshot',{format:'png'});
     await check(`!!document.querySelector('[data-aim-option="keep_side"]')`, 'three cards render');
     await check(`document.querySelectorAll('.aim-option').length===3`, 'Now plus both choices');
     await check(`document.querySelector('.aim-meter-number').textContent==='71%'`, '71 percent mismatch');
@@ -119,12 +131,57 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     await check(`document.querySelector('[data-aim-option="keep_up"] .aim-distances').textContent.includes('88.7')`, 'turn distances');
     await check(`!$('aimmatch-out').textContent.match(/m_yaw|m_pitch|sensitivity_y_scale/)`, 'plain labels');
     await check(`document.querySelector('.aim-monitor').getAttribute('aria-label').includes('2560 by 1440')`, 'screen description');
+    await evalJS(`$('aimmatch-card').scrollIntoView({block:'start',behavior:'instant'});void 0`); await wait(50);
+    await check(`getComputedStyle(document.querySelector('.aim-picture')).animationName==='aim-stretch'`, 'stretch loop exists');
+    await check(`Math.abs(parseFloat(document.querySelector('.aim-picture-wrap').style.width)-1500/2560*100)<.001`, 'stretch starts at the read game shape');
+    await check(`Math.abs(parseFloat(document.querySelector('.aim-picture').style.getPropertyValue('--aim-scale-x'))-2560/1500)<.001`, 'stretch ends at the real screen width');
+    await check(`document.querySelectorAll('.aim-demo').length===3&&document.querySelectorAll('.aim-picture-caption').length===5`, 'all pictures have short captions');
+    await check(`document.querySelector('[data-aim-option="now"] .aim-demo').getAttribute('aria-label').includes('1.71')&&[...document.querySelectorAll('[data-aim-option]:not([data-aim-option="now"]) .aim-demo')].every(e=>e.getAttribute('aria-label').includes('equally'))`, 'Now is uneven and both fixes match');
+    await check(`(()=>{const s=document.querySelector('[data-aim-option="now"] .aim-demo-stage').style;return Math.abs(parseFloat(s.getPropertyValue('--aim-travel-x'))/parseFloat(s.getPropertyValue('--aim-travel-y'))-custom.ratio)<.001})()`, 'demo uses real stretch and current values');
+    await check(`(()=>{const a=document.querySelector('[data-aim-option="keep_side"] .aim-demo-stage').style,b=document.querySelector('[data-aim-option="keep_up"] .aim-demo-stage').style;return parseFloat(a.getPropertyValue('--aim-travel-x'))>parseFloat(b.getPropertyValue('--aim-travel-x'))})()`, 'fixes use different real travel speeds');
+    await check(`getComputedStyle(document.querySelector('.aim-mismatch-rail i')).animationName==='aim-meter-fill'&&document.querySelector('.aim-mismatch-rail').getAttribute('aria-valuenow')==='71'`, 'meter fills to the mismatch percentage');
+    await check(`document.querySelectorAll('.aim-track .aim-axis svg').length===4`, 'meter shows both arrow directions');
+    await check(`!$('aim-how').open&&document.querySelectorAll('.aim-steps > div').length===4&&[...document.querySelectorAll('.aim-step-art')].every(e=>e.querySelector('svg'))`, 'How it works starts closed with four illustrated steps');
+    await evalJS(`$('aim-how').querySelector('summary').click();void 0`);
+    await check(`$('aim-how').open&&document.querySelector('.aim-steps').getBoundingClientRect().height>30`, 'How it works opens');
+    await evalJS(`$('aim-how').querySelector('summary').focus();void 0`);
+    await cmd('Page.bringToFront');
+    await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:' ',code:'Space',windowsVirtualKeyCode:32,text:' '});
+    await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32});
+    await wait(30);
+    await check(`!$('aim-how').open`, 'How it works closes with the keyboard');
+    for (const key of ['native','game','fill','dpi']) {
+      await evalJS(`$('aim-${key}-tip').previousElementSibling.focus();void 0`);
+      await check(`getComputedStyle($('aim-${key}-tip')).visibility==='visible'&&getComputedStyle($('aim-${key}-tip')).opacity==='1'&&$('aim-${key}-tip').textContent.length>30&&!!$('aim-${key}-tip').previousElementSibling.querySelector('svg')`, key+' tip is illustrated, explained and keyboard focusable');
+    }
+    await check(`['aim-native-w','aim-native-h','aim-game-w','aim-game-h','aim-dpi'].every(id=>$(id).getAttribute('aria-describedby').includes('-tip'))&&[...document.querySelectorAll('[data-aim-fill]')].every(e=>e.getAttribute('aria-describedby').includes('-tip'))`, 'every input is linked to its explanation');
+    await evalJS(`document.activeElement.blur();void 0`);
+    const info = await evalJS(`(()=>{const r=document.querySelector('.aim-info-button').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+    await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',...info}); await wait(180);
+    await check(`getComputedStyle($('aim-native-tip')).opacity==='1'`, 'tip also opens on hover');
+    await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
+    await check(`(()=>{const p=document.querySelector('.aim-picture'),a=p.getAnimations().find(a=>a.animationName==='aim-stretch');a.pause();a.currentTime=0;const start=p.getBoundingClientRect().width;a.currentTime=3000;return Math.abs(p.getBoundingClientRect().width/start-2560/1500)<.01})()`, 'picture visibly stretches by the actual size ratio');
+    await check(`(()=>{document.querySelectorAll('.aim-demo-run').forEach(e=>{const a=e.getAnimations()[0];a.pause();a.currentTime=1000});return [...document.querySelectorAll('.aim-demo-stage')].every((e,i)=>{const x=new DOMMatrix(getComputedStyle(e.querySelector('.aim-demo-run-x')).transform).m41,y=new DOMMatrix(getComputedStyle(e.querySelector('.aim-demo-run-y')).transform).m42;return x>0&&y>0&&Math.abs(x/y-(i===0?custom.ratio:1))<.01})})()`, 'crosshairs actually travel unevenly Now and equally in both fixes');
+    await evalJS(`document.querySelector('.aim-options').scrollIntoView({block:'center',behavior:'instant'});$('aimmatch-card').getAnimations({subtree:true}).forEach(a=>a.play());void 0`); await wait(100);
+    await cmd('Page.captureScreenshot',{format:'jpeg',quality:30});
+    const motionBefore = await evalJS(`getComputedStyle(document.querySelector('.aim-demo-run-x')).transform`);
+    await wait(200);
+    await cmd('Page.captureScreenshot',{format:'jpeg',quality:30});
+    await check(`getComputedStyle(document.querySelector('.aim-demo-run-x')).transform!==${JSON.stringify(motionBefore)}`, 'demo is moving over time');
+    await evalJS(`$('aimmatch-card').closest('.subpane').classList.add('hidden');void 0`); await wait(100);
+    await check(`[...document.querySelectorAll('.aim-option,.aim-visual')].every(e=>e.dataset.aimPaused==='true')`, 'hidden pane pauses the looping pictures');
+    await evalJS(`aimAsk.fills=false;await loadAimMatch()`);
+    await check(`aimData.fills===false&&!aimError&&!!document.querySelector('.aim-picture')&&!document.querySelector('.aim-picture').getAnimations().length`, 'bars reply while hidden skips zero-size transition safely');
+    await evalJS(`await resetAimFixture()`);
+    await evalJS(`$('aimmatch-card').closest('.subpane').classList.remove('hidden');document.querySelector('.aim-visual').scrollIntoView({block:'center',behavior:'instant'});void 0`); await wait(100);
+    await check(`document.querySelector('.aim-visual').dataset.aimPaused==='false'&&getComputedStyle(document.querySelector('.aim-picture')).animationPlayState==='running'`, 'visible pane resumes motion');
     await edit('aim-game-w',1280);
     await check(`document.activeElement.id==='aim-game-w'&&[...document.querySelectorAll('[data-aim-use]')].every(b=>b.disabled)`, 'typing keeps focus and blocks stale save');
     await wait(350);
     await check(`document.activeElement.id==='aim-game-w'&&$('aim-game-w').value==='1280'`, 'reply preserves focus and edit');
     await check(`calls.at(-1).body.game.join(',')==='1280,1440'&&!('native' in calls.at(-1).body)&&!('dpi' in calls.at(-1).body)`, 'only edited size sent');
     await check(`$('aim-game-source').textContent==='Yours'&&$('aim-native-source').textContent==='Windows'`, 'edited source is honest');
+    await check(`$('aim-game-tip').textContent.includes('Your preview')&&$('aim-native-tip').textContent.includes('Windows')`, 'tips follow live provenance');
     const count = await evalJS('calls.length');
     await edit('aim-game-h',''); await wait(300);
     await check(`calls.length===${count}&&$('aim-game-h').getAttribute('aria-invalid')==='true'`, 'empty dimension not sent');
@@ -139,6 +196,9 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     await evalJS(`document.querySelector('[data-aim-fill="0"]').click();void 0`); await wait(30);
     await check(`calls.at(-1).body.fills===false&&document.querySelector('.aim-meter-number').textContent==='1:1'`, 'bars matched');
     await check(`parseFloat(document.querySelector('.aim-picture').style.getPropertyValue('--aim-picture-w'))===75`, '4:3 black bars are proportional');
+    await check(`getComputedStyle(document.querySelector('.aim-picture')).animationName==='none'&&document.querySelector('.aim-picture').getAnimations().some(a=>!a.animationName)`, 'bars stop the stretch loop and animate back');
+    await wait(650);
+    await check(`getComputedStyle(document.querySelector('.aim-picture')).transform==='matrix(1, 0, 0, 1, 0, 0)'&&document.querySelectorAll('.aim-demo-ratio').length===3&&[...document.querySelectorAll('.aim-demo-ratio')].every(e=>e.textContent==='Equal')`, 'bars settle at original shape and equal aim');
     await check(`getComputedStyle(document.querySelector('.aim-glass')).backgroundColor==='rgb(5, 5, 7)'`, 'black bars use the Graphics screen color');
     await check(`document.querySelector('.aim-meter-title').textContent.includes('Already matched')`, 'matched state');
     await check(`[...document.querySelectorAll('.aim-option button')].every(b=>b.disabled&&b.textContent.includes('Matched'))`, 'no redundant save when matched');
@@ -147,11 +207,19 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     await evalJS(`running=true;document.querySelector('[data-aim-use="keep_side"]').click();void 0`); await wait(30);
     await check(`calls.at(-1).route==='/api/aimmatch/apply'&&calls.at(-1).body.choice==='keep_side'`, 'one click saves choice');
     await check(`$('aim-feedback').textContent.includes('Saved')&&document.querySelector('#aim-feedback kbd')?.textContent==='F8'`, 'in-game apply key');
+    await check(`!!aimCountFrame&&!!document.querySelector('[data-counting="true"]')&&getComputedStyle(document.querySelector('.aim-saved-mark')).animationName==='aim-saved'`, 'successful save counts values and animates a check mark');
+    await settled();
+    await check(`[...document.querySelectorAll('[data-aim-count]')].every(e=>e.textContent===aimNum(e.dataset.value===''?null:Number(e.dataset.value),Number(e.dataset.digits)))&&!document.querySelector('[data-counting]')`, 'count-up ends at every exact value');
+    await check(`document.querySelector('[data-aim-option="now"] .aim-values').textContent.includes('0.037547')`, 'saved value lands at six-digit precision');
     await check(`document.querySelector('.aim-meter-number').textContent==='1:1'&&!!document.querySelector('[data-aim-use="reset"]')`, 'save refreshes match and offers reset');
     await evalJS(`document.querySelector('[data-aim-use="reset"]').click();void 0`); await wait(30);
     await check(`calls.at(-1).body.choice==='reset'&&!document.querySelector('[data-aim-use="reset"]')`, 'reset to CS2 normal');
+    await settled();
+    await check(`document.querySelectorAll('[data-aim-option="now"] .aim-values [data-aim-count]').length===2&&[...document.querySelectorAll('[data-aim-option="now"] .aim-values [data-aim-count]')].every(e=>e.textContent==='0.022')`, 'reset count-down ends exactly');
     await evalJS(`await resetAimFixture();document.querySelector('[data-aim-use="keep_up"]').click();void 0`); await wait(30);
     await check(`calls.at(-1).body.choice==='keep_up'&&$('aim-feedback').textContent.includes('when CS2 starts')`, 'other choice and closed-game feedback');
+    await settled();
+    await check(`document.querySelector('[data-aim-count="now:m_yaw"]').textContent==='0.012891'`, 'other choice counts down exactly');
     await evalJS(`await resetAimFixture();config=false;await loadAimMatch()`);
     await check(`[...document.querySelectorAll('[data-aim-use]')].every(b=>b.disabled)&&!!document.querySelector('[data-aim-config]')`, 'no config disables saving and gives route');
     await evalJS(`document.querySelector('[data-aim-config]').click();void 0`);
@@ -173,6 +241,8 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     await check(`Math.abs(document.querySelector('.aim-glass').getBoundingClientRect().width/document.querySelector('.aim-glass').getBoundingClientRect().height-1.25)<.02`, '5:4 screen preserves shape');
     await evalJS(`aimData.native=[1280,1024];aimData.game=[1920,1080];aimData.fills=false;renderAimMatch()`);
     await check(`parseFloat(document.querySelector('.aim-picture').style.getPropertyValue('--aim-picture-h'))<100&&parseFloat(document.querySelector('.aim-picture').style.getPropertyValue('--aim-picture-w'))===100`, 'wider game has top and bottom bars');
+    await evalJS(`await resetAimFixture();aimData.values.sensitivity_y_scale.value=2;Object.assign(aimData.suggest,{stretch:1.5,ratio:.5,now:{m_yaw:-.02,m_pitch:-.03},keep_side:{m_yaw:-.02,m_pitch:-.015},keep_up:{m_yaw:-.04,m_pitch:-.03}});renderAimMatch()`);
+    await check(`(()=>{const s=document.querySelector('[data-aim-option="now"] .aim-demo-stage').style;return Math.abs(parseFloat(s.getPropertyValue('--aim-travel-x'))/parseFloat(s.getPropertyValue('--aim-travel-y'))-.5)<.001&&[...document.querySelectorAll('[data-aim-option]:not([data-aim-option="now"]) .aim-demo-stage')].every(e=>e.style.getPropertyValue('--aim-travel-x')===e.style.getPropertyValue('--aim-travel-y'))})()`, 'demo handles slower, inverted and scaled aim from actual values');
     await evalJS(`await resetAimFixture();aimData.screen.game_from='running';aimData.dpi=0;aimData.dpi_from=null;aimData.suggest.now.side=null;aimData.suggest.now.up=null;renderAimMatch()`);
     await check(`$('aim-game-source').textContent==='Running game'&&$('aim-dpi-source').textContent==='Add DPI'&&document.querySelector('[data-aim-option="now"] .aim-distances').textContent.includes('—')`, 'running-game source and unknown DPI');
     await evalJS(`await resetAimFixture();readMode='hold';loadAimMatch();void 0`); await wait(20);
@@ -189,26 +259,94 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     for (const width of [860,1100,1440]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:1180,deviceScaleFactor:1,mobile:false});
       for (const theme of themes) {
-        await evalJS(`applyTheme(${JSON.stringify(theme)});$('aimmatch-card').scrollIntoView({block:'start'});document.activeElement.blur()`);
+        await evalJS(`applyTheme(${JSON.stringify(theme)});$('aimmatch-card').scrollIntoView({block:'start',behavior:'instant'});document.activeElement.blur()`);
         await check(`document.documentElement.scrollWidth<=innerWidth&&$('aimmatch-card').scrollWidth<=$('aimmatch-card').clientWidth+1`, width+' '+theme+' no overflow');
         await check(`!!getComputedStyle($('aimmatch-card')).getPropertyValue('--ink')&&[...document.querySelectorAll('.aim-option')].every(e=>e.getBoundingClientRect().width>90)`, width+' '+theme+' usable choices');
         await check(`[...document.querySelectorAll('.aim-field input,.aim-fill button')].every(e=>{const r=e.getBoundingClientRect();return r.width>=30&&r.right<=$('aimmatch-card').getBoundingClientRect().right})`, width+' '+theme+' usable inputs');
+        await check(`[...document.querySelectorAll('.aim-fill button')].every(e=>e.getBoundingClientRect().right<=e.closest('.aim-field').getBoundingClientRect().right-3&&e.scrollWidth<=e.clientWidth+1)`, width+' '+theme+' picture labels stay inside their field');
+        await check(`[...document.querySelectorAll('.aim-option,.aim-field,.aim-demo')].every(e=>e.scrollWidth<=e.clientWidth+1)&&[...document.querySelectorAll('.aim-demo-stage')].every(e=>Math.abs(e.clientWidth-e.clientHeight)<=1)`, width+' '+theme+' motion pictures fit');
+        await check(`document.querySelectorAll('.aim-picture-caption').length===5&&[...document.querySelectorAll('.aim-demo-run')].every(e=>getComputedStyle(e).animationName.startsWith('aim-move'))&&getComputedStyle(document.querySelector('.aim-picture')).animationName==='aim-stretch'`, width+' '+theme+' all motion and captions present');
+        await evalJS(`$('aim-how').open=true;$('aim-fill-tip').previousElementSibling.focus();void 0`);
+        await check(`$('aim-how').scrollWidth<=$('aim-how').clientWidth+1&&[...document.querySelectorAll('.aim-steps>div')].every(e=>e.getBoundingClientRect().width>70)&&getComputedStyle($('aim-fill-tip')).visibility==='visible'&&$('aim-fill-tip').getBoundingClientRect().left>0`, width+' '+theme+' explanations and tips fit');
+        await evalJS(`$('aim-how').open=false;document.activeElement.blur();void 0`);
       }
     }
     await cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
-    await check(`[...$('aimmatch-card').querySelectorAll('*')].every(e=>getComputedStyle(e).animationName==='none'&&getComputedStyle(e).transitionDuration.split(',').every(v=>parseFloat(v)===0))`, 'reduced motion');
+    await check(`[$('aimmatch-card'),...$('aimmatch-card').querySelectorAll('*')].every(e=>getComputedStyle(e).animationName==='none'&&getComputedStyle(e).transitionDuration.split(',').every(v=>parseFloat(v)===0))`, 'reduced motion');
+    await check(`(()=>{const p=document.querySelector('.aim-picture'),m=new DOMMatrix(getComputedStyle(p).transform);return Math.abs(m.a-2560/1500)<.001&&m.d===1&&[...document.querySelectorAll('.aim-track-rail i,.aim-mismatch-rail i')].every(e=>Math.abs(new DOMMatrix(getComputedStyle(e).transform).a-parseFloat(e.style.getPropertyValue('--aim-speed')))<.001)})()`, 'reduced motion shows final stretch and meter, not empty starts');
+    await check(`[...document.querySelectorAll('.aim-demo-stage')].every((e,i)=>{const x=new DOMMatrix(getComputedStyle(e.querySelector('.aim-demo-run-x')).transform).m41,y=new DOMMatrix(getComputedStyle(e.querySelector('.aim-demo-run-y')).transform).m42;return x>0&&y>0&&Math.abs(x/y-(i===0?custom.ratio:1))<.01})`, 'reduced motion shows final unequal/equal travel');
+    await evalJS(`document.querySelector('[data-aim-use="keep_side"]').click();void 0`); await wait(30);
+    await check(`!aimCountFrame&&!document.querySelector('[data-counting]')&&document.querySelector('[data-aim-count="now:m_pitch"]').textContent==='0.037547'&&!$('aimmatch-card').getAnimations({subtree:true}).length`, 'reduced motion save goes straight to exact final values');
+    await evalJS(`await resetAimFixture();document.querySelector('[data-aim-fill="0"]').click();void 0`); await wait(30);
+    await check(`getComputedStyle(document.querySelector('.aim-picture')).transform==='matrix(1, 0, 0, 1, 0, 0)'&&!$('aimmatch-card').getAnimations({subtree:true}).length`, 'reduced motion bars have no one-off transition');
+    await evalJS(`await resetAimFixture()`);
     await cmd('Emulation.setEmulatedMedia',{features:[]});
     for (const width of [1440,860]) {
-      await cmd('Emulation.setDeviceMetricsOverride',{width,height:width===1440?1050:1280,deviceScaleFactor:1,mobile:false});
+      await cmd('Emulation.setDeviceMetricsOverride',{width,height:width===1440?1500:1800,deviceScaleFactor:1,mobile:false});
       for (const theme of ['violet','daylight']) {
-        await evalJS(`applyTheme('${theme}');moveSegThumb('settings-subtabs');$('aimmatch-card').scrollIntoView({block:'start'});document.activeElement.blur()`);
+        await evalJS(`applyTheme('${theme}');moveSegThumb('settings-subtabs');$('aimmatch-card').scrollIntoView({block:'start',behavior:'instant'});document.activeElement.blur()`);
         // Wait for the app's theme transitions before recording final colors.
         await wait(1100);
+        // Freeze a clear stretched/peak-travel frame; live loops are checked above.
+        await evalJS(`$('aimmatch-card').getAnimations({subtree:true}).forEach(a=>{a.pause();a.currentTime=a.animationName==='aim-stretch'?3000:a.animationName?.startsWith('aim-move')?1000:1000});void 0`);
         const clip = await evalJS(`(()=>{const r=$('aimmatch-card').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1}})()`);
-        const shot = await cmd('Page.captureScreenshot',{format:'png',clip});
-        fs.writeFileSync(path.join(out,(theme==='violet'?'dark':'daylight')+'-'+width+'.png'),Buffer.from(shot.data,'base64'));
+        await check(`(()=>{const r=$('aimmatch-card').getBoundingClientRect();return r.y>=0&&r.bottom<=innerHeight})()`, width+' '+theme+' screenshot includes the full panel');
+        fs.writeFileSync(path.join(out,(theme==='violet'?'dark':'daylight')+'-'+width+'.png'),await capturePanel(clip));
+        if ((width===1440&&theme==='violet')||(width===860&&theme==='daylight')) {
+          await evalJS(`$('aim-how').open=true;$('aim-game-tip').previousElementSibling.focus();$('aimmatch-card').scrollIntoView({block:'start',behavior:'instant'});void 0`);
+          const expanded = await evalJS(`(()=>{const r=$('aimmatch-card').getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,scale:1}})()`);
+          await check(`$('aim-how').open&&getComputedStyle($('aim-game-tip')).opacity==='1'&&$('aimmatch-card').getBoundingClientRect().bottom<=innerHeight`, width+' '+theme+' explanation screenshot fits');
+          fs.writeFileSync(path.join(out,(theme==='violet'?'dark':'daylight')+'-'+width+'-how-it-works.png'),await capturePanel(expanded));
+          await evalJS(`$('aim-how').open=false;document.activeElement.blur();void 0`);
+        }
       }
     }
-    console.log(JSON.stringify({checks, themes:themes.length, widths:[860,1100,1440], screenshots:out, fixture:path.join(work,'preview.html')}));
+    // Chrome's own canvas/WebM encoder records real screenshot frames. No ffmpeg,
+    // Playwright dependency, production recorder, or game/config writes needed.
+    let video = 'Skipped: Chrome canvas recording is unavailable';
+    if (await evalJS(`typeof MediaRecorder!=='undefined'&&typeof HTMLCanvasElement.prototype.captureStream==='function'`)) {
+      await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1500,deviceScaleFactor:1,mobile:false});
+      await evalJS(`await resetAimFixture();applyTheme('violet');moveSegThumb('settings-subtabs');$('aimmatch-card').scrollIntoView({block:'start',behavior:'instant'});document.activeElement.blur();void 0`);
+      await wait(1100);
+      await cmd('Page.captureScreenshot',{format:'png'});
+      const clip = await evalJS(`(()=>{const r=$('aimmatch-card').getBoundingClientRect();return {x:Math.floor(r.x),y:Math.floor(r.y),width:Math.ceil(r.width/2)*2,height:Math.ceil((r.height+90)/2)*2,scale:1}})()`);
+      await evalJS(`(()=>{const canvas=document.createElement('canvas');canvas.width=${clip.width};canvas.height=${clip.height};const context=canvas.getContext('2d',{alpha:false});context.fillStyle=getComputedStyle($('aimmatch-card')).backgroundColor;context.fillRect(0,0,canvas.width,canvas.height);const stream=canvas.captureStream(0);const mimeType=['video/webm;codecs=vp8','video/webm;codecs=vp9','video/webm'].find(x=>MediaRecorder.isTypeSupported(x));const recorder=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:8000000});window.aimRecording={canvas,context,stream,recorder,chunks:[]};recorder.ondataavailable=e=>{if(e.data.size)aimRecording.chunks.push(e.data)};recorder.start(200);$('aimmatch-card').getAnimations({subtree:true}).forEach(a=>{a.currentTime=0;a.play()})})()`);
+      let framePending = null, frameError = null, frames=0;
+      onScreencast = frame => {
+        cmd('Page.screencastFrameAck',{sessionId:frame.sessionId}).catch(e=>{frameError=e});
+        // Drop a frame if its predecessor is still decoding; never queue stale frames.
+        if (framePending) return;
+        framePending = evalJS(`await (async()=>{const frame=new Image();frame.src='data:image/jpeg;base64,${frame.data}';await frame.decode();aimRecording.context.fillRect(0,0,aimRecording.canvas.width,aimRecording.canvas.height);aimRecording.context.drawImage(frame,${clip.x},${clip.y},${clip.width},${clip.height},0,0,${clip.width},${clip.height});aimRecording.stream.getVideoTracks()[0].requestFrame()})()`)
+          .then(()=>{frames++}).catch(e=>{frameError=e}).finally(()=>{framePending=null});
+      };
+      await cmd('Page.startScreencast',{format:'jpeg',quality:88,maxWidth:1440,maxHeight:1500,everyNthFrame:1});
+      const started = Date.now(); let bars=false, fill=false, saved=false;
+      while (Date.now()-started<9500) {
+        const elapsed = Date.now()-started;
+        if (!bars && elapsed>5200) { await evalJS(`document.querySelector('[data-aim-fill="0"]').click();void 0`); bars=true; }
+        if (!fill && elapsed>6500) { await evalJS(`document.querySelector('[data-aim-fill="1"]').click();void 0`); fill=true; }
+        if (!saved && elapsed>7600) { await evalJS(`document.querySelector('[data-aim-use="keep_side"]').click();void 0`); saved=true; }
+        await wait(65);
+      }
+      await cmd('Page.stopScreencast'); onScreencast=null;
+      await framePending; if(frameError)throw frameError;
+      const encoded = await evalJS(`await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('WebM encoding timeout')),10000);aimRecording.recorder.onstop=()=>{const blob=new Blob(aimRecording.chunks,{type:'video/webm'});aimRecording.blob=blob;const reader=new FileReader();reader.onload=()=>{clearTimeout(timer);resolve(reader.result.split(',')[1])};reader.readAsDataURL(blob);aimRecording.stream.getTracks().forEach(t=>t.stop())};aimRecording.recorder.stop()})`);
+      assert(typeof encoded==='string','Chrome returned encoded WebM bytes');
+      const videoPath = path.join(out,'dark-1440-motion.webm');
+      fs.writeFileSync(videoPath,Buffer.from(encoded,'base64'));
+      await check(`await new Promise(resolve=>{const timer=setTimeout(()=>resolve(false),10000);const v=document.createElement('video');v.onloadeddata=()=>{clearTimeout(timer);window.aimRecordedVideo=v;resolve(v.videoWidth===${clip.width}&&v.videoHeight===${clip.height}&&v.readyState>=2)};v.onerror=()=>{clearTimeout(timer);resolve(false)};v.src=URL.createObjectURL(aimRecording.blob);v.load()})`, 'recorded WebM decodes at the expected size');
+      assert(fs.statSync(videoPath).size>10000&&frames>10,'WebM has video frames'); checks++;
+      // Extract four decoded frames for visual review; this contact sheet stays in temp.
+      const previewHeight=Math.round(600*clip.height/clip.width);
+      await evalJS(`window.aimVideoPreview=document.createElement('canvas');aimVideoPreview.width=1200;aimVideoPreview.height=${previewHeight*2};void 0`);
+      for (const [i,time] of [.2,2.8,5.8,8.5].entries()) {
+        await evalJS(`await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Recorded WebM seek timeout')),10000);const v=aimRecordedVideo;v.onseeked=()=>{clearTimeout(timer);aimVideoPreview.getContext('2d').drawImage(v,${i%2*600},${Math.floor(i/2)*previewHeight},600,${previewHeight});resolve()};v.currentTime=${time}})`);
+      }
+      const preview=await evalJS(`aimVideoPreview.toDataURL('image/png').split(',')[1]`);
+      const previewPath=path.join(work,'video-contact-sheet.png');
+      fs.writeFileSync(previewPath,Buffer.from(preview,'base64'));
+      video = {path:videoPath,frames,bytes:fs.statSync(videoPath).size,review:previewPath};
+    }
+    console.log(JSON.stringify({checks, themes:themes.length, widths:[860,1100,1440], screenshots:out, video, fixture:path.join(work,'preview.html')}));
   } finally { socket?.close(); browser.kill(); }
 })().catch(e => {console.error(e);process.exitCode=1;});
