@@ -4901,6 +4901,98 @@ def _display_refresh(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                                 force=bool(body.get("force")))
 
 
+def _aim_match(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Stretched picture: read screen, game size and mouse values, suggest m_yaw/m_pitch.
+
+    The page may override what could not be read (or was read wrong): the
+    screen shape, the game size, whether the picture fills, and the DPI.
+    """
+    from . import aimmatch
+    from .cli import load_prefs
+    from .mouse import read_settings
+
+    running = steam.cs2_running()
+    video, convars = {}, {}
+    try:
+        state.refresh()
+        user = state.user_for(_active_account(state))
+        video = steam.read_video_cfg(user)
+        convars = aimmatch.read_convars(user.video_cfg.parent / "cs2_user_convars_0_slot0.vcfg")
+    except steam.SteamError:
+        pass
+    screen = aimmatch.screen_state(video, running)
+    values = aimmatch.mouse_values(_rescan(state), convars)
+
+    dpi = 0
+    try:
+        if not running:
+            state.mouse.find()
+        dpi = aimmatch.mouse_dpi(state.mouse.status(read_settings(load_prefs().get("ui"))))
+    except Exception:  # noqa: BLE001 - no mouse the app can read
+        pass
+    dpi_from = "mouse" if dpi else None
+
+    def pair(key):
+        got = body.get(key)
+        try:
+            w, h = int(got[0]), int(got[1])
+            return [w, h] if w > 0 and h > 0 else None
+        except (TypeError, ValueError, IndexError, KeyError):
+            return None
+
+    native = pair("native") or screen["native"]
+    game = pair("game") or screen["game"]
+    fills = screen["fills"] if body.get("fills") is None else bool(body.get("fills"))
+    if fills is None:
+        fills = True              # stretching is why anyone opens this card
+    if body.get("dpi"):
+        try:
+            dpi, dpi_from = int(body["dpi"]), "typed"
+        except (TypeError, ValueError):
+            pass
+
+    out = {"ok": True, "screen": screen, "values": values, "dpi": dpi, "dpi_from": dpi_from,
+           "native": native, "game": game, "fills": fills,
+           "has_config": getattr(state, "cfg_scan", None) is not None}
+    if native and game:
+        out["suggest"] = aimmatch.suggest(
+            native=tuple(native), game=tuple(game), fills=fills,
+            sens=values["sensitivity"]["value"], yaw=values["m_yaw"]["value"],
+            pitch=values["m_pitch"]["value"], y_scale=values["sensitivity_y_scale"]["value"],
+            dpi=dpi)
+    return out
+
+
+def _aim_match_apply(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Write the chosen m_yaw/m_pitch into the config, then hand it to the apply key."""
+    choice = body.get("choice")
+    if choice not in ("keep_side", "keep_up", "reset"):
+        return {"ok": False, "error": "Pick one of the suggestions first."}
+    if getattr(state, "cfg_scan", None) is None:
+        return {"ok": False, "error": "Choose your CS2 config folder in Settings first, so the app knows where to save this."}
+    if choice == "reset":
+        wanted = {"m_yaw": 0.022, "m_pitch": 0.022}
+    else:
+        found = _aim_match(state, body).get("suggest")
+        if not found:
+            return {"ok": False, "error": "The screen or game size is unknown, so there is nothing to work out yet."}
+        wanted = {k: found[choice][k] for k in ("m_yaw", "m_pitch")}
+    result = _cfg_settings_apply(state, {"changes": [
+        {"name": k, "value": f"{v:.6f}".rstrip("0").rstrip("."), "source": "cfg"}
+        for k, v in wanted.items()]})
+    if not result.get("ok"):
+        return result
+    # The apply file catches up after the reply (_CONFIG_WRITERS).
+    keys = []
+    try:
+        keys = _apply_keys(state.cfg_scan)
+    except Exception:  # noqa: BLE001
+        pass
+    return {**_aim_match(state, body), "applied": result.get("applied"),
+            "backup": result.get("backup"), "apply_keys": keys,
+            "running": steam.cs2_running()}
+
+
 def _customres(_state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     """Screens, the main one, their rates, and resolutions already added."""
     from . import customres
@@ -7021,6 +7113,7 @@ _CONFIG_WRITERS = {
     _cfg_layouts_sync_pull, _cfg_starter, _cfg_convert, _cfg_polish_apply,
     _cfg_rename_apply, _goxlr_bind, _profile_use, _scriptgen_save,
     _configs_prepare, _firstrun_finish, _ingame_resolve, _history_answer,
+    _aim_match_apply,
 }
 
 
@@ -7117,6 +7210,8 @@ def make_handler(state: State):
         "/api/display/refresh": _display_refresh,
         "/api/display/fill": _display_fill,
         "/api/customres": _customres,
+        "/api/aimmatch": _aim_match,
+        "/api/aimmatch/apply": _aim_match_apply,
         "/api/customres/create": _customres_create,
         "/api/env": _environment,
         "/api/profile": _profile,

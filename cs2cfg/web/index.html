@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="assets/apps/apps.css">
 <link rel="stylesheet" href="assets/goxlr/sound.css">
 <link rel="stylesheet" href="assets/config/files.css">
+<link rel="stylesheet" href="assets/aimmatch/aimmatch.css">
 <!-- The same mark the application, the window and the notification area
      icon use, inline so the page carries it without a second request. -->
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3.52' fill='%23130c1f'/><path fill='%23a78bfa' d='M12 3H6L3 6V10L6 13H12V11H7L5 9V7L7 5H12Z'/><path fill='%23ececec' d='M10 5H12V7H14V9H12V11H10V9H8V7H10Z'/></svg>">
@@ -7049,7 +7050,7 @@ const startup = (() => {
 
       <!-- Mouse speed and polling rate, set on the mouse itself. -->
       <div class="subpane hidden" data-sub="mouse">
-        <section class="panel" id="mouse-card">
+        <section class="panel wide" id="mouse-card">
           <h2><span data-hardware-icon="mouse"></span> Mouse</h2>
           <p class="sub" style="margin:0 0 10px">
             Set how fast your mouse moves (DPI) and how often it reports to the
@@ -7059,6 +7060,11 @@ const startup = (() => {
             same way.
           </p>
           <div id="mouse-out"></div>
+        </section>
+        <!-- Stretched picture aim match (Edy, Dec 8): left-right vs up-down. -->
+        <section class="panel wide" id="aimmatch-card">
+          <h2><span data-hardware-icon="display"></span> Aim match</h2>
+          <div id="aimmatch-out"></div>
         </section>
       </div>
 
@@ -7434,6 +7440,7 @@ const startup = (() => {
 <script src="assets/apps/apps.js"></script>
 <script src="assets/goxlr/sound.js"></script>
 <script src="assets/config/files.js"></script>
+<script src="assets/aimmatch/aimmatch.js"></script>
 <link rel="stylesheet" href="assets/home/server-lock.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
@@ -9520,6 +9527,7 @@ function setSettingsSub(name, restoring) {
     if (name === "overlay") loadOverlay();
     if (name === "lighting") loadRgb();
     if (name === "mouse") loadMouse();
+    if (name === "mouse") loadAimMatch();
     if (name === "maps") loadMapCfg();
     if (name === "sound") { loadAudio(false); loadGoxlr(true); }
     if (name === "logs") loadHistory();

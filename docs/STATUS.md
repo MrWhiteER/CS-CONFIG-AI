@@ -119,3 +119,21 @@ handoff before publication.
 Other existing worktrees are preserved. This file tracks this batch; older
 Claude tasks retain their existing ownership. Do not infer live-game success
 from synthetic tests or mark publication complete before it actually occurs.
+
+# Aim match GUI (Codex, 2026-12-08)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Aim match GUI | Round 1 committed locally at `a1e2fd1` on `codex/aim-match-gui` (verified Dec 9); earlier browser run 135 passed. Owner requested Round 2 below after screenshot review. | Continue with the Round 2 handoff below; Python verification remains for Claude. |
+
+## Aim match GUI round 2 (Codex, 2026-12-09)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Aim match GUI round 2: dynamic pictures and explanations | Part A committed locally at `e316ea6` on `codex/aim-match-gui` (verified Dec 9). Previous run: 300 browser checks; backend/API unchanged. | Part B below extends the same UI. Python verification and owner visual review still outstanding; publication/Claude delivery not verified here. |
+
+## Aim match GUI round 2 part B (Codex, 2026-12-09)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Aim match GUI round 2 part B: PNG explanations and more motion | Published on GUPDATE (Dec 9): branch rebased on main 5081b34, pushed, PR #78 open. test_aimmatch 7/7, full suite OK (1 skip), 343 browser checks. Owner approved the screenshots. | Owner review/merge of PR #78; release only with explicit release approval; live in-game check. |
