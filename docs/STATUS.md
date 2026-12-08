@@ -107,3 +107,9 @@ handoff before publication.
 Other existing worktrees are preserved. This file tracks this batch; older
 Claude tasks retain their existing ownership. Do not infer live-game success
 from synthetic tests or mark publication complete before it actually occurs.
+
+# Aim match GUI (Codex, 2026-12-08)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Aim match GUI | GUI complete locally on `codex/aim-match-gui`, base `dd6ffa6`; 135 browser checks passed across 10 themes and 860/1100/1440 px; dark/daylight captures at 1440 and 860 inspected. Backend/API/tests unchanged. Uncommitted per owner's Python-unavailable fallback; nothing pushed. | Claude: run `python -m unittest discover -s tests -p test_aimmatch.py`, then commit locally. Owner screenshot review outstanding. Existing Claude session delivery unacknowledged; notes local. |

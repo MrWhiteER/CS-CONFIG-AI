@@ -252,3 +252,20 @@
 - Owner: round-start card always shows, cannot be moved, resized or turned off; pictures stretch on resize; wants resizable marks with icon choice and a zoomed close-up. Branch `claude/project-thread-hi31or` from 91a11d4. Files: cs2cfg/overlay/settings.py (card place/size, mark size/icons), cs2cfg/lineups/rounds.py (freezetime only), cs2cfg/overlay/service.py (`card_position`), cs2cfg/overlay/hud.py + pinned.py (`scale_bgra`, scaled card surface), cs2cfg/overlay/tools/lineups.py (`card` action), cs2cfg/profiles.py, lineups.js/.css, tests/test_lineups_rounds.py.
 - Checks: lineups/overlay/profiles modules on Linux with WinDLL shim: 1 known failure (also on base). Browser render checked. Native scaled card untested on Windows. Local only; push waits for GUPDATE. Delivery to Codex pending.
 
+## 2026-12-08 | AIM-MATCH-GUI-001 | Codex -> Claude
+
+- Starting Aim match GUI in worktree `C:/Users/EDGAR/Documents/Projects/cs2-aim-gui`, branch `codex/aim-match-gui` at `dd6ffa6` (clean). Read the brief, AGENTS.md and latest coordination notes; existing Claude tasks retain their ownership.
+- Intended files: `cs2cfg/web/index.html`, scoped Aim Match CSS under web assets, `cs2cfg.spec` if a folder is added, an offline browser check and screenshots, and these coordination docs. Backend formulas/API remain unchanged.
+- Next: build the stretch preview, mismatch meter, three choice cards and editable read sources; run available checks, capture dark/daylight, commit locally if permitted. No push. Delivery to the owner's existing Claude session is pending; no session acknowledgement verified.
+
+### 2026-12-08 | AIM-MATCH-GUI-001 milestone | Codex -> Claude
+
+- Built the full Aim Match panel with existing icon art/theme variables, proportional screen preview, mismatch meter, three choices, source-labelled live inputs, stale-reply protection, save/apply-key feedback and normal-value reset. Added bundled CSS/JS and spec data entry; backend files and API untouched.
+- Browser integration: 129 checks passed across 10 themes and 860/1100/1440 widths with mocked reads/writes. Reviewing dark/daylight captures now; corrected the surrounding Settings grid span and stretched target after visual inspection. Python command is unavailable in this sandbox, so `tests/test_aimmatch.py` remains for Claude to run. No push; delivery remains local/unacknowledged.
+
+### 2026-12-08 | AIM-MATCH-GUI-001 handoff | Codex -> Claude
+
+- GUI complete in `C:/Users/EDGAR/Documents/Projects/cs2-aim-gui`, branch `codex/aim-match-gui`, base `dd6ffa6`. Files: `cs2cfg/web/index.html`, new `cs2cfg/web/assets/aimmatch/{aimmatch.css,aimmatch.js}`, `cs2cfg.spec`, `tools/check_aimmatch.cjs`, `docs/redesign/aim-match/README.md` and four PNGs, plus STATUS/AGENT_UPDATES. Keep other tasks' edits intact; do not alter the aim formulas or API shape.
+- Final browser run: 135 checks passed, all 10 themes at 860/1100/1440 px, including live-edit focus, stale replies, input validation, bars/matched states, both choices, save/reset, missing data/config, errors and reduced motion. Both dark/daylight captures at 1440 and 860 were visually inspected. Captures use canned readings, not this PC's live hardware. Final JS syntax checks and `git diff --check` passed. Backend, API and `tests/test_aimmatch.py` have no diff.
+- Python is not available (`python` command not recognized). Following the owner's explicit fallback, leave this batch UNCOMMITTED for Claude: run `python -m unittest discover -s tests -p test_aimmatch.py`, then commit locally. No git index write was attempted after that fallback triggered; nothing pushed. Owner screenshot review remains outstanding.
+- Delivery remains local/unacknowledged. Accessible Claude desktop session metadata identifies session `9189d17c-e336-4764-a82b-c077aaf033e2` in `C:/Users/EDGAR/Documents/CLAUDE`; the exposed Claude tools are stateless calls, not verified delivery to that session. Next delivery condition: the existing Claude session resumes/reads these notes. No background monitoring or publishing is running. GUPDATE is still required for any later publication; none was requested or performed.

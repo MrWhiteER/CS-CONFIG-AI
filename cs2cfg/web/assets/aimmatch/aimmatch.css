@@ -1,0 +1,112 @@
+/* Aim Match shares the app's surfaces, buttons, icons and theme palette. */
+#aimmatch-card { container-type: inline-size; }
+#aimmatch-card svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+#aimmatch-card .hw-icon { display: inline-flex; width: 18px; height: 18px; }
+#aimmatch-card .btn .hw-icon, #aimmatch-card .aim-meter-number .hw-icon { color: inherit; }
+#aimmatch-card :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#aimmatch-card [hidden] { display: none !important; }
+.aim-topline, .aim-caption, .aim-source, .aim-field-title, .aim-option-head, .aim-distance-label, .aim-footer, .aim-feedback, .aim-meter-title, .aim-screen-label { display: flex; align-items: center; gap: 8px; }
+.aim-topline { justify-content: space-between; flex-wrap: wrap; margin-bottom: 15px; }
+.aim-caption { color: var(--muted); font-size: 12px; }
+.aim-caption strong { color: var(--ink); font-weight: 600; }
+#aimmatch-card .aim-reload { display: inline-flex; align-items: center; justify-content: center; padding: 7px; min-width: 32px; min-height: 32px; }
+.aim-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+.aim-visual { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; border: 1px solid var(--line); border-radius: var(--r); background: var(--bg-2); }
+.aim-screen-label { justify-content: center; color: var(--muted); font: 11px var(--mono); margin-bottom: 12px; flex-wrap: wrap; }
+.aim-monitor { position: relative; width: 100%; max-width: 300px; padding: 6px; border: 2px solid var(--muted); border-radius: 9px; background: var(--panel); }
+.aim-glass { width: 100%; aspect-ratio: var(--aim-aspect, 16/9); display: grid; place-items: center; overflow: hidden; background: var(--gfx-unlit, #050507); border-radius: 3px; }
+.aim-picture { position: relative; display: grid; place-items: center; width: var(--aim-picture-w, 100%); height: var(--aim-picture-h, 100%); overflow: hidden; color: var(--accent); background-color: color-mix(in srgb, var(--accent) 12%, var(--panel)); background-image: linear-gradient(color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px), linear-gradient(90deg, color-mix(in srgb, var(--accent) 12%, transparent) 1px, transparent 1px); background-size: 20px 20px; border: 1px solid color-mix(in srgb, var(--accent) 42%, var(--line)); }
+#aimmatch-card .aim-target svg { width: 100%; height: 100%; stroke-width: 1; }
+.aim-target { display: block; width: calc(48px * var(--aim-stretch, 1)); height: 48px; max-width: 80%; }
+.aim-game-size { position: absolute; bottom: 6px; left: 4px; right: 4px; text-align: center; font: 10px var(--mono); color: var(--ink); }
+.aim-monitor-foot { width: 56px; height: 11px; border-bottom: 2px solid var(--muted); position: relative; margin-bottom: 13px; }
+.aim-monitor-foot::before { content: ''; position: absolute; left: 50%; height: 100%; border-left: 2px solid var(--muted); }
+.aim-picture-mode { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+.aim-picture-mode strong { color: var(--accent); font: 12px var(--mono); }
+.aim-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-content: center; min-width: 0; }
+.aim-field { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); }
+.aim-field-title { font-size: 12px; font-weight: 600; margin-bottom: 10px; color: var(--ink); }
+.aim-field-title svg { color: var(--muted); }
+.aim-size-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 5px; color: var(--muted); }
+#aimmatch-card .aim-field input { width: 100%; min-width: 0; padding: 7px 5px; font-size: 12px; text-align: center; appearance: textfield; }
+#aimmatch-card input::-webkit-inner-spin-button, #aimmatch-card input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+#aimmatch-card input[aria-invalid="true"] { border-color: var(--bad); }
+.aim-source { font-size: 10px; color: var(--muted); margin-top: 7px; min-height: 16px; gap: 4px; }
+#aimmatch-card .aim-source svg, #aimmatch-card .aim-source .hw-icon { width: 13px; height: 13px; }
+.aim-source[data-edited="true"] { color: var(--accent); }
+.aim-fill { display: flex; gap: 4px; }
+#aimmatch-card .aim-fill .btn { padding: 6px; flex: 1; justify-content: center; display: inline-flex; align-items: center; gap: 5px; font-size: 11px; min-height: 32px; }
+#aimmatch-card .aim-fill [aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); }
+.aim-bars-icon { display: inline-flex; border-inline: 3px solid currentColor; padding-inline: 2px; }
+#aimmatch-card .aim-bars-icon svg { width: 12px; }
+.aim-meter { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; border-block: 1px solid var(--line); padding: 17px 0; margin: 18px 0; color: var(--warn); }
+.aim-meter[data-matched="true"] { color: var(--good); }
+.aim-meter-number { display: flex; align-items: center; gap: 8px; font: 600 32px/1 var(--mono); letter-spacing: -.05em; min-width: 104px; }
+#aimmatch-card .aim-meter-number svg { width: 28px; height: 28px; }
+.aim-meter-title { color: var(--ink); font-size: 12px; margin-bottom: 8px; }
+.aim-meter-title .aim-meter-hint { margin-left: auto; color: var(--muted); font: 11px var(--mono); white-space: nowrap; }
+.aim-tracks { display: grid; gap: 5px; }
+.aim-track { display: flex; align-items: center; gap: 8px; }
+.aim-axis { display: inline-flex; align-items: center; gap: 0; flex: none; color: var(--muted); }
+#aimmatch-card .aim-axis svg { width: 13px; height: 13px; }
+.aim-track-rail { flex: 1; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.aim-track-rail i { display: block; height: 100%; width: var(--aim-speed); border-radius: inherit; background: currentColor; }
+.aim-track:last-child { color: var(--muted); }
+.aim-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.aim-option { min-width: 0; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r); padding: 14px; background: var(--panel); }
+.aim-option[data-recommended="true"] { border-color: var(--accent); background: linear-gradient(160deg, var(--accent-dim), transparent 75%), var(--panel); }
+.aim-option-tag { min-height: 20px; display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 10px; margin-bottom: 9px; }
+.aim-option[data-recommended="true"] .aim-option-tag { color: var(--accent); }
+#aimmatch-card .aim-option-tag svg { width: 13px; height: 13px; }
+.aim-option-head { min-height: 32px; margin-bottom: 15px; }
+.aim-option-head h3 { font-size: 13px; font-weight: 600; margin: 0; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.aim-option-head > .aim-axis, .aim-option-head > svg { color: var(--accent); }
+.aim-values { display: grid; gap: 7px; margin: 0; }
+.aim-values > div { display: flex; align-items: center; justify-content: space-between; gap: 5px; }
+.aim-values dt { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+.aim-values dd { margin: 0; color: var(--ink); font: 12px var(--mono); }
+.aim-distance { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 10px; }
+.aim-distance-label { color: var(--muted); font-size: 10px; gap: 5px; margin-bottom: 8px; }
+#aimmatch-card .aim-distance-label svg { width: 13px; height: 13px; }
+.aim-distances { display: flex; align-items: center; justify-content: space-between; gap: 5px; color: var(--ink); font: 11px var(--mono); }
+.aim-distances > span { display: inline-flex; align-items: center; gap: 3px; }
+#aimmatch-card .aim-option .btn, .aim-current { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 14px; min-height: 34px; width: 100%; font-size: 12px; }
+.aim-current { color: var(--muted); }
+#aimmatch-card .aim-option[data-recommended="true"] .btn:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-accent, var(--bg)); }
+.aim-footer { justify-content: space-between; flex-wrap: wrap; margin-top: 14px; gap: 10px; }
+#aimmatch-card .aim-reset { display: inline-flex; gap: 6px; align-items: center; font-size: 11px; }
+.aim-footer-note { color: var(--muted); font-size: 11px; display: inline-flex; align-items: center; gap: 6px; }
+.aim-feedback { padding: 11px 12px; border: 1px solid var(--line); border-radius: var(--r); margin-top: 13px; font-size: 12px; color: var(--ink); background: var(--bg-2); flex-wrap: wrap; }
+.aim-feedback[data-state="saved"] { border-color: color-mix(in srgb, var(--good) 50%, var(--line)); color: var(--good); }
+.aim-feedback[data-state="error"] { color: var(--bad); }
+.aim-feedback small { color: var(--ink); font-size: 11px; }
+.aim-feedback kbd { padding: 2px 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; font: 11px var(--mono); color: var(--ink); }
+.aim-pending { color: var(--muted); font-size: 12px; display: flex; gap: 8px; align-items: center; padding: 14px 0; }
+#aimmatch-card[aria-busy="true"] .aim-options { opacity: .65; }
+@container (max-width: 690px) {
+  .aim-workspace { gap: 12px; grid-template-columns: minmax(0, .85fr) minmax(0, 1fr); }
+  .aim-controls { gap: 8px; }
+  .aim-field { padding: 9px; }
+  .aim-field-title { gap: 5px; }
+  .aim-option { padding: 10px; }
+  .aim-option-head { gap: 5px; }
+  .aim-option-head h3 { font-size: 12px; }
+  .aim-values dt { font-size: 10px; }
+  .aim-values dt .aim-axis { display: none; }
+  .aim-meter-title .aim-meter-hint { display: none; }
+}
+@container (max-width: 560px) {
+  .aim-workspace { grid-template-columns: minmax(0, 1fr); }
+  .aim-visual { padding: 12px; }
+  .aim-monitor { max-width: 240px; }
+  .aim-option-head { flex-direction: column; align-items: flex-start; min-height: 52px; }
+  .aim-options { gap: 6px; }
+  .aim-option { padding: 8px; }
+  .aim-values > div { flex-direction: column; align-items: flex-start; gap: 2px; }
+  .aim-distances { flex-wrap: wrap; }
+  .aim-meter { gap: 10px; }
+  .aim-meter-number { min-width: 85px; font-size: 27px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #aimmatch-card *, #aimmatch-card *::before, #aimmatch-card *::after { animation: none !important; transition: none !important; }
+}
