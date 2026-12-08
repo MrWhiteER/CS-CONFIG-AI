@@ -730,6 +730,7 @@ def recommended_settings() -> List[str]:
 def settings_view(
     result: ScanResult,
     video_values: Optional[Dict[str, str]] = None,
+    game_values: Optional[Dict[str, str]] = None,
 ) -> Tuple[List[SettingView], List[Dict[str, object]]]:
     """Build the settings list, laid out the way the game's own menu is.
 
@@ -751,6 +752,7 @@ def settings_view(
     specs: Dict[str, Dict[str, object]] = knowledge.get("settings", {})
     sections: List[Dict[str, object]] = knowledge.get("sections", [])
     video_values = video_values or {}
+    game = {str(k).lower(): str(v) for k, v in (game_values or {}).items()}
 
     in_chain = {relative for relative, _ in result.exec_chain}
     views: List[SettingView] = []
@@ -781,6 +783,24 @@ def settings_view(
             continue
 
         defs = result.settings.get(key.lower())
+        if not defs and key.lower() in game:
+            # Not in any config, but changed in the game's own settings menu:
+            # CS2 keeps that in its convars files, so that is the live value.
+            views.append(SettingView(
+                name=key,
+                value=game[key.lower()],
+                label=str(spec.get("label", key)),
+                category=str(spec.get("group", "other")),
+                control=str(spec.get("control", "number")),
+                file="",
+                line=0,
+                spec=spec,
+                sources=[{"file": "CS2 settings menu", "line": 0,
+                          "value": game[key.lower()], "in_startup_chain": True,
+                          "wins": True}],
+                note="set in CS2's own settings menu",
+            ))
+            continue
         if not defs:
             # Not in any file. Still worth showing: the catalogue is the
             # game's settings list, not a list of what happens to be written
@@ -841,6 +861,55 @@ def settings_view(
         ))
 
     return views, sections
+
+
+def _same_value(one: str, two: str) -> bool:
+    try:
+        return abs(float(one) - float(two)) < 1e-6
+    except ValueError:
+        return one.strip().strip('"').lower() == two.strip().strip('"').lower()
+
+
+def game_overrides(
+    result: ScanResult,
+    game_values: Dict[str, str],
+    game_mtime: float,
+) -> List[Tuple[str, str, SettingDef]]:
+    """Settings changed in CS2's own menu since the config that sets them.
+
+    A config line runs at every launch, so a change made in the game's menu
+    (brightness, say) lasts only until the next start unless the config is
+    updated too. Returns ``(name, game_value, config_definition)`` for each
+    setting where the game's saved value differs from the config's, the game
+    saved it after the config was last written, and the config line is the
+    one that runs at startup. Settings any alias or bind also changes are left
+    out: their saved value is just wherever the last key press left them.
+    """
+    specs: Dict[str, Dict[str, object]] = _load_setting_specs().get("settings", {})
+    game = {str(k).lower(): str(v) for k, v in game_values.items()}
+    in_chain = {relative for relative, _ in result.exec_chain}
+    scripted = " ".join(
+        [a.body for defs in result.aliases.values() for a in defs]
+        + [b.body for defs in result.binds.values() for b in defs]
+    ).lower()
+    out: List[Tuple[str, str, SettingDef]] = []
+    for key, spec in specs.items():
+        if str(spec.get("source", "cfg")) != "cfg" or key.lower() not in game:
+            continue
+        defs = [d for d in result.settings.get(key.lower(), []) if d.file in in_chain]
+        if not defs or re.search(r"\b" + re.escape(key.lower()) + r"\b", scripted):
+            continue
+        effective = sorted(defs, key=lambda d: d.order)[-1]
+        if _same_value(effective.value, game[key.lower()]):
+            continue
+        config = next((c for c in result.files.values() if c.relative == effective.file), None)
+        try:
+            if config is None or config.path.stat().st_mtime >= game_mtime:
+                continue
+        except OSError:
+            continue
+        out.append((effective.name, game[key.lower()], effective))
+    return out
 
 
 def startup_chain(result: ScanResult) -> Set[str]:

@@ -1551,6 +1551,51 @@ def _cfg_check(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "info": cfgscan.describe_folder(Path(folder))}
 
 
+def _game_convars(folder: Path) -> Tuple[Dict[str, str], float]:
+    """What CS2's own settings menu saved, and when it last saved it."""
+    from . import gamewatch
+
+    values: Dict[str, str] = {}
+    newest = 0.0
+    for name in ("cs2_machine_convars.vcfg", "cs2_user_convars_0_slot0.vcfg"):
+        path = Path(folder) / name
+        found = gamewatch._read_map(path, ("config", "convars"))
+        if not found:
+            continue
+        values.update({str(k): str(v) for k, v in found.items()})
+        try:
+            newest = max(newest, path.stat().st_mtime)
+        except OSError:
+            pass
+    return values, newest
+
+
+def _adopt_game_values(state: State, result, game_values: Dict[str, str],
+                       game_mtime: float):
+    """Write menu changes the game saved back into the config that sets them.
+
+    Otherwise the config puts the old value back at the next launch, and a
+    brightness changed in the game's menu never sticks.
+    """
+    from . import cfgscan
+
+    adopted: List[Dict[str, str]] = []
+    session = backup.BackupSession(note="picked up CS2 menu changes")
+    for name, value, definition in cfgscan.game_overrides(result, game_values, game_mtime):
+        try:
+            target, text = cfgscan.write_setting(result, name, value,
+                                                 definition.file, definition.line)
+            config = next(c for c in result.files.values() if c.relative == target)
+            session.add(config.path)
+            cfglang.write_config_text(config.path, text, config.document.encoding)
+        except (ValueError, StopIteration, OSError):
+            continue
+        adopted.append({"name": name, "from": definition.value, "to": value, "file": target})
+        result = cfgscan.scan(result.root, result.cfg_root)
+        state.cfg_scan = result
+    return result, adopted
+
+
 def _cfg_settings(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     """The CS2-style settings view, merging config convars and cs2_video.txt."""
     from . import cfgscan
@@ -1560,18 +1605,24 @@ def _cfg_settings(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         return {"ok": False, "error": "scan a configuration folder first"}
 
     video_values: Dict[str, str] = {}
+    game_values: Dict[str, str] = {}
     video_path = None
+    adopted: List[Dict[str, str]] = []
     try:
         state.refresh()
         user = state.user_for(body.get("account"))
         video_values = steam.read_video_cfg(user)
         video_path = str(user.video_cfg)
+        game_values, game_mtime = _game_convars(user.video_cfg.parent)
+        if game_values and not steam.cs2_running_recent():
+            result, adopted = _adopt_game_values(state, result, game_values, game_mtime)
     except steam.SteamError:
         pass
 
-    views, sections = cfgscan.settings_view(result, video_values)
+    views, sections = cfgscan.settings_view(result, video_values, game_values)
     return {
         "ok": True,
+        "adopted": adopted,
         "sections": sections,
         "recommended": cfgscan.recommended_settings(),
         "video_path": video_path,

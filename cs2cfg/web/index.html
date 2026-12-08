@@ -10669,6 +10669,16 @@ function cs2Control(x) {
     return '<select data-key="' + key + '" data-kind="select"' + ro + ">" +
       options + "</select>";
   }
+  if (x.control === "slider" && spec.percent) {
+    // Shown the way the game's own menu shows it (a percentage), stored as
+    // the engine value the config needs.
+    const lo = toPct(spec, spec.min), hi = toPct(spec, spec.max);
+    const pct = current.trim() === "" ? "" : toPct(spec, parseFloat(current));
+    return '<input type="range" data-key="' + key + '" data-kind="slider" data-pct="1" min="' +
+      Math.min(lo, hi) + '" max="' + Math.max(lo, hi) + '" step="1" value="' + pct + '"' + ro + ">" +
+      '<input type="number" data-key="' + key + '" data-kind="mirror" data-pct="1" step="1" value="' +
+      pct + '"' + ro + "> %";
+  }
   if (x.control === "slider") {
     return '<input type="range" data-key="' + key + '" data-kind="slider" min="' + spec.min +
       '" max="' + spec.max + '" step="' + (spec.step || 0.01) + '" value="' + value + '"' + ro + ">" +
@@ -10676,6 +10686,18 @@ function cs2Control(x) {
       (spec.step || 0.01) + '" value="' + value + '"' + ro + ">";
   }
   return '<input type="text" data-key="' + key + '" data-kind="number" value="' + value + '"' + ro + ">";
+}
+
+// spec.percent = [[engine value, percent], [engine value, percent]]: a straight
+// line through two points the game's menu shows.
+function toPct(spec, v) {
+  const [[a, pa], [b, pb]] = spec.percent;
+  return Math.round(pa + (v - a) * (pb - pa) / (b - a));
+}
+function fromPct(spec, p) {
+  const [[a, pa], [b, pb]] = spec.percent;
+  const v = a + (p - pa) * (b - a) / (pb - pa);
+  return String(Math.round(v * 1000) / 1000);
 }
 
 function cs2Visible(x) {
@@ -11006,8 +11028,14 @@ $("cs2-body").addEventListener("input", e => {
     value = el.value.trim();
   }
   if (el.dataset.kind === "slider" || el.dataset.kind === "mirror") {
+    const shown = value;
     el.closest(".setting").querySelectorAll('[data-kind="slider"],[data-kind="mirror"]')
-      .forEach(other => { if (other !== el) other.value = value; });
+      .forEach(other => { if (other !== el) other.value = shown; });
+    if (el.dataset.pct && shown !== "") {
+      value = fromPct(original.spec || {}, parseFloat(shown));
+      // Moving the slider back to where it started is no change at all.
+      if (toPct(original.spec || {}, parseFloat(original.value)) === parseFloat(shown)) value = original.value;
+    }
   }
 
   const row = document.getElementById("cs2-" + key);
