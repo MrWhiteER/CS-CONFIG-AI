@@ -4,7 +4,7 @@
  window.overlayRenderers.settings=(root,d,call)=>{
  const s=d.settings||{},tools=window.overlayShell.tools;
  const check=(key,label)=>'<label class="check"><input type="checkbox" data-setting="'+key+'" '+(s[key]?'checked':'')+'>'+label+'</label>';
- root.innerHTML='<div class="settings-section"><h3>Shortcuts</h3><label>Open overlay<input type="text" data-setting="overlay_panel_hotkey" value="'+e(s.overlay_panel_hotkey)+'"></label><label>Toggle pinned telemetry<input type="text" data-setting="overlay_hotkey" value="'+e(s.overlay_hotkey)+'"></label></div><div class="settings-section"><h3>While you play</h3>'+check('overlay_lineups_round_start','Show smokes at round start')+check('overlay_dim_game','Light edge shade')+check('overlay_hide_in_rounds','Hide during live rounds')+check('overlay_always_visible','Always visible')+check('overlay_hide_from_capture','Hide from capture')+'<label>Widget corner<select data-setting="overlay_corner">'+['top_left','top_right','bottom_left','bottom_right'].map(c=>'<option '+(s.overlay_corner===c?'selected':'')+' value="'+c+'">'+c.replace('_',' ')+'</option>').join('')+'</select></label></div><div class="settings-section"><h3>Pinned telemetry fields</h3><div class="field-options">'+Object.entries(fields).map(([key,label])=>'<label class="check"><input type="checkbox" data-field="'+key+'" '+((s.overlay_fields||[]).includes(key)?'checked':'')+'>'+label+'</label>').join('')+'</div></div><div class="settings-section"><h3>Your dock</h3><div data-tool-order></div><p>Use the arrows to reorder tools. Settings stays available.</p></div><button class="primary" data-save>Save settings</button><p data-status class="tool-status"></p>';
+ root.innerHTML='<div class="settings-section"><h3>Shortcuts</h3><label>Open overlay<input type="text" data-setting="overlay_panel_hotkey" value="'+e(s.overlay_panel_hotkey)+'"></label><label>Toggle pinned telemetry<input type="text" data-setting="overlay_hotkey" value="'+e(s.overlay_hotkey)+'"></label></div><div class="settings-section"><h3>While you play</h3>'+check('overlay_lineups_round_start','Show smokes at round start')+check('overlay_glass','Glass blur behind')+check('overlay_dim_game','Dim game')+check('overlay_hide_in_rounds','Hide during live rounds')+check('overlay_always_visible','Always visible')+check('overlay_hide_from_capture','Hide from capture')+'<label>Widget corner<select data-setting="overlay_corner">'+['top_left','top_right','bottom_left','bottom_right'].map(c=>'<option '+(s.overlay_corner===c?'selected':'')+' value="'+c+'">'+c.replace('_',' ')+'</option>').join('')+'</select></label></div><div class="settings-section"><h3>Pinned telemetry fields</h3><div class="field-options">'+Object.entries(fields).map(([key,label])=>'<label class="check"><input type="checkbox" data-field="'+key+'" '+((s.overlay_fields||[]).includes(key)?'checked':'')+'>'+label+'</label>').join('')+'</div></div><div class="settings-section"><h3>Your dock</h3><div data-tool-order></div><p>Use the arrows to reorder tools. Settings stays available.</p></div><p data-status class="tool-status" role="status"></p>';
  const opacitySection=document.createElement('div');opacitySection.className='settings-section opacity-settings';
  opacitySection.innerHTML='<h3>Tool backgrounds</h3><p>0% keeps only text and graphs. Applies to shell and pinned widgets.</p>'+tools.map(t=>'<label class="opacity-setting">'+e(t.title)+'<input type="range" min="0" max="100" data-tool-opacity="'+t.id+'" value="'+(window.overlayShell.layout[t.id]?.opacity??10)+'"><output>'+(window.overlayShell.layout[t.id]?.opacity??10)+'%</output></label>').join('');
  root.querySelectorAll('.settings-section')[2].before(opacitySection);
@@ -13,13 +13,18 @@
  const enabled=new Set(s.overlay_tools||tools.map(t=>t.id));
  const renderOrder=()=>{
  const list=root.querySelector('[data-tool-order]');list.innerHTML=order.map((id,i)=>'<div class="dock-setting"><label class="check"><input type="checkbox" data-tool="'+id+'" '+(enabled.has(id)?'checked':'')+' '+(id==='settings'?'disabled':'')+'>'+e(tools.find(t=>t.id===id).title)+'</label><button data-up="'+id+'" aria-label="Move '+id+' up" '+(!i?'disabled':'')+'>↑</button><button data-down="'+id+'" aria-label="Move '+id+' down" '+(i===order.length-1?'disabled':'')+'>↓</button></div>').join('');
- for(const box of list.querySelectorAll('[data-tool]'))box.onchange=()=>box.checked?enabled.add(box.dataset.tool):enabled.delete(box.dataset.tool);
- for(const button of list.querySelectorAll('[data-up],[data-down]'))button.onclick=()=>{const id=button.dataset.up||button.dataset.down,i=order.indexOf(id),j=i+(button.dataset.up?-1:1);[order[i],order[j]]=[order[j],order[i]];renderOrder();};
+ for(const box of list.querySelectorAll('[data-tool]'))box.onchange=()=>{box.checked?enabled.add(box.dataset.tool):enabled.delete(box.dataset.tool);save();};
+ for(const button of list.querySelectorAll('[data-up],[data-down]'))button.onclick=()=>{const id=button.dataset.up||button.dataset.down,i=order.indexOf(id),j=i+(button.dataset.up?-1:1);[order[i],order[j]]=[order[j],order[i]];renderOrder();save();};
  };renderOrder();
- root.querySelector('[data-save]').onclick=async()=>{
+ // No Save button: every change is kept the moment it is made.
+ let saving=Promise.resolve();
+ function save(){
  const args={overlay_tools:order.filter(id=>enabled.has(id)),overlay_fields:[...root.querySelectorAll('[data-field]')].filter(b=>b.checked).map(b=>b.dataset.field)};
  for(const input of root.querySelectorAll('[data-setting]'))args[input.dataset.setting]=input.type==='checkbox'?input.checked:input.value;
- const result=await call('save',args);window.overlayShell.applySettings(result.settings);root.querySelector('[data-status]').textContent='Settings saved';
- };
+ const status=root.querySelector('[data-status]');
+ saving=saving.catch(()=>{}).then(async()=>{try{const result=await call('save',args);window.overlayShell.applySettings(result.settings);status.textContent='✓';}catch(error){status.textContent=error?.message||'Not kept. Try again.';}});
+ return saving;
+ }
+ for(const input of root.querySelectorAll('[data-setting],[data-field]'))input.onchange=save;
  };
 })();

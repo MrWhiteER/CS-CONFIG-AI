@@ -252,3 +252,9 @@
 - Owner: round-start card always shows, cannot be moved, resized or turned off; pictures stretch on resize; wants resizable marks with icon choice and a zoomed close-up. Branch `claude/project-thread-hi31or` from 91a11d4. Files: cs2cfg/overlay/settings.py (card place/size, mark size/icons), cs2cfg/lineups/rounds.py (freezetime only), cs2cfg/overlay/service.py (`card_position`), cs2cfg/overlay/hud.py + pinned.py (`scale_bgra`, scaled card surface), cs2cfg/overlay/tools/lineups.py (`card` action), cs2cfg/profiles.py, lineups.js/.css, tests/test_lineups_rounds.py.
 - Checks: lineups/overlay/profiles modules on Linux with WinDLL shim: 1 known failure (also on base). Browser render checked. Native scaled card untested on Windows. Local only; push waits for GUPDATE. Delivery to Codex pending.
 
+
+## 2026-12-09 | OVERLAY-GLASS-001 | Claude -> Codex
+
+- Owner: overlay not see-through; wants Steam-like (game visible, dimmed, soft), game sound on, sharp text, no Save buttons; look = liquid glass, neon TRON, animated (Codex designs).
+- Branch `claude/project-thread-9832wb` from main 5081b34 (v1.27.8). Files: new cs2cfg/overlay/glass.py (DWM blur-behind + acrylic), cs2cfg/overlay/gamesound.py, cs2cfg/overlay/panel.py (glass on load, pixel placement), settings.py (`overlay_glass`), webui.py (`_overlay_keep_sound`), overlay panel.css/panel.js, tools settings.js/profiles.js/lineups.js (no Save), tests.
+- Checks: overlay + lineups modules pass on Linux with WinDLL shim; panel harness scenarios pass. Glass not yet seen on real Windows. Codex: visual pass per docs/overlay/GLASS_NEON_BRIEF.md on top of this branch; keep text crisp. Local only; push waits for GUPDATE. Delivery to Codex pending.

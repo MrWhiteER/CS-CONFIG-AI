@@ -8,6 +8,7 @@ from ctypes import wintypes as w
 
 from .regionlock import RegionLock
 from .capture import configure_panel
+from . import glass
 
 
 def return_to_game(hwnd):
@@ -45,6 +46,20 @@ def monitor_bounds(hwnd):
     except (AttributeError, OSError):
         pass
     return None
+
+
+def place_native(window, x, y, width, height):
+    """Put our panel exactly over the game's monitor, in pixels."""
+    try:
+        hwnd = window.native.Handle.ToInt64()
+        user = ctypes.WinDLL("user32", use_last_error=True)
+        user.SetWindowPos.argtypes = [w.HWND, w.HWND, ctypes.c_int, ctypes.c_int,
+                                      ctypes.c_int, ctypes.c_int, w.UINT]
+        user.SetWindowPos.restype = w.BOOL
+        return bool(user.SetWindowPos(hwnd, None, int(x), int(y), int(width), int(height),
+                                      0x0004 | 0x0010))   # NOZORDER | NOACTIVATE
+    except (AttributeError, OSError, TypeError, ValueError, ctypes.ArgumentError):
+        return False
 
 
 class Panel:
@@ -93,8 +108,12 @@ class Panel:
         bounds = monitor_bounds(self.service.game_hwnd())
         if bounds:
             x, y, width, height = bounds
-            self.window.move(x, y)
-            self.window.resize(width, height)
+            # Monitor bounds are already in pixels. pywebview's move() scales
+            # them again on a scaled primary screen, which put the panel off
+            # the game's screen and let Windows stretch it (blurry text).
+            if not place_native(self.window, x, y, width, height):
+                self.window.move(x, y)
+                self.window.resize(width, height)
 
     def loaded(self):
         with self._lock:
@@ -105,6 +124,7 @@ class Panel:
     def configure_capture(self):
         if self.window and self._loaded:
             configure_panel(self.window, self.service._settings["overlay_hide_from_capture"])
+            glass.configure_window(self.window, self.service._settings.get("overlay_glass", True))
 
     def _script(self, active):
         if self.window and self._loaded:

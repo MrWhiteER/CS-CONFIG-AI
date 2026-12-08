@@ -16,7 +16,7 @@ table{width:100%;border-collapse:collapse;text-align:left;font-size:12px}th{font
 [hidden]{display:none!important}
 /* Background opacity changes surfaces only; foreground remains fully legible. */
 body.no-dim #backdrop{background:transparent;backdrop-filter:none}
-.tool-window{--surface-opacity:10%;background:rgb(from var(--panel) r g b / var(--surface-opacity));text-shadow:-1px -1px 0 #0c0c0c,1px -1px 0 #0c0c0c,-1px 1px 0 #0c0c0c,1px 1px 0 #0c0c0c}
+.tool-window{--surface-opacity:10%;background:rgb(from var(--panel) r g b / var(--surface-opacity));}
 .tool-window .window-head{background:color-mix(in srgb,var(--panel-2) var(--surface-opacity),transparent)}
 .tool-window button,.tool-window select,.tool-window input[type=text]{background:color-mix(in srgb,var(--chip) var(--surface-opacity),transparent)}
 .tool-window button:hover{background:color-mix(in srgb,var(--panel-2) var(--surface-opacity),transparent)}
@@ -35,4 +35,16 @@ body.no-dim #backdrop{background:transparent;backdrop-filter:none}
 
 .shell-header,#dock{background:color-mix(in srgb,var(--panel) 10%,transparent);text-shadow:0 1px 2px #111}.tool-window{box-shadow:0 8px 26px #0002}.lineup-editor{background:color-mix(in srgb,var(--bg) 10%,transparent);text-shadow:0 1px 2px #111}.lineup-editor::backdrop,.lineup-picture-large::backdrop{background:radial-gradient(ellipse,transparent 55%,#0002)}.lineup-editor input,.lineup-editor select,.lineup-editor textarea{background:color-mix(in srgb,var(--bg) 22%,transparent)}
 
-.tool-window{ text-shadow:0 1px 3px #000,0 0 1px #000}.lineup-detail ol{background:color-mix(in srgb,var(--panel) 20%,transparent);border-radius:4px;padding-top:5px;padding-bottom:5px}:root[data-theme="daylight"] .tool-window,:root[data-theme="paper"] .tool-window{ text-shadow:0 1px 2px #fff9}
+.tool-window{ text-shadow:0 1px 0 #000}.lineup-detail ol{background:color-mix(in srgb,var(--panel) 20%,transparent);border-radius:4px;padding-top:5px;padding-bottom:5px}:root[data-theme="daylight"] .tool-window,:root[data-theme="paper"] .tool-window{ text-shadow:0 1px 2px #fff9}
+
+/* Glass: Windows blurs the game behind the whole panel (native backdrop), the
+   page adds a soft dim and frosted cards. Text stays sharp: no blurred
+   shadows or filters on text, so glyphs render crisp. */
+body.active:not(.no-dim) #backdrop{background:radial-gradient(ellipse at center,rgba(6,3,14,.18) 40%,rgba(6,3,14,.42))}
+body.glass .tool-window,body.glass .shell-header,body.glass #dock,body.glass .lineup-editor{background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 45%),rgb(from var(--panel) r g b / max(var(--surface-opacity,10%),28%));border:1px solid rgba(255,255,255,.16);border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 40px rgba(0,0,0,.28);text-shadow:none}
+body.glass .shell-header{padding:8px 14px}
+body.glass .tool-window .window-head{border-bottom-color:rgba(255,255,255,.08)}
+body.glass .tool-window svg,body.glass .tool-window .trace{filter:none}
+body.glass .tool-window button,body.glass .tool-window select,body.glass .tool-window input[type=text],body.glass .lineup-editor input,body.glass .lineup-editor select,body.glass .lineup-editor textarea{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);border-radius:10px}
+body.glass .tool-window button:hover{background:rgba(255,255,255,.12)}
+:root[data-theme="daylight"] body.glass .tool-window,:root[data-theme="paper"] body.glass .tool-window{background:rgb(from var(--panel) r g b / max(var(--surface-opacity,10%),55%))}

@@ -13,6 +13,7 @@ FEET_ICONS = ("feet", "dot", "pin")
 AIM_ICONS = ("ring", "crosshair", "dot")
 DEFAULTS = {
     "overlay_dim_game": True,
+    "overlay_glass": True,
     "overlay_layout": {},
     "overlay_tools": [key for key in IDS if key != 'lineups'],
     "overlay_enabled": False,

@@ -70,9 +70,18 @@ class PanelLifecycle(unittest.TestCase):
         self.factory.assert_called_once()
         self.window.show.assert_called_once()
 
+    def test_shell_is_placed_in_pixels_when_native_window_exists(self):
+        self.enable_game()
+        with mock.patch.object(panel, "monitor_bounds", return_value=(2560, 0, 1920, 1080)), \
+                mock.patch.object(panel, "place_native", return_value=True) as place:
+            self.panel.toggle()
+        place.assert_called_with(self.window, 2560, 0, 1920, 1080)
+        self.window.move.assert_not_called()
+
     def test_shell_fills_game_monitor_on_first_open_and_reopen(self):
         self.enable_game()
-        with mock.patch.object(panel, "monitor_bounds", return_value=(-1920, 0, 1920, 1080)):
+        with mock.patch.object(panel, "monitor_bounds", return_value=(-1920, 0, 1920, 1080)), \
+                mock.patch.object(panel, "place_native", return_value=False):
             self.panel.toggle()
             self.window.move.assert_called_with(-1920, 0)
             self.window.resize.assert_called_with(1920, 1080)

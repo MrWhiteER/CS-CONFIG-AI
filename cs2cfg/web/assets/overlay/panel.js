@@ -47,7 +47,7 @@
   const row=entry(id);row.opacity=Math.max(0,Math.min(100,Math.round(Number(value))));
   const view=windows.get(id);if(view){view.element.style.setProperty('--surface-opacity',row.opacity+'%');view.element.dataset.clear=String(row.opacity===0);const input=view.element.querySelector('[data-opacity]');if(input){input.value=row.opacity;input.nextElementSibling.textContent=row.opacity+'%';}}
  }
- function dim(){document.body.classList[settings.overlay_dim_game===false?'add':'remove']('no-dim');}
+ function dim(){document.body.classList[settings.overlay_dim_game===false?'add':'remove']('no-dim');document.body.classList[settings.overlay_glass===false?'remove':'add']('glass');}
  function bounds(){return $('workspace').getBoundingClientRect();}
  function place(tool){
   const view=windows.get(tool.id),row=entry(tool.id),area=bounds();
