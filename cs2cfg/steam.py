@@ -77,8 +77,23 @@ class SteamUser:
 # Discovery
 # ---------------------------------------------------------------------------
 
-def find_steam_root() -> Path:
-    """Locate the Steam installation."""
+def _steam_root_candidates() -> List[Path]:
+    """Every folder that might be a Steam install, best guess first, no repeats.
+
+    After a Windows reset the registry can name a fresh, empty Steam on C:
+    while the player's real install (and their CS2 settings) sits on another
+    drive. So this lists the registry's answers and the usual places on every
+    drive, and :func:`find_steam_root` picks the one that has CS2 data.
+    """
+    found: List[Path] = []
+
+    def add(path: Path) -> None:
+        try:
+            if path.is_dir() and not any(path.resolve() == f.resolve() for f in found):
+                found.append(path)
+        except OSError:
+            pass
+
     try:
         import winreg
 
@@ -94,23 +109,84 @@ def find_steam_root() -> Path:
                             raw, _ = winreg.QueryValueEx(handle, value_name)
                         except FileNotFoundError:
                             continue
-                        candidate = Path(str(raw))
-                        if candidate.exists():
-                            return candidate
+                        add(Path(str(raw)))
             except OSError:
                 continue
     except ImportError:
         pass  # not Windows
 
-    for guess in (
-        Path(r"C:\Program Files (x86)\Steam"),
-        Path(r"C:\Program Files\Steam"),
-        Path.home() / ".steam" / "steam",
-    ):
-        if guess.exists():
-            return guess
+    import os
+    import string
 
-    raise SteamError("Steam installation not found. Pass --steam-root to point at it.")
+    drives = [f"{d}:\\" for d in string.ascii_uppercase if os.path.exists(f"{d}:\\")] if os.name == "nt" else []
+    for drive in drives:
+        for rel in (r"Program Files (x86)\Steam", r"Program Files\Steam", "Steam"):
+            add(Path(drive) / rel)
+    add(Path.home() / ".steam" / "steam")
+    return found
+
+
+def _cs2_score(root: Path) -> int:
+    """2 if some account here has a cs2_video.txt, 1 if any has CS2 data, else 0."""
+    userdata = root / "userdata"
+    best = 0
+    try:
+        for entry in userdata.iterdir():
+            if (entry / APP_ID / "local" / "cfg" / "cs2_video.txt").is_file():
+                return 2
+            if (entry / APP_ID).is_dir():
+                best = 1
+    except OSError:
+        pass
+    return best
+
+
+def find_steam_root() -> Path:
+    """Locate the Steam installation that holds the player's CS2 data."""
+    candidates = _steam_root_candidates()
+    if not candidates:
+        raise SteamError("Steam installation not found. Pass --steam-root to point at it.")
+    # The registry's answer comes first and is the Steam that last ran (Steam
+    # rewrites SteamPath at start). Keep it whenever it holds CS2 data, so launch
+    # options land in the Steam that will read them; only a Steam with no CS2
+    # account at all gives way to an install elsewhere that has one.
+    scored = [(min(_cs2_score(root), 1), -i, root) for i, root in enumerate(candidates)]
+    return max(scored)[2]
+
+
+def other_video_cfgs(user: "SteamUser") -> List[Path]:
+    """This account's cs2_video.txt in any other Steam install, newest first."""
+    out = []
+    for root in _steam_root_candidates():
+        path = root / "userdata" / user.account_id / APP_ID / "local" / "cfg" / "cs2_video.txt"
+        try:
+            if path.is_file() and path.resolve() != user.video_cfg.resolve():
+                out.append(path)
+        except OSError:
+            continue
+    return sorted(out, key=lambda q: q.stat().st_mtime, reverse=True)
+
+
+def ensure_video_cfg(user: "SteamUser") -> Optional[str]:
+    """Make sure cs2_video.txt exists; returns what was done, or None if it was there.
+
+    A fresh Steam (or a fresh PC) has no file until CS2 quits cleanly once.
+    Rather than refuse to launch, copy this account's file from another Steam
+    install if there is one, otherwise start a minimal file: CS2 fills every
+    missing key with its own default and writes the full file when it exits.
+    """
+    path = user.video_cfg
+    if path.exists():
+        return None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    for source in other_video_cfgs(user):
+        try:
+            path.write_bytes(source.read_bytes())
+            return f"copied from {source}"
+        except OSError:
+            continue
+    path.write_text('"video.cfg"\n{\n}\n', encoding="utf-8")
+    return "created"
 
 
 def find_libraries(steam_root: Path) -> List[Path]:
@@ -400,17 +476,18 @@ def write_video_cfg(
     exists for a caller that has already made the trade knowingly.
     """
     path = user.video_cfg
-    if not path.exists():
-        raise SteamError(
-            f"cs2_video.txt not found at {path}. Launch CS2 once so it writes its video settings, then re-run."
-        )
-
     if not force and cs2_running():
         raise SteamError(
             "CS2 is running. It rewrites cs2_video.txt from memory when it quits, so "
             "every picture setting written now would be silently put back -- V-Sync "
             "included. Close the game and apply again."
         )
+
+    if not path.exists():
+        try:
+            ensure_video_cfg(user)
+        except OSError as exc:
+            raise SteamError(f"cs2_video.txt is missing at {path} and could not be created: {exc}") from exc
 
     if session is not None:
         session.add(path)

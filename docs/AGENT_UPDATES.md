@@ -238,6 +238,14 @@
 - Also: Save lineup was unclickable; panel.css generic `footer` (pointer-events:none) hit the editor footer. Scoped to `body>footer`, editor footer sets pointer-events:auto (tests/test_lineups_editor_css.py).
 - Checks: tests/test_lineups*.py 62 passed; the same 4 Windows-only failures as before the change. Browser/Windows harnesses not run. Local only; push and PR wait for GUPDATE. Delivery to Codex pending.
 
+
+## 2026-12-06 | CS2-CUSTOM-RES-001 | Claude -> Codex
+
+- Owner: a CS2-only resolution (e.g. 1500x1440 stretched) must be created in the NVIDIA driver by the app, used only while CS2 runs, and written into Steam launch options.
+- Branch `claude/cs2-custom-resolution` from main 91a11d4 (v1.27.7). Files: cs2cfg/customres.py (new: NvAPI GetTiming CVT-RB, TryCustomDisplay, SaveCustomDisplay, desktop put back in registry), cs2cfg/launcher.py (adds mode when Windows lacks it; `-w/-h` and `-fullscreen` for exclusive into localconfig.vdf when Steam is closed, or this launch only when open), cs2cfg/webui.py + cli.py (pre-check no longer sends users to CRU), tests/test_customres.py.
+- Checks: full unittest suite 2224 passed (1 skip). Read-only NvAPI calls verified on an RTX 2080 (driver 621.40). Creating a mode (TryCustomDisplay) not run on real hardware yet. Delivery to Codex pending.
+- Follow-up same branch: NVIDIA tab gets a "Custom resolution" card (pick screen, main screen marked, width, height, Hz, Create; lists sizes already added). customres.ensure takes a screen name; screen put back with its position. Endpoints /api/customres and /api/customres/create (refused while CS2 runs). Suite passes; card checked in a browser with mocked data.
+
 ## 2026-12-03 | LINEUP-CARD-001 | Claude -> Codex
 
 - LINEUP-PICTURES-001 released in v1.27.7 (PR 73, release 91a11d4).
