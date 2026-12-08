@@ -111,7 +111,7 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
       if (r.exceptionDetails) throw Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
     };
-    const check = async (expression, name) => { const ok=await evalJS(expression); if(!ok) console.error(name,await evalJS(`({focus:document.activeElement?.id,tip:[...document.querySelectorAll('.aim-tip')].map(e=>({text:e.textContent,opacity:getComputedStyle(e).opacity,visibility:getComputedStyle(e).visibility,images:e.querySelectorAll('img[alt]').length})),how:$('aim-how')?.outerHTML.slice(0,150),steps:[...document.querySelectorAll('.aim-step-art')].map(e=>({delay:getComputedStyle(e).transitionDelay,animation:getComputedStyle(e.firstElementChild).animationName})),entered:{...$('aimmatch-card').dataset}})`)); assert(ok, name); checks++; };
+    const check = async (expression, name) => { const ok=await evalJS(expression); if(!ok) console.error(name,await evalJS(`({focus:document.activeElement?.id,tip:[...document.querySelectorAll('.aim-tip')].map(e=>({text:e.textContent,opacity:getComputedStyle(e).opacity,visibility:getComputedStyle(e).visibility,images:e.querySelectorAll('img[alt]').length})),how:$('aim-how')?.outerHTML.slice(0,150),steps:[...document.querySelectorAll('.aim-step-art')].map(e=>({delay:getComputedStyle(e).transitionDelay,animation:getComputedStyle(e.firstElementChild).animationName})),entered:{...$('aimmatch-card').dataset},entrance:typeof entranceEvidence==='undefined'?null:entranceEvidence})`)); assert(ok, name); checks++; };
     const wait = ms => new Promise(r => setTimeout(r,ms));
     const settled = async () => {
       for (let n=0;n<80;n++) { if (await evalJS('!aimCountFrame')) return; await wait(20); }
@@ -126,9 +126,13 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
       return Buffer.from(encoded,'base64');
     };
     await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1050,deviceScaleFactor:1,mobile:false});
+    if (process.env.CS2CFG_CPU_THROTTLE) await cmd('Emulation.setCPUThrottlingRate',{rate:Number(process.env.CS2CFG_CPU_THROTTLE)});
     await cmd('Page.enable'); await cmd('Page.navigate',{url:pathToFileURL(path.join(work,'preview.html')).href});
     await wait(300);
     await cmd('Page.captureScreenshot',{format:'png'});
+    // Slow CI runners can need longer than the fixed wait to render the first
+    // read and run the entrance; wait for it to finish (up to 5 s) instead.
+    for (let n=0;n<250&&!await evalJS(`typeof entranceEvidence!=="undefined"&&document.getElementById("aimmatch-card").dataset.aimEntered==="true"&&!document.getElementById("aimmatch-card").dataset.aimEnter&&entranceEvidence.length>0`);n++) await wait(20);
     await check(`!!document.querySelector('[data-aim-option="keep_side"]')`, 'three cards render');
     await check(`document.querySelectorAll('.aim-option').length===3`, 'Now plus both choices');
     await check(`$('aimmatch-card').dataset.aimEntered==='true'&&entranceEvidence.length===1&&entranceEvidence[0].map(e=>parseFloat(e.delay)).join(',')==='0,0.06,0.1'`, 'first Mouse view has an overlapping, nonuniform card entrance');
