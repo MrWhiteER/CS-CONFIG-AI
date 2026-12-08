@@ -651,6 +651,7 @@
       "min": 1.6,
       "max": 2.6,
       "step": 0.05,
+      "percent": [[2.0, 100], [1.69, 110]],
       "range_source": "clamp",
       "subgroup": "image"
     },
