@@ -117,12 +117,12 @@ def say(text: str) -> None:
         print(text.encode(encoding, "replace").decode(encoding, "replace"))
 
 
-def run(command, capture: bool = False, check: bool = True) -> str:
+def run(command, capture: bool = False, check: bool = True, env=None) -> str:
     printed = command if isinstance(command, str) else " ".join(command)
     say(f"    $ {printed}")
     result = subprocess.run(
         command, cwd=ROOT, shell=isinstance(command, str),
-        capture_output=capture, text=True)
+        capture_output=capture, text=True, env=env)
     if check and result.returncode != 0:
         if capture and result.stderr:
             print(result.stderr.strip())
@@ -132,6 +132,11 @@ def run(command, capture: bool = False, check: bool = True) -> str:
 
 # --------------------------------------------------------------------------
 # where this is published
+
+def build_env() -> dict:
+    """dev.bat honours CS2CFG_PYTHON, so the build matches the tested Python."""
+    return {**os.environ, "CS2CFG_PYTHON": sys.executable}
+
 
 def origin_repo() -> str:
     """owner/name for the `origin` remote, in whichever form it is written."""
@@ -462,7 +467,8 @@ def _publish(args, repo: str, previous: str, version: str, notes: str,
     write_version(version)
 
     print("\n  [4/6] building")
-    run(str(ROOT / "dev.bat") + " build")
+    # Build with the Python that ran the tests, not whatever `py -3` picks.
+    run(str(ROOT / "dev.bat") + " build", env=build_env())
 
     print("\n  [5/6] packaging both editions")
     archive = build_archive(version)

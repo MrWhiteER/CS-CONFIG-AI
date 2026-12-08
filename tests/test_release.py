@@ -44,7 +44,7 @@ class FailedReleaseTest(unittest.TestCase):
     def _run_failing_at(self, failing: str) -> str:
         r = self.release
 
-        def fake_run(command, capture=False, check=True):
+        def fake_run(command, capture=False, check=True, env=None):
             printed = command if isinstance(command, str) else " ".join(command)
             self.commands.append(printed)
             if failing in printed:
@@ -111,3 +111,23 @@ class FailedReleaseTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BuildUsesTestedPython(unittest.TestCase):
+    """The build must use the Python that ran the tests, not `py -3`'s pick."""
+
+    def test_build_env_names_this_python(self):
+        release = load_release()
+        self.assertEqual(release.build_env()["CS2CFG_PYTHON"], sys.executable)
+
+    def test_dev_bat_tries_the_named_python_first(self):
+        text = (ROOT / "dev.bat").read_text(encoding="utf-8")
+        named = text.index('if defined CS2CFG_PYTHON call :probe "%CS2CFG_PYTHON%"')
+        self.assertLess(named, text.index('call :probe "py" "-3"'))
+
+    def test_build_step_passes_the_env(self):
+        release = load_release()
+        with mock.patch.object(release.subprocess, "run") as run:
+            run.return_value = mock.Mock(returncode=0, stdout="", stderr="")
+            release.run("dev.bat build", env=release.build_env())
+        self.assertEqual(run.call_args.kwargs["env"]["CS2CFG_PYTHON"], sys.executable)
