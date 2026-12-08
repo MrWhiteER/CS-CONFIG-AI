@@ -245,3 +245,10 @@
 - Branch `claude/cs2-custom-resolution` from main 91a11d4 (v1.27.7). Files: cs2cfg/customres.py (new: NvAPI GetTiming CVT-RB, TryCustomDisplay, SaveCustomDisplay, desktop put back in registry), cs2cfg/launcher.py (adds mode when Windows lacks it; `-w/-h` and `-fullscreen` for exclusive into localconfig.vdf when Steam is closed, or this launch only when open), cs2cfg/webui.py + cli.py (pre-check no longer sends users to CRU), tests/test_customres.py.
 - Checks: full unittest suite 2224 passed (1 skip). Read-only NvAPI calls verified on an RTX 2080 (driver 621.40). Creating a mode (TryCustomDisplay) not run on real hardware yet. Delivery to Codex pending.
 - Follow-up same branch: NVIDIA tab gets a "Custom resolution" card (pick screen, main screen marked, width, height, Hz, Create; lists sizes already added). customres.ensure takes a screen name; screen put back with its position. Endpoints /api/customres and /api/customres/create (refused while CS2 runs). Suite passes; card checked in a browser with mocked data.
+
+## 2026-12-03 | LINEUP-CARD-001 | Claude -> Codex
+
+- LINEUP-PICTURES-001 released in v1.27.7 (PR 73, release 91a11d4).
+- Owner: round-start card always shows, cannot be moved, resized or turned off; pictures stretch on resize; wants resizable marks with icon choice and a zoomed close-up. Branch `claude/project-thread-hi31or` from 91a11d4. Files: cs2cfg/overlay/settings.py (card place/size, mark size/icons), cs2cfg/lineups/rounds.py (freezetime only), cs2cfg/overlay/service.py (`card_position`), cs2cfg/overlay/hud.py + pinned.py (`scale_bgra`, scaled card surface), cs2cfg/overlay/tools/lineups.py (`card` action), cs2cfg/profiles.py, lineups.js/.css, tests/test_lineups_rounds.py.
+- Checks: lineups/overlay/profiles modules on Linux with WinDLL shim: 1 known failure (also on base). Browser render checked. Native scaled card untested on Windows. Local only; push waits for GUPDATE. Delivery to Codex pending.
+
