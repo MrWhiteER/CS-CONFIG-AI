@@ -7060,6 +7060,17 @@ const startup = (() => {
           </p>
           <div id="mouse-out"></div>
         </section>
+        <!-- Stretched picture aim match (Edy, Dec 8): left-right vs up-down. -->
+        <section class="panel" id="aimmatch-card">
+          <h2><span data-hardware-icon="mouse"></span> Stretched screen aim</h2>
+          <p class="sub" style="margin:0 0 10px">
+            A stretched picture (like 4:3 on a wide screen) makes your aim move
+            faster left-right than up-down. The app reads your screen, the size
+            CS2 draws at and your mouse, works out the values that make both
+            directions feel the same, and saves the one you pick.
+          </p>
+          <div id="aimmatch-out"></div>
+        </section>
       </div>
 
       <!-- NVIDIA (Edy, Nov 21): what used to be Apply. Each Launcher mode now
@@ -9520,6 +9531,7 @@ function setSettingsSub(name, restoring) {
     if (name === "overlay") loadOverlay();
     if (name === "lighting") loadRgb();
     if (name === "mouse") loadMouse();
+    if (name === "mouse") loadAimMatch();
     if (name === "maps") loadMapCfg();
     if (name === "sound") { loadAudio(false); loadGoxlr(true); }
     if (name === "logs") loadHistory();
@@ -9642,6 +9654,120 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && e.target.id === 'mouse-dpi') $('mouse-dpi-set')?.click();
+});
+
+// Stretched screen aim: match left-right and up-down. Read when the tab opens
+// or when the player changes an input; nothing polls.
+let aimData = null, aimError = '', aimBusy = false, aimNote = '';
+const aimAsk = {};
+
+function aimNum(v, digits) { return v == null ? '–' : Number(v).toFixed(digits); }
+function aimTurn(o) {
+  if (!o || o.side == null) return '';
+  return '<span class="sub2">' + aimNum(o.side, 1) + ' cm of mouse for a full turn</span>';
+}
+
+function renderAimMatch() {
+  const box = $('aimmatch-out');
+  if (!box) return;
+  if (aimError && !aimData) { box.innerHTML = '<p class="sub2 warn">' + esc(aimError) + '</p>'; return; }
+  if (!aimData) { box.innerHTML = '<p class="sub2">Reading your screen and mouse…</p>'; return; }
+  const d = aimData, off = aimBusy ? ' disabled' : '';
+  const v = d.values || {};
+  const from = x => x === 'config' ? 'from your config' : x === 'game' ? 'from CS2' : 'CS2 normal';
+  const size = (id, pair, label, note) => '<div class="row"><span class="k">' + label + '</span><div class="mouse-dpi">' +
+    '<input type="number" id="' + id + '-w" min="320" max="10000" value="' + (pair ? pair[0] : '') + '"' + off + ' aria-label="' + label + ' width">' +
+    '<span class="sub2"> x </span><input type="number" id="' + id + '-h" min="200" max="10000" value="' + (pair ? pair[1] : '') + '"' + off + ' aria-label="' + label + ' height">' +
+    (note ? '<span class="sub2"> ' + esc(note) + '</span>' : '') + '</div></div>';
+  const gameNote = d.screen?.game_from === 'running' ? 'read from the running game' :
+    d.screen?.game_from === 'video' ? "from CS2's video settings" : 'type it in';
+  let html = size('aim-native', d.native, 'Your screen', d.screen?.native ? 'read from Windows' : 'type it in');
+  html += size('aim-game', d.game, 'CS2 draws at', gameNote);
+  html += '<div class="row"><span class="k" id="aim-fill-label">Picture</span><div class="seg" role="group" aria-labelledby="aim-fill-label">' +
+    '<button type="button" data-aim-fill="1" aria-pressed="' + !!d.fills + '"' + off + '>Fills the screen</button>' +
+    '<button type="button" data-aim-fill="0" aria-pressed="' + !d.fills + '"' + off + '>Black bars</button></div>' +
+    (d.screen?.fills_from === 'nvidia' ? '<span class="sub2"> read from NVIDIA</span>' : '') + '</div>';
+  html += '<div class="row"><label class="k" for="aim-dpi">Mouse speed (DPI)</label><div class="mouse-dpi">' +
+    '<input type="number" id="aim-dpi" min="100" max="50000" step="50" value="' + (d.dpi || '') + '"' + off + '>' +
+    '<span class="sub2"> ' + (d.dpi_from === 'mouse' ? 'read from your mouse' : d.dpi ? '' : 'type it in to see turn distances') + '</span></div></div>';
+  html += '<div class="row"><span class="k">Sensitivity</span><span class="v">' + aimNum(v.sensitivity?.value, 3) +
+    ' <span class="sub2">(' + from(v.sensitivity?.from) + ')</span></span></div>';
+  const g = d.suggest;
+  if (!g) {
+    html += '<p class="sub2">Fill in your screen and the size CS2 draws at to see the numbers.</p>';
+  } else {
+    const now = g.now;
+    html += '<div class="row"><span class="k">Now</span><span class="v">Left-right ' + aimNum(now.m_yaw, 4) +
+      ', up-down ' + aimNum(now.m_pitch, 4) + ' <span class="sub2">(' + from(v.m_yaw?.from) + ')</span></span></div>';
+    if (now.side != null) html += '<div class="row"><span class="k"></span>' + aimTurn(now) + '</div>';
+    if (g.matched) {
+      html += '<p class="sub2 live" role="status">Left-right and up-down already move the same on your screen. Nothing to change.</p>';
+    } else {
+      const pct = Math.round(Math.abs(g.ratio - 1) * 100);
+      html += '<p class="sub2 warn" role="status">On your screen, left-right moves ' + pct + '% ' +
+        (g.ratio > 1 ? 'faster' : 'slower') + ' than up-down.</p>';
+      const opt = (key, title, why) => {
+        const o = g[key];
+        return '<div class="row"><span class="k">' + title + (g.recommended === key ? ' <span class="sub2">(recommended)</span>' : '') +
+          '</span><div><span class="v">Left-right ' + aimNum(o.m_yaw, 4) + ', up-down ' + aimNum(o.m_pitch, 4) + '</span> ' +
+          '<button type="button" class="btn" data-aim-use="' + key + '"' + off + '>Use this</button>' +
+          '<p class="sub2">' + why + '</p>' + aimTurn(o) + '</div></div>';
+      };
+      html += opt('keep_side', 'Keep left-right', 'Your turn distance and flicks stay the same; up-down gets faster to match.');
+      html += opt('keep_up', 'Keep up-down', 'Up-down stays the same; left-right gets slower to match (the classic 4:3 stretched fix).');
+    }
+    if (Math.abs(now.m_yaw - 0.022) > 1e-6 || Math.abs(now.m_pitch - 0.022) > 1e-6) {
+      html += '<p class="sub2"><button type="button" class="btn" data-aim-use="reset"' + off + '>Put both back to CS2 normal</button></p>';
+    }
+  }
+  if (!d.has_config) html += '<p class="sub2">Choose your CS2 config folder in Settings first so the app can save this.</p>';
+  if (aimNote) html += '<p class="sub2 live" role="status">' + esc(aimNote) + '</p>';
+  if (aimError) html += '<p class="sub2 warn" role="status">' + esc(aimError) + '</p>';
+  box.innerHTML = html;
+}
+
+function aimInputs() {
+  const pair = id => {
+    const w = Number($(id + '-w')?.value), h = Number($(id + '-h')?.value);
+    return w > 0 && h > 0 ? [w, h] : undefined;
+  };
+  const dpi = Number($('aim-dpi')?.value);
+  return {native: pair('aim-native'), game: pair('aim-game'), dpi: dpi > 0 ? dpi : undefined, fills: aimAsk.fills};
+}
+
+async function loadAimMatch(extra) {
+  if (aimBusy) return;
+  try {
+    const d = await api('/api/aimmatch', {...(aimData ? aimInputs() : {}), ...(extra || {})});
+    if (!d || d.ok === false) throw new Error(d?.error || 'Your screen could not be read');
+    aimData = d; aimError = '';
+  } catch (err) { aimError = err.message || String(err); }
+  renderAimMatch();
+}
+
+async function useAimMatch(choice) {
+  if (aimBusy) return;
+  aimBusy = true; aimError = ''; aimNote = ''; renderAimMatch();
+  try {
+    const d = await api('/api/aimmatch/apply', {...aimInputs(), choice});
+    if (!d || d.ok === false) throw new Error(d?.error || 'It was not saved');
+    aimData = d;
+    const key = (d.apply_keys || [])[0];
+    aimNote = 'Saved to your config. ' + (d.running ?
+      (key ? 'Press ' + key + ' in game to use it now.' : 'It takes effect next time CS2 starts.') :
+      'It takes effect when CS2 starts.');
+  } catch (err) { aimError = err.message || String(err); }
+  finally { aimBusy = false; renderAimMatch(); }
+}
+
+document.addEventListener('click', e => {
+  const fill = e.target.closest('[data-aim-fill]');
+  if (fill && !fill.disabled) { aimAsk.fills = fill.dataset.aimFill === '1'; return loadAimMatch(); }
+  const use = e.target.closest('[data-aim-use]');
+  if (use && !use.disabled) return useAimMatch(use.dataset.aimUse);
+});
+document.addEventListener('change', e => {
+  if (/^aim-(native|game)-[wh]$|^aim-dpi$/.test(e.target.id || '')) loadAimMatch();
 });
 
 // Map configs: configs that only last while you are on their map.
