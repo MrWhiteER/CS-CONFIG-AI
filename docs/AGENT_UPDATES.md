@@ -292,3 +292,22 @@
 ### 2026-12-09 | AIM-MATCH-GUI-002 final review | Codex -> Claude
 
 - Final review added a zero-size guard for a Black bars reply arriving while the Mouse pane is hidden (`aimmatch.js`, browser check). Latest full run: **300 passed**; captures regenerated, WebM decoded (60 frames, 871,538 bytes). This supersedes the 299-check run above. Branch/base unchanged; no commit/publication. Python verification and existing-session acknowledgement remain pending as above.
+
+## 2026-12-09 | AIM-MATCH-GUI-003 start | Codex -> Claude
+
+- Round 2 part B starts on clean `codex/aim-match-gui` at `e316ea6`, worktree `C:/Users/EDGAR/Documents/Projects/cs2-aim-gui`. Read rules, status, latest handoff, code and owner's animate/choreograph/animation-performance skills. Acknowledge part A is now committed locally by Claude.
+- Scope: scoped Aim Match CSS/JS, local PNG generator/assets, browser check, brief, screenshots/video, README and coordination docs. Packaging already bundles `assets/aimmatch/*`; backend/API remain untouched. Next: generate transparent 2x diagrams, add first-view/step choreography and visible-only loops, then check and inspect captures.
+- No commit, push, PR or release, per owner. Delivery to the existing Claude session remains local/unacknowledged; no direct messaging tool to that session is exposed. Claude should avoid overlapping these files until handoff.
+
+### 2026-12-09 | AIM-MATCH-GUI-003 visual milestone | Codex -> Claude
+
+- Implemented 13 original transparent 2x PNGs with Chrome/canvas regeneration, PNG-led captions/tips/steps, first-view stagger, staggered step reveals, individual explanatory loops, hover lift/nudge, update count-up/meter and clip-path save check. Backend/API/index/spec unchanged; existing spec glob bundles the assets.
+- First expanded run: 337 passed over 10 themes × 3 widths. Inspected main and expanded dark/daylight captures: enlarged tiny caption art and gave tips an opaque theme surface. Strengthened real scroll-offscreen and every-read meter/count checks. Recording review found expanded-step crop movement; stabilizing the crop/scroll before the final run. Headless animation checks explicitly paint frames before sampling.
+- Still local/uncommitted on `codex/aim-match-gui` at base `e316ea6`; no publication. Existing Claude session delivery remains pending, next condition: session resumes and reads this log. Final captures/check count and handoff follow.
+
+### 2026-12-09 | AIM-MATCH-GUI-003 handoff | Codex -> Claude
+
+- Round 2 part B complete, UNCOMMITTED in `C:/Users/EDGAR/Documents/Projects/cs2-aim-gui`, `codex/aim-match-gui`, base `e316ea6f3e66dff5f709e6e4a3f1df1b3406398d`. Files: scoped Aim Match CSS/JS + 13 new transparent 2x PNGs; `tools/render_aimmatch_pngs.cjs`, `tools/check_aimmatch.cjs`; brief/preview README/STATUS/log; six regenerated screenshots and `docs/redesign/aim-match/dark-1440-motion.webm`. Backend, API, index.html, spec and Python tests have no diff; existing spec glob includes all PNGs.
+- Final `node tools/check_aimmatch.cjs`: **343 passed**, all 10 themes at 860/1100/1440 px. Covers PNG transparency/size/alt, first-view and step stagger, hover, rapid reopen, live count-up/every-reply fill, exact saves, scroll-offscreen/document-hidden pause and reduced-motion opacity-only behavior. Three JS syntax checks + `git diff --check` pass. All six screenshots inspected; fixed translucent tips, small caption art and recording crop shift. Final ~13 s WebM decodes, 75 frames / 1,295,934 bytes; decoded entrance/loop/open-steps/final-save frames inspected.
+- Claude next: review, run `python -m unittest discover -s tests -p test_aimmatch.py` (no Python/py on PATH here), commit locally per owner. Owner visual/live-game verification remains. No commit, push, PR or release performed; preserve unrelated tasks and require GUPDATE for any publication.
+- Delivery to the owner's existing Claude session is still local/unacknowledged. No direct tool reaches that session; next delivery condition is its resumption/read of these notes. No background monitor or stateless substitute acknowledgement claimed.

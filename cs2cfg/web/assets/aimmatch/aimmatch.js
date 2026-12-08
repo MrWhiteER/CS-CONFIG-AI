@@ -6,18 +6,34 @@ const aimAsk = {}, aimDraft = {};
 const aimReducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let aimCountFrame = 0, aimCountFinish = null;
 const aimObserved = new Set();
+let aimEntranceSeen = false;
 const aimVisibility = new IntersectionObserver(entries => entries.forEach(entry => {
-  entry.target.dataset.aimPaused = String(!entry.isIntersecting);
+  entry.target.dataset.aimInView = String(entry.isIntersecting);
+  entry.target.dataset.aimPaused = String(!entry.isIntersecting || document.hidden);
+  if (entry.isIntersecting) aimStartEntrance();
 }));
+
+function aimStartEntrance() {
+  const card = $('aimmatch-card');
+  if (aimEntranceSeen || document.hidden || card?.dataset.aimInView !== 'true' || !card.querySelector('.aim-option')) return;
+  aimEntranceSeen = true; card.dataset.aimEntered = 'true'; card.dataset.aimEnter = 'start';
+  // Only on the first view. Read once so the transition starts from the mounted state.
+  card.getBoundingClientRect();
+  requestAnimationFrame(() => {
+    card.dataset.aimEnter = 'ready';
+    setTimeout(() => { delete card.dataset.aimEnter; }, 300);
+  });
+}
 
 function aimSyncMotion() {
   const card = $('aimmatch-card');
   if (!card) return;
-  card.dataset.aimPaused = String(document.hidden);
+  card.dataset.aimPaused = String(document.hidden || card.dataset.aimInView !== 'true');
   for (const el of aimObserved) if (!el.isConnected) { aimVisibility.unobserve(el); aimObserved.delete(el); }
-  card.querySelectorAll('.aim-visual,.aim-option,.aim-meter').forEach(el => {
+  [card, ...card.querySelectorAll('.aim-visual,.aim-option,.aim-meter,.aim-step')].forEach(el => {
     if (!aimObserved.has(el)) { aimObserved.add(el); aimVisibility.observe(el); }
   });
+  aimStartEntrance();
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) aimCountFinish?.();
@@ -27,7 +43,7 @@ aimReducedMotion.addEventListener('change', () => {
   if (aimReducedMotion.matches) {
     aimCountFinish?.();
     // Also finish a one-off picture transition if the preference changes mid-flight.
-    $('aim-visual')?.getAnimations({subtree:true}).forEach(a => { if (!a.animationName) a.cancel(); });
+    $('aimmatch-card')?.getAnimations({subtree:true}).forEach(a => { if (!a.animationName) a.cancel(); });
   }
 });
 
@@ -37,17 +53,23 @@ function aimInfoIcon() {
 function aimCheckIcon() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>';
 }
+function aimPNG(name, alt, cls = '') {
+  return '<img class="aim-png ' + cls + '" src="assets/aimmatch/' + name + '.png" alt="' + esc(alt) + '" decoding="async" width="' + (name.startsWith('source-') || name === 'crosshair' ? 40 : 160) + '" height="' + (name.startsWith('source-') || name === 'crosshair' ? 40 : name === 'game-scene' ? 120 : 112) + '">';
+}
 function aimTip(key, label) {
   return '<span class="aim-info"><button type="button" class="aim-info-button" aria-label="About ' + label +
     '" aria-describedby="aim-' + key + '-tip">' + aimInfoIcon() + '</button><span class="aim-tip" role="tooltip" id="aim-' + key + '-tip"></span></span>';
 }
 function aimHow() {
+  const steps = [
+    ['game-frame','A narrow game picture inside a wide screen','Screen shape','Your game frame','frame'],
+    ['stretched-screen','The game picture stretches across the screen','Fill or bars','Wide or original','stretch'],
+    ['aim-overshoot','Left-right aim goes past the target','Uneven aim','Past the target','uneven'],
+    ['aim-even','Both directions reach the same distance','The fix','Land evenly','even']
+  ];
   return '<details class="aim-how" id="aim-how"><summary>' + aimInfoIcon() + 'How it works' + kbIcon('down') + '</summary>' +
-    '<div class="aim-steps">' +
-    '<div><span class="aim-step-art">' + hwIcon('display') + '</span><strong>Screen shape</strong><p>Screen and game sizes set the picture’s shape.</p></div>' +
-    '<div><span class="aim-step-art aim-step-stretch">' + hwIcon('picture') + aimAxis('side') + '</span><strong>Stretch</strong><p>Fill stretches the picture. Black bars keep its shape.</p></div>' +
-    '<div><span class="aim-step-art aim-step-uneven">' + aimAxis('side') + aimAxis('up') + '</span><strong>Uneven aim</strong><p>The same mouse move can travel farther left-right.</p></div>' +
-    '<div><span class="aim-step-art">' + kbIcon('crosshair') + hwIcon('apply') + '</span><strong>The fix</strong><p>Keep one direction’s feel. Match the other to it.</p></div></div></details>';
+    '<div class="aim-steps">' + steps.map(([png,alt,title,caption,loop],i) =>
+      '<div class="aim-step"><span class="aim-step-art" style="--aim-step-delay:' + [0,60,100,130][i] + 'ms">' + aimPNG(png,alt,'aim-loop aim-loop-'+loop) + '</span><strong><span class="aim-step-number">' + (i+1) + '</span>' + title + '</strong><p>' + caption + '</p></div>').join('') + '</div></details>';
 }
 
 function aimNum(value, digits = 6) {
@@ -98,10 +120,14 @@ function aimSource(id, edited, icon, label, detail) {
   const el = $(id);
   el.dataset.edited = String(edited);
   el.title = edited ? 'Your preview value. Read again to restore detection.' : detail || label;
-  el.innerHTML = (edited ? kbIcon('hand') : hwIcon(icon)) + esc(edited ? 'Yours' : label);
-  const purpose = {'aim-native-source':'Sets the screen shape.', 'aim-game-source':'Sets the game shape before stretching.',
-    'aim-fill-source':'Fill stretches the picture; black bars keep its shape.', 'aim-dpi-source':'Only changes the cm per turn shown below.'};
-  $(id.replace('-source', '-tip')).textContent = (edited ? 'Your preview value. Read again to restore detection' : detail || 'Read from ' + label).replace(/[.!?]$/, '') + '. ' + purpose[id];
+  const png = {display:'source-windows',ingame:'source-game',config:'source-video',nvidia:'source-nvidia',mouse:'source-mouse'}[icon];
+  const source = edited ? 'Your preview' : label;
+  el.innerHTML = (edited ? kbIcon('hand') : aimPNG(png,source+' reading')) + esc(edited ? 'Yours' : label);
+  const purpose = {'aim-native-source':['game-frame','Screen shape'], 'aim-game-source':['game-frame','Game shape'],
+    'aim-fill-source':[aimData.fills?'stretched-screen':'black-bars',aimData.fills?'Stretch to fill':'Keep the shape'], 'aim-dpi-source':['mouse-move','cm / full turn only']};
+  const [picture,caption] = purpose[id];
+  $(id.replace('-source', '-tip')).innerHTML = '<span class="aim-tip-source">' + aimPNG(png,source+' source') + '<strong>' + esc(source) + '</strong></span> ' +
+    aimPNG(picture,caption,'aim-tip-picture') + '<span>' + caption + '</span>';
 }
 function aimVisual(d) {
   const native = d.native, game = d.game, g = d.suggest;
@@ -117,10 +143,10 @@ function aimVisual(d) {
   return '<div class="aim-screen-label">' + hwIcon('display') + dimensions(native) + '</div>' +
     '<div class="aim-monitor" role="img" aria-label="' + esc(description) + '"><div class="aim-glass" style="--aim-aspect:' + screenRatio + '">' +
     '<div class="aim-picture-wrap" style="width:' + baseWidth + '%;height:' + baseHeight + '%"><div class="aim-picture" data-stretched="' + !!(d.fills && g?.stretched) + '" style="--aim-picture-w:' + width + '%;--aim-picture-h:' + height + '%;--aim-scale-x:' + (width / baseWidth) + ';--aim-scale-y:' + (height / baseHeight) + '">' +
-    '<span class="aim-target">' + kbIcon('crosshair') + '</span></div></div><span class="aim-game-size">' + dimensions(game) + '</span></div></div>' +
+    aimPNG('game-scene','Game scene with a target and crates','aim-scene') + '</div></div><span class="aim-game-size">' + dimensions(game) + '</span></div></div>' +
     '<div class="aim-monitor-foot" aria-hidden="true"></div><span class="aim-picture-mode">' + hwIcon('picture') +
     (d.fills ? (g?.stretched ? 'Stretched <strong>×' + aimNum(stretch, 2) + '</strong>' : 'Original shape') : 'Black bars') + '</span>' +
-    '<p class="aim-picture-caption">' + (d.fills && g?.stretched ? 'Your game shape → your full screen.' : d.fills ? 'Game and screen have the same shape.' : 'Black bars keep your game’s shape.') + '</p>';
+    '<p class="aim-picture-caption aim-visual-caption">' + aimPNG('game-frame','Original game shape') + kbIcon('right') + aimPNG(d.fills?'stretched-screen':'black-bars',d.fills?'Picture fills the screen':'Picture keeps its shape with black bars',d.fills&&g?.stretched?'aim-loop aim-loop-stretch':'') + '<span>' + (d.fills && g?.stretched ? 'Shape → stretch' : d.fills ? 'Same shape' : 'Shape kept') + '</span></p>';
 }
 function aimMeter(g) {
   const percent = Math.round(Math.abs(g.ratio - 1) * 100);
@@ -134,7 +160,7 @@ function aimMeter(g) {
     '<div><div class="aim-meter-title">' + (g.matched ? hwIcon('apply') : aimAxis('side')) + label + '<span class="aim-meter-hint">On your screen</span></div>' +
     '<div class="aim-tracks" aria-hidden="true"><div class="aim-track">' + aimAxis('side') + '<span class="aim-track-rail"><i style="--aim-speed:' + (g.ratio / max) + '"></i></span></div>' +
     '<div class="aim-track">' + aimAxis('up') + '<span class="aim-track-rail"><i style="--aim-speed:' + (1 / max) + '"></i></span></div></div>' +
-    '<p class="aim-picture-caption">Same mouse move. ' + (g.matched ? 'Both directions match.' : percent + '% ' + (g.ratio > 1 ? 'more' : 'less') + ' left-right travel.') + '</p></div></div>';
+    '<p class="aim-picture-caption aim-meter-caption">' + aimPNG('mouse-move','Same mouse movement left-right and up-down','aim-loop aim-loop-mouse') + '<span>Same move ' + aimAxis('side') + aimAxis('up') + '</span></p></div></div>';
 }
 function aimDemo(key, g) {
   // Project the server's options into screen travel; never compute saved settings here.
@@ -143,14 +169,14 @@ function aimDemo(key, g) {
   const all = ['now','keep_side','keep_up'].flatMap(k => speed(g[k]));
   const max = Math.max(...all, 1e-9), [side, up] = speed(g[key]);
   const ratio = side / (up || 1e-9), equal = Math.abs(ratio - 1) <= .005;
-  const caption = equal ? 'Both directions travel equally.' : 'Left-right travels ' + Math.round(Math.abs(ratio - 1) * 100) + '% ' + (ratio > 1 ? 'farther.' : 'less.');
+  const caption = equal ? 'Land evenly' : Math.round(Math.abs(ratio - 1) * 100) + '% ' + (ratio > 1 ? 'past' : 'short');
   const description = equal ? 'Left-right and up-down travel equally.' : 'Left-right travels ' + aimNum(ratio, 2) + ' times as far as up-down.';
   return '<figure class="aim-demo" aria-label="' + description + '"><div class="aim-demo-stage" role="img" aria-label="' + description + '" style="--aim-travel-x:' + (side / max) + ';--aim-travel-y:' + (up / max) + '">' +
     '<span class="aim-demo-path aim-demo-path-x"></span><span class="aim-demo-path aim-demo-path-y"></span>' +
     '<span class="aim-demo-axis-x">' + aimAxis('side') + '</span><span class="aim-demo-axis-y">' + aimAxis('up') + '</span>' +
-    '<span class="aim-demo-sweep aim-demo-sweep-x"><span class="aim-demo-run aim-demo-run-x">' + kbIcon('crosshair') + '</span></span>' +
-    '<span class="aim-demo-sweep aim-demo-sweep-y"><span class="aim-demo-run aim-demo-run-y">' + kbIcon('crosshair') + '</span></span>' +
-    '</div><span class="aim-demo-ratio">' + (equal ? aimCheckIcon() + 'Equal' : '×' + aimNum(ratio, 2)) + '</span><figcaption class="aim-picture-caption">' + caption + '</figcaption></figure>';
+    '<span class="aim-demo-sweep aim-demo-sweep-x"><span class="aim-demo-run aim-demo-run-x">' + aimPNG('crosshair','Left-right target') + '</span></span>' +
+    '<span class="aim-demo-sweep aim-demo-sweep-y"><span class="aim-demo-run aim-demo-run-y">' + aimPNG('crosshair','Up-down target') + '</span></span>' +
+    '</div><span class="aim-demo-ratio">' + (equal ? aimCheckIcon() + 'Equal' : '×' + aimNum(ratio, 2)) + '</span><figcaption class="aim-picture-caption">' + aimPNG(equal?'aim-even':'aim-overshoot',equal?'Both directions land evenly':ratio>1?'Left-right goes past the target':'Left-right falls short of the target','aim-loop aim-loop-'+(equal?'even':'uneven')) + '<span>' + caption + '</span></figcaption></figure>';
 }
 function aimOption(key, label, g, disabled) {
   const option = g[key], current = key === 'now', recommended = key === g.recommended;
@@ -180,6 +206,12 @@ function renderAimMatch() {
   const box = $('aimmatch-out');
   if (!box) return;
   aimCountFinish?.();
+  const before = {};
+  box.querySelectorAll('[data-aim-count]').forEach(el => {
+    const [key,axis] = el.dataset.aimCount.split(':');
+    (before[key] ||= {})[axis] = el.dataset.value === '' ? null : Number(el.dataset.value);
+  });
+  const meterBefore = [...box.querySelectorAll('.aim-meter i')].map(el => getComputedStyle(el).transform);
   $('aimmatch-card').setAttribute('aria-busy', String(aimLoading || aimBusy));
   if (!aimData) {
     box.innerHTML = '<div class="aim-pending" role="status">' + hwIcon('display') + esc(aimError || 'Reading screen + mouse…') +
@@ -223,8 +255,10 @@ function renderAimMatch() {
     if (previous?.width > 0 && previous.height > 0 && picture && !d.fills && !aimReducedMotion.matches && !document.hidden) {
       const base = wrap.getBoundingClientRect();
       if (base.width > 0 && base.height > 0) {
-        picture.animate([{transform:'scale(' + previous.width / base.width + ',' + previous.height / base.height + ')'},
-          {transform:'scale(1)'}], {duration:600,easing:'cubic-bezier(.4,0,.2,1)'});
+        picture.style.transition = 'none';
+        picture.style.transform = 'scale(' + previous.width / base.width + ',' + previous.height / base.height + ')';
+        picture.getBoundingClientRect(); picture.style.transition = '';
+        requestAnimationFrame(() => { picture.style.transform = ''; });
       }
     }
   }
@@ -241,16 +275,35 @@ function renderAimMatch() {
     '<span class="aim-footer-note">' + (aimLoading ? hwIcon('history') + 'Updating…' : invalid ? hwIcon('display') + esc(invalid) : !d.dpi ? hwIcon('mouse') + 'Add DPI for distances' : '') + '</span></div>';
   if (!d.has_config) html += '<div class="aim-pending">' + hwIcon('config') + '<span>Choose a config folder to save.</span><button type="button" class="btn small" data-aim-config>Config folder</button></div>';
   const results = $('aim-results');
-  if (results._aimHTML !== html) { results.innerHTML = html; results._aimHTML = html; }
+  const updated = results._aimData !== d;
+  if (results._aimHTML !== html) {
+    results.innerHTML = html; results._aimHTML = html;
+    aimAnimateValues(before);
+  }
+  if (updated) {
+    results._aimData = d;
+    // Repeatable updates start at the previous painted fill, never a keyframe reset.
+    if (!aimReducedMotion.matches && !document.hidden) {
+      const rails = [...results.querySelectorAll('.aim-meter i')];
+      rails.forEach((el,i) => { el.style.transition = 'none'; el.style.transform = meterBefore[i] || 'scaleX(.01)'; el.style.clipPath = 'inset(0 100% 0 0)'; });
+      results.getBoundingClientRect();
+      rails.forEach(el => { el.style.transition = ''; });
+      requestAnimationFrame(() => rails.forEach(el => { el.style.transform = ''; el.style.clipPath = ''; }));
+    }
+  }
   const feedback = $('aim-feedback');
   feedback.hidden = !aimError && !aimNote;
   feedback.dataset.state = aimError ? 'error' : 'saved';
   feedback.innerHTML = aimError ? kbIcon('close') + esc(aimError) : aimNote ?
     '<span class="aim-saved-mark">' + aimCheckIcon() + '</span><strong>Saved</strong><small>' + (aimNote.running && aimNote.key ? 'Press <kbd>' + esc(aimNote.key) + '</kbd> in game' :
       aimNote.running ? 'Takes effect next time CS2 starts' : 'Takes effect when CS2 starts') + '</small>' : '';
+  if (aimNote && !aimError) {
+    feedback.dataset.aimSaved = 'start'; feedback.getBoundingClientRect();
+    requestAnimationFrame(() => { feedback.dataset.aimSaved = 'ready'; });
+  }
   aimSyncMotion();
 }
-function aimAnimateSaved(before) {
+function aimAnimateValues(before) {
   aimCountFinish?.();
   const nodes = [...$('aim-results').querySelectorAll('[data-aim-count]')].map(el => {
     const [key, axis] = el.dataset.aimCount.split(':');
@@ -266,7 +319,7 @@ function aimAnimateSaved(before) {
   aimCountFinish = finish;
   nodes.forEach(n => { n.el.textContent = aimNum(n.from, n.digits); n.el.dataset.counting = 'true'; });
   const tick = now => {
-    const progress = Math.min(1, (now - start) / 720), eased = 1 - (1 - progress) ** 3;
+    const progress = Math.min(1, (now - start) / 280), eased = 1 - (1 - progress) ** 3;
     nodes.forEach(n => { n.el.textContent = aimNum(n.from + (n.to - n.from) * eased, n.digits); });
     if (progress < 1) aimCountFrame = requestAnimationFrame(tick); else finish();
   };
@@ -294,7 +347,6 @@ async function useAimMatch(choice) {
   if (choice !== 'reset' && (aimValidation() || aimError)) return;
   clearTimeout(aimTimer); ++aimRead;
   const body = {...aimInputs(), choice};
-  const before = aimData.suggest;
   aimBusy = true; aimError = ''; aimNote = null; renderAimMatch();
   try {
     const d = await api('/api/aimmatch/apply', body);
@@ -302,8 +354,18 @@ async function useAimMatch(choice) {
     aimData = d;
     aimNote = {running: !!d.running, key: (d.apply_keys || [])[0]};
   } catch (err) { aimError = err.message || String(err); }
-  finally { aimBusy = false; renderAimMatch(); if (aimNote) aimAnimateSaved(before); }
+  finally { aimBusy = false; renderAimMatch(); }
 }
+document.addEventListener('toggle', e => {
+  if (e.target.id !== 'aim-how') return;
+  const details = e.target;
+  details.dataset.aimOpen = 'start';
+  if (details.open) {
+    details.getBoundingClientRect();
+    requestAnimationFrame(() => { if (details.open) details.dataset.aimOpen = 'ready'; });
+  }
+  aimSyncMotion();
+}, true);
 document.addEventListener('click', e => {
   const fill = e.target.closest('[data-aim-fill]');
   if (fill && !fill.disabled) {

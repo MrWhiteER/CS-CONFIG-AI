@@ -40,3 +40,27 @@ Owner: "USE CODEX AND MAKE MORE DYNAMIC PICTURES MORE EXPLANATIONS!"
 6. Extend the offline browser checks for motion, captions, disclosure, tips, exact count-up completion, and reduced-motion final states. Pass all 10 themes at 860/1100/1440 px; regenerate dark/daylight screenshots at 1440/860 and, if possible, a short dark 1440 WebM or GIF.
 
 Keep the formulas, backend and API unchanged. Use subtle transform/opacity motion, pause offscreen where practical, and show final states without motion for reduced motion. Plain words and icons, no confirmation popups or value-changing key binds. Local edits only; Claude commits.
+
+## Round 2 part B (Dec 9)
+
+Owner, verbatim: "THE EXPLANATIONS WITH ICONS AND PNG", "MORE MOTION U KNOW", "USE THE SKILL MOTION".
+
+- Render original transparent PNG diagrams and source icons at 2x using a reproducible Chrome/canvas script. Use blue-grey strokes, amber for uneven travel and teal for equal travel, legible on light and dark surfaces. Pictures carry the explanations; captions and tips use a few plain words. Keep real screen proportions and server-provided aim values.
+- Follow the owner's local animate (including RECIPES), choreograph and animation-performance skills. CSS transitions handle repeatable actions, CSS loops handle explanations. Only transform/opacity and check-mark clip-path animate. No library needed.
+- The explicitly requested first-view panel/card stagger overrides choreograph's usual prohibition on nested entrances: keep the panel to an opacity fade, and move only the three cards. Track it once per mounted Mouse view; ordinary reads never replay it. Reduced motion collapses delays and uses opacity only.
+
+Motion timeline (inventory: aimmatch.js renderAimMatch/aimHow/aimDemo; aimmatch.css matching classes):
+
+| Element | Role | Starts | Duration | Motion | Relationship |
+| --- | --- | --- | --- | --- | --- |
+| Panel | Lead | 0 ms, first view | 150 ms | Opacity | Together with the first card |
+| Now / Keep left-right / Keep up-down | Support | 0 / 60 / 100 ms | 200 / 180 / 170 ms | Rise 8 / 6 / 4 px, scale .95, opacity | Overlap, finishes by 270 ms |
+| Four step pictures | Support | 0 / 60 / 100 / 130 ms after opening | 160 ms | Rise 6 px, scale .95, opacity | Overlap, cause before effect |
+| Stretch, mouse, arrows, crosshairs, step PNGs | Support | While visible | 3.6–5.6 s | Transform / opacity loops | Same mouse movement; unequal versus equal travel |
+| Card / heading icon hover | Support | Pointer entry | 180 / 160 ms | Lift 2 px / nudge 2 px | Together; fine hover pointers only |
+| Numbers / meter | Lead | Every changed reply | 280 / 260 ms | Number interpolation / transform | Together; cancel to exact values on interruption |
+| Save check | Support | Successful reply | 240 ms | Clip-path reveal | Together with Saved and values |
+
+Static: input controls (caret stability), value labels (reading stability), panel headings (one entrance per group), step labels (pictures carry motion), page chrome (outside this task).
+
+Feel check: inspect the entrance wave, then scrub the four-step opening and the save/check moment in the 10–15 second recording. Verify no stacked sequences on quick reopen/read/save. Pause loops on IntersectionObserver visibility and document visibility; reduced motion has no movement or loops. Keep all 10 themes and 860–1440 px usable. No backend/API changes, key bindings, popups, commits or publication.
