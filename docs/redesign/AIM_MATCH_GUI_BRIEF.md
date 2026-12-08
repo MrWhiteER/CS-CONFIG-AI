@@ -1,0 +1,29 @@
+# Codex brief: Stretched screen aim, proper GUI
+
+Owner (Edy, Dec 8): "make this a proper gui". Claude built the working feature; Codex designs and builds the real interface. Behaviour and maths stay as they are.
+
+## What exists (patch `aim-match-code.patch`, base main 75a486b = v1.27.8)
+- `cs2cfg/aimmatch.py`: the maths and the reads. Do not change the formulas.
+- `cs2cfg/webui.py`: `POST /api/aimmatch` (read; optional body `native:[w,h]`, `game:[w,h]`, `fills:bool`, `dpi:int` override what was read) and `POST /api/aimmatch/apply` (body + `choice`: `keep_side` | `keep_up` | `reset`). Reply shape: `screen{running,native,game,game_from,fills,fills_from}`, `values{sensitivity,m_yaw,m_pitch,sensitivity_y_scale:{value,from}}`, `dpi`, `dpi_from`, `native`, `game`, `fills`, `has_config`, `suggest{stretch,stretched,ratio,matched,recommended,now,keep_side,keep_up}` (each option `{m_yaw,m_pitch,side}`, side = cm of mouse for a full turn). Apply also returns `applied`, `apply_keys`, `running`.
+- `cs2cfg/web/index.html`: a plain card `#aimmatch-card` in Settings > Mouse plus JS (`renderAimMatch`, `loadAimMatch`, `useAimMatch`). Replace this with the proper GUI.
+- `tests/test_aimmatch.py`: must keep passing.
+
+## The maths (for visuals)
+stretch = (screen w/h) / (game w/h) when the picture fills; 1 with black bars.
+- Keep left-right (recommended): m_pitch = m_yaw x stretch.
+- Keep up-down: m_yaw = m_pitch / stretch (0.0165 for 4:3 on 16:9).
+
+## What the GUI should do
+1. **Visual of the stretch**: a screen outline with the game picture inside, filling or with bars, with the size labels. Shows at a glance why aim feels off.
+2. **Mismatch meter**: how much faster left-right is than up-down (for example 71%), and a clear "already matched" state.
+3. **Side-by-side choice**: Now / Keep left-right (recommended) / Keep up-down as cards, each with the two values and cm per full turn. One click on "Use this" saves it. No confirmation popups.
+4. **Inputs**: screen size, game size, fills or bars, DPI. Each shows where it was read from (Windows, running game, video settings, NVIDIA, mouse) and can be edited. Results update live.
+5. **After saving**: show "Saved" plus "Press <apply key> in game" when CS2 runs, otherwise "takes effect when CS2 starts". Offer "Put both back to CS2 normal" when the values aren't 0.022.
+6. Works in every theme (dark, daylight, paper and others), at 860 to 1440 px width, and with reduced motion.
+
+## Rules
+- RULE (Edy): more icons, less text, always. Icons and visuals carry the meaning; keep words to short labels. Move explanations into hover tips.
+- Visible text in plain words. No code ids on screen (say "left-right" and "up-down", not m_yaw or m_pitch).
+- No "are you sure" popups. Never bind keys that change these values (a player was auto-banned for a spin bind using m_yaw).
+- Don't publish: no push, PR or release without Edy's GUPDATE. Log progress in docs/AGENT_UPDATES.md (Codex -> Claude).
+- Deliver screenshots (dark + daylight) for Edy before anything is merged.
