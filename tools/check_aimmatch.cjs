@@ -126,6 +126,11 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
       return Buffer.from(encoded,'base64');
     };
     await cmd('Emulation.setDeviceMetricsOverride',{width:1440,height:1050,deviceScaleFactor:1,mobile:false});
+    // Windows Server runners (CI) turn animations off, which Chrome reports as
+    // reduced motion. Pin full motion so the motion checks test the same thing
+    // everywhere; the reduced-motion part below turns it on explicitly.
+    const fullMotion = () => cmd('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'no-preference'}]});
+    await fullMotion();
     if (process.env.CS2CFG_CPU_THROTTLE) await cmd('Emulation.setCPUThrottlingRate',{rate:Number(process.env.CS2CFG_CPU_THROTTLE)});
     await cmd('Page.enable'); await cmd('Page.navigate',{url:pathToFileURL(path.join(work,'preview.html')).href});
     await wait(300);
@@ -325,7 +330,7 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     await evalJS(`await resetAimFixture();document.querySelector('[data-aim-fill="0"]').click();void 0`); await wait(30);
     await check(`getComputedStyle(document.querySelector('.aim-picture')).transform==='matrix(1, 0, 0, 1, 0, 0)'&&$('aimmatch-card').getAnimations({subtree:true}).every(a=>a.effect.getKeyframes().every(f=>!f.transform&&!f.clipPath))`, 'reduced motion bars have no movement transition');
     await evalJS(`await resetAimFixture()`);
-    await cmd('Emulation.setEmulatedMedia',{features:[]});
+    await fullMotion();
     for (const width of [1440,860]) {
       await cmd('Emulation.setDeviceMetricsOverride',{width,height:width===1440?1700:2200,deviceScaleFactor:1,mobile:false});
       for (const theme of ['violet','daylight']) {
