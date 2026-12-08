@@ -340,6 +340,13 @@ def _launch_webview(url: str, icon: Optional[Path], on_closed: Callable[[], None
     except ImportError:
         return False
 
+    # The overlay plays its open sound when the hotkey shows it, before any
+    # click inside the page; WebView2 would otherwise hold audio until one.
+    flag = "--autoplay-policy=no-user-gesture-required"
+    extra = os.environ.get("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", "")
+    if flag not in extra:
+        os.environ["WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"] = (extra + " " + flag).strip()
+
     try:
         window = webview.create_window(
             WINDOW_TITLE,

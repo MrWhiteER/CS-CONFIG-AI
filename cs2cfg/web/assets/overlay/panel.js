@@ -5,7 +5,8 @@
  const params=new URLSearchParams(location.search),preview=params.get('preview')==='1';
  let closing=false,requested=false,active=false,generation=0,controller=null,clockTimer=null,z=1,manifest=null,settings={},layout={},saveChain=Promise.resolve();
  const windows=new Map(),timers=new Map(),requests=new Map();
- function report(error){if(active&&error?.name!=='AbortError')$('error').textContent=error.message||String(error);}
+ const sfx=window.overlaySounds||{play(){},loading(){},ambient(){},configure(){},stop(){}};
+ function report(error){if(active&&error?.name!=='AbortError'){$('error').textContent=error.message||String(error);sfx.play('error');}}
  async function api(path,body,signal=controller?.signal){
   if(preview)throw new Error('Preview changes are disabled');
   const response=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-CS2CFG-Token':window.overlayToken},...(body===undefined?{}:{body:JSON.stringify(body)}),signal});
@@ -32,13 +33,15 @@
   const view=windows.get(tool.id);if(!view||!visible(tool.id))return;view.data=data;
   const call=async(action,args)=>{
    if(preview||!visible(tool.id))throw new Error('Changes unavailable');
-   const epoch=generation;
+   const epoch=generation,began=performance.now();sfx.loading(true);
    try{const pictureAction=tool.id==='lineups'&&action==='creating';
     const result=await api('/api/overlay/tool',{id:tool.id,action,args},pictureAction?null:controller?.signal);
     if(!pictureAction&&(!visible(tool.id)||epoch!==generation))throw new DOMException('Tool hidden','AbortError');
     if(tool.id==='serverlock'){cancelTool(tool.id);if(result.poll)timers.set(tool.id,setTimeout(()=>refresh(tool,generation),1000));}
+    if(performance.now()-began>350)sfx.play('loaded');
     return result;
    }catch(error){report(error);throw error;}
+   finally{sfx.loading(false);}
   };
   window.overlayRenderers[tool.id](view.body,data,call);
   if(preview)for(const control of view.body.querySelectorAll('input,select,button:not([data-range])'))control.disabled=true;
@@ -47,7 +50,7 @@
   const row=entry(id);row.opacity=Math.max(0,Math.min(100,Math.round(Number(value))));
   const view=windows.get(id);if(view){view.element.style.setProperty('--surface-opacity',row.opacity+'%');view.element.dataset.clear=String(row.opacity===0);const input=view.element.querySelector('[data-opacity]');if(input){input.value=row.opacity;input.nextElementSibling.textContent=row.opacity+'%';}}
  }
- function dim(){document.body.classList[settings.overlay_dim_game===false?'add':'remove']('no-dim');document.body.classList[settings.overlay_glass===false?'remove':'add']('glass');}
+ function dim(){sfx.configure({enabled:settings.overlay_sounds!==false,volume:settings.overlay_sound_volume??40,ambient:settings.overlay_sound_ambient!==false});document.body.classList[settings.overlay_dim_game===false?'add':'remove']('no-dim');document.body.classList[settings.overlay_glass===false?'remove':'add']('glass');}
  function bounds(){return $('workspace').getBoundingClientRect();}
  function place(tool){
   const view=windows.get(tool.id),row=entry(tool.id),area=bounds();
@@ -126,7 +129,7 @@
    if(!active||epoch!==generation)return;
    document.documentElement.dataset.theme=params.get('theme')||manifest.theme;
    settings=manifest.settings;settings.overlay_tools||=manifest.tools.map(t=>t.id);layout=structuredClone(settings.overlay_layout||{});
-   dim();
+   dim();if(!preview){sfx.play('open');sfx.ambient(true);}
    // Migrate the existing telemetry HUD to the native pinned forms.
    if(!Object.keys(layout).length){entry('performance').pinned=true;entry('hardware').pinned=true;}
    let beat=0;
@@ -140,6 +143,7 @@
   }catch(error){report(error);}
  }
  function stop(){
+  sfx.stop();
   if(document.hidden)document.body.classList.add('suspended');
   active=false;generation++;controller?.abort();clearTimeout(clockTimer);clockTimer=null;
   for(const tool of manifest?.tools||[])cancelTool(tool.id);
@@ -149,12 +153,13 @@
  async function close(){
   if(!active||closing)return;closing=true;
   await persist();if(!active)return;requested=false;
+  sfx.play('close');
   if(preview){stop();return;}
   stop();
   // Native controller hides after the 120 ms CSS fade. No JS timer remains.
   api('/api/overlay/panel',{action:'close'},null).catch(()=>{});
  }
- window.overlayPanelActive=value=>{requested=!!value;if(value&&!document.hidden)start();else stop();};
+ window.overlayPanelActive=value=>{requested=!!value;if(value&&!document.hidden)start();else{if(active&&!closing)sfx.play('close');stop();}};
  window.overlayShell={get tools(){return manifest?.tools||[];},applySettings,close,showTool:id=>{const tool=manifest.tools.find(t=>t.id===id);if(tool)toggleTool(tool,true);},setOpacity,saveLayout:persist,get layout(){return layout;}};
  $('close').onclick=close;$('backdrop').onclick=close;
  document.addEventListener('keydown',event=>{if(event.key==='Escape')close();});
