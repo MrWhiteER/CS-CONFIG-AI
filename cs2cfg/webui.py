@@ -649,19 +649,25 @@ def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         width, height = display.width, display.height
     if not (width and height):
         return {"ok": False, "error": "no resolution to launch at; set one explicitly"}
-    # A size saved for a bigger screen on another PC: this main screen cannot
-    # show it, so start at the most this screen can do instead.
-    if not body.get("width"):
-        try:
-            from . import thispc
+    # The screen CS2 plays on: the player's pick on this PC, else the main
+    # one. A size saved for a bigger screen (another PC) falls back to the
+    # most this screen can show.
+    game, picked = None, None
+    try:
+        from . import thispc
 
-            main = next((x for x in thispc.screens() if x["primary"]), None)
-            if main and main["native"] and width * height > main["native"][0] * main["native"][1]:
-                width, height = main["native"]
-        except Exception:
-            pass
+        found = thispc.screens()
+        picked = thispc.game_device()
+        game = next((x for x in found if x["device"] == picked), None) if picked else \
+            next((x for x in found if x["primary"]), None)
+        if game and game["native"] and not body.get("width") and \
+                width * height > game["native"][0] * game["native"][1]:
+            width, height = game["native"]
+    except Exception:
+        game = None
 
-    refresh = int(body.get("refresh") or (display.refresh if display else 0))
+    refresh = int(body.get("refresh") or (game["refresh"] if picked and game else 0)
+                  or (display.refresh if display else 0))
     stretch_mode = body.get("stretch_mode") or "borderless"
     # Earlier names, kept working so a saved preference does not break.
     stretch_mode = {"window": "borderless", "desktop": "borderless",
@@ -6591,6 +6597,14 @@ def _this_pc(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, **out}
 
 
+def _this_pc_screen(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """The player's pick of the screen CS2 opens on, for this PC only."""
+    from . import thispc
+
+    thispc.set_game_screen(str(body.get("device") or ""))
+    return {"ok": True, **thispc.summary(thispc.last() or thispc.check())}
+
+
 def _firstrun(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     """Everything the setup wizard shows, in one call. Reads only."""
     from . import audio, cloud, elevated, firstrun, profiles
@@ -7327,6 +7341,7 @@ def make_handler(state: State):
         "/api/demos/pick": _demo_pick,
         "/api/firstrun": _firstrun,
         "/api/thispc": _this_pc,
+        "/api/thispc/screen": _this_pc_screen,
         "/api/firstrun/finish": _firstrun_finish,
         "/api/helper": _helper_status,
         "/api/helper/install": _helper_install,

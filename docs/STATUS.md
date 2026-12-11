@@ -2,7 +2,7 @@
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Detect new PC and its monitors on first launch | New `cs2cfg/thispc.py`: PC id + each screen's max Hz/size/main. On another PC the home PC's saved Windows changes (refresh, desktop size, window, NVIDIA manual, Crosshair X screen) are set aside, never applied there; one plain notice. Sync no longer moves the hardware-made performance file or frame target either way; compare window shows both PC names, plain labels, no confirm box. Launch size capped to the main screen. Local commit on `claude/project-thread-fsif9y` (base a570cd6, v1.27.10); patch in project files `new-pc/`. test_thispc + test_autosync pass; related modules no new failures (WinDLL shim). | Owner GUPDATE; owner check on work PC |
+| Detect new PC and its monitors on first launch | New `cs2cfg/thispc.py`: PC id + each screen's max Hz/size/main. On another PC the home PC's saved Windows changes (refresh, desktop size, window, NVIDIA manual, Crosshair X screen) are set aside, never applied there; one plain notice. Sync no longer moves the hardware-made performance file or frame target either way; compare window shows both PC names, plain labels, no confirm box. Screen picker under Play (shown with 2+ screens, kept per PC, never synced): CS2 opens on the picked screen, uses its refresh, stretch/custom size/scaling on that screen; unplugged pick falls back to main. Launch size capped to the game screen. Local commits on `claude/project-thread-fsif9y` (base a570cd6, v1.27.10); patch in project files `new-pc/`. test_thispc + test_autosync pass; related modules no new failures (WinDLL shim). | Owner GUPDATE; owner check on work PC |
 
 # Stats page empty + FACEIT 403 (Claude, 2026-12-11)
 

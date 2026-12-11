@@ -6574,6 +6574,8 @@ const startup = (() => {
             <!-- Empty until Fix stretching has something to report. -->
             <span class="sub" id="fix-hint"></span>
           </div>
+          <!-- Which screen CS2 opens on, this PC only. Shown with 2+ screens. -->
+          <div class="fix-row hidden" id="screen-pick" role="group" aria-label="Screen for CS2"></div>
           <div class="stop-row hidden" id="stop-row">
             <button class="btn small danger" id="play-close">Close CS2</button>
             <button class="btn small" id="play-stop">Stop watching</button>
@@ -19315,10 +19317,30 @@ $("rescan").addEventListener("click", () => scan(true));
 })();
 </script>
 <script src="/workbench.js">
+// The screen CS2 opens on. Picked by the player, kept per PC.
+function paintScreenPick(pc) {
+  const box = $("screen-pick");
+  if (!box) return;
+  const list = (pc && pc.screens) || [];
+  box.classList.toggle("hidden", list.length < 2);
+  box.innerHTML = list.map(x =>
+    '<button type="button" class="btn small' + (x.picked ? ' primary' : '') + '" data-screen="' +
+    esc(x.main ? "" : x.device) + '" aria-pressed="' + (x.picked ? "true" : "false") +
+    '" title="' + (x.main ? "Main screen" : "Second screen") + '">🖥️ ' + esc(x.size) + " · " +
+    esc(x.hz) + " Hz" + (x.main ? " ⭐" : "") + (x.fastest && list.length > 1 ? " ⚡" : "") + "</button>").join("");
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("#screen-pick [data-screen]");
+  if (!b) return;
+  try { paintScreenPick(await api("/api/thispc/screen", { device: b.dataset.screen })); }
+  catch (err) { status(err.message || String(err), true); }
+});
+
 // New PC or new screens: say once what the app found, then stay quiet.
 setTimeout(async () => {
   try {
     const pc = await api("/api/thispc", {});
+    paintScreenPick(pc);
     if (!pc || !pc.text) return;
     const list = (pc.screens || []).map(x => (x.main ? "⭐ " : "") + x.size + " " + x.hz + " Hz").join(" · ");
     status("🖥️ " + pc.text + (list ? " " + list : ""));

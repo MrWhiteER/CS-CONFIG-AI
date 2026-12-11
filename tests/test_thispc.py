@@ -82,5 +82,36 @@ class ThisPC(unittest.TestCase):
         self.assertEqual(self.run_check("work", work_screens()[:1])["state"], "screens")
 
 
+    def test_player_picks_the_game_screen_per_pc(self):
+        main = Display("\\\\.\\DISPLAY1", "Work main", True, Mode(1920, 1080, 60),
+                       {(1920, 1080): [60]})
+        side = Display("\\\\.\\DISPLAY2", "Work side", False, Mode(2560, 1440, 160),
+                       {(2560, 1440): [160]})
+        with mock.patch("cs2cfg.displays.list_displays", return_value=[main, side]):
+            self.run_check("work")
+            self.assertIsNone(thispc.game_device())
+            thispc.set_game_screen(side.device)
+            self.assertEqual(thispc.game_device(), side.device)
+            self.assertEqual(self.run_check("work")["state"], "same")
+            picked = [x for x in thispc.summary()["screens"] if x["picked"]]
+            self.assertEqual(picked[0]["hz"], 160)
+            with self.assertRaises(ValueError):
+                thispc.set_game_screen("\\\\.\\DISPLAY9")
+            thispc.set_game_screen("")
+            self.assertIsNone(thispc.game_device())
+        # Unplugged: back to the main screen.
+        with mock.patch("cs2cfg.displays.list_displays", return_value=[main]):
+            self.assertIsNone(thispc.game_device())
+
+    def test_pick_does_not_follow_to_another_pc(self):
+        with mock.patch("cs2cfg.displays.list_displays", return_value=[]):
+            self.run_check("work")
+            record = thispc.load()
+            record["game_screen"] = "\\\\.\\DISPLAY2"
+            thispc._save(record)
+            self.run_check("home")
+            self.assertEqual(thispc.game_screen_choice(), "")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -400,6 +400,17 @@ def ensure_fill(display_id: Optional[int] = None, apply: bool = False,
     Does nothing when that display already fills, so calling it on every launch
     costs a single read on a machine that is already set up correctly.
     """
+    if display_id is None:
+        # The screen CS2 plays on, when the player picked one other than main.
+        try:
+            from . import customres, window
+
+            chosen = window.game_device()
+            if chosen:
+                with customres._NvApi() as nv:
+                    display_id = nv.display_id(chosen)
+        except Exception:
+            display_id = None
     try:
         with _Config() as config:
             screens = config.screens()

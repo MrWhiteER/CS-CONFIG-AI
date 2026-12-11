@@ -207,12 +207,51 @@ def check(found: Optional[List[Dict[str, Any]]] = None, *, load_prefs=None,
             record["moved_at"] = time.time()
         elif held.get("moved_from"):
             record["moved_from"], record["moved_at"] = held["moved_from"], held.get("moved_at")
+        if result["state"] != "new_pc" and held.get("game_screen"):
+            record["game_screen"] = held["game_screen"]
         try:
             _save(record)
         except OSError:
             pass
     _last = result
     return result
+
+
+def game_screen_choice() -> str:
+    """The screen the player picked for CS2 on this PC ('' = Windows main)."""
+    return str(load().get("game_screen") or "")
+
+
+def game_device() -> Optional[str]:
+    """Windows name of the picked screen, or None for the main screen.
+
+    None also when the picked screen is not plugged in now, so a laptop away
+    from its second screen still plays on the one it has.
+    """
+    chosen = game_screen_choice()
+    if not chosen:
+        return None
+    try:
+        from . import displays
+
+        here = {d.device: d for d in displays.list_displays()}
+    except Exception:
+        return None
+    found = here.get(chosen)
+    if found is None or found.primary:
+        return None
+    return chosen
+
+
+def set_game_screen(device: str) -> Dict[str, Any]:
+    """Remember the player's pick for this PC only; never synced."""
+    now = screens()
+    if device and device not in {s["device"] for s in now}:
+        raise ValueError("That screen is not connected.")
+    record = load() or {"id": pc_id(), "name": pc_name(), "screens": now, "at": time.time()}
+    record["game_screen"] = device or ""
+    _save(record)
+    return {"ok": True, "game_screen": device or ""}
 
 
 def last() -> Dict[str, Any]:
@@ -224,10 +263,13 @@ def summary(result: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Short, plain lines for the page about this PC and its screens."""
     result = result if result is not None else (_last or check())
     lines = []
+    chosen = game_screen_choice()
     for s in result.get("screens") or []:
         size = "x".join(str(v) for v in s["native"]) if s["native"] else f"{s['width']}x{s['height']}"
-        lines.append({"main": s["primary"], "size": size, "hz": s["max_refresh"],
-                      "now_hz": s["refresh"], "game": s is result.get("game_screen")})
+        picked = s["device"] == chosen if chosen else s["primary"]
+        lines.append({"device": s["device"], "main": s["primary"], "size": size,
+                      "hz": s["max_refresh"], "now_hz": s["refresh"], "picked": picked,
+                      "fastest": s is result.get("game_screen")})
     text = ""
     if result.get("state") == "new_pc":
         text = f"New PC found. Settings from {result.get('from_pc')} were not used here."
