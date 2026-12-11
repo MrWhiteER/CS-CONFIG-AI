@@ -1,3 +1,9 @@
+# One app FACEIT key for all users (Claude, 2026-12-11)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| [Use one app FACEIT key for all users](https://claude.ai/code/project/chan_01S1mAPtVizNxTz61AqYTGvs?thread=cmsg_01S1mAPtVizNxTz61AqYTGvsHX5tR6M9tEZueWzVyaBFDT) | Worker route `/faceit/players/{id}/history` reads FACEIT's Data API with the secret `FACEIT_KEY` (never in the app), caches 1 min, 30 reads/min per caller. App uses it when no own key is saved; hidden profile shows "unhide or add your own key" with the key box; server down/no key falls back to FACEIT's site. Local commit on `claude/project-thread-ngrg26` (base 9ddc7d0, v1.27.12). test_demos pass (1 old DNS-only failure); Worker logic checked with node. Not tried live. | Owner makes key, sets Worker secret, deploys Worker; GUPDATE for the app part |
+
 # New PC and its screens (Claude, 2026-12-11)
 
 | Task | State | Next step |

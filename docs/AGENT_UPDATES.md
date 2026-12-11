@@ -357,3 +357,8 @@
 - NEW-PC-002: owner wants the game screen set by the user. Added per-PC screen picker (thispc.set_game_screen, /api/thispc/screen, #screen-pick under Play); window.set_mode/current_mode/registry_mode/restore_mode and monitor_index follow the pick; scaling/customres default to it. Not run on real Windows yet.
 - NEW-PC-003 (Dec 11, after v1.27.11): first start on a PC now also shows a one-time note pointing to the screen picker (owner saw no note on work PC; it only showed when data came from another PC). Local commit; publish waits for GUPDATE.
 - NEW-PC-004: setup guide gets a "Game screen" step after Game preset (only with 2+ screens); pick saved per PC on finish. check_setup_wizard.cjs 209 pass. Owner GUPDATE given; pushing.
+
+## 2026-12-11 | FACEIT-APPKEY-001 | Claude -> Codex
+
+- Owner: one app-wide FACEIT key on the Cloudflare Worker for all users; hidden profiles told to unhide or add own key. Branch `claude/project-thread-ngrg26` (base 9ddc7d0). Files: worker/src/index.js (`/faceit/` proxy, cache, rate limit), worker/wrangler.toml (FACEIT_LIMIT), worker/README.md, worker/test/logic.html, cs2cfg/demos.py (app_history, Hidden), cs2cfg/webui.py (`hidden` flag), tests/test_demos.py.
+- Checks: test_demos pass (old DNS-only failure). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to demos.py history code.

@@ -32,7 +32,7 @@ const ok = (name, pass, extra = "") =>
 const src = await (await fetch("../src/index.js")).text();
 const body = src.replace(/export default\s*\{[\s\S]*\};\s*$/, "") +
   "\nreturn { hashPassword, passwordMatches, sameSecret, looksLikeEmail, tidyEmail," +
-  " STEAM_CLAIMED_ID, authorizeUrl, ENTITLEMENTS, TIERS, MIN_PASSWORD, randomToken };";
+  " STEAM_CLAIMED_ID, authorizeUrl, faceitTarget, ENTITLEMENTS, TIERS, MIN_PASSWORD, randomToken };";
 const F = Object.getPrototypeOf(async function () {}).constructor;
 const W = await new F(body)();
 
@@ -92,6 +92,16 @@ ok("tiers start permissive (split not decided)",
 ok("password floor is meaningful", W.MIN_PASSWORD >= 8);
 ok("tokens are long and hex", /^[0-9a-f]{64}$/.test(W.randomToken(32)));
 ok("tokens differ", W.randomToken() !== W.randomToken());
+
+// --- FACEIT proxy: only two reads, only real player ids ----------------------
+const pid = "0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d", q = s => new URLSearchParams(s);
+ok("faceit history read allowed",
+   W.faceitTarget(`/faceit/players/${pid}/history`, q("limit=20")) ===
+   `https://open.faceit.com/data/v4/players/${pid}/games/cs2/stats?offset=0&limit=20`);
+ok("faceit limit is capped", W.faceitTarget(`/faceit/players/${pid}/history`, q("limit=999")).endsWith("limit=50"));
+ok("faceit player read allowed", W.faceitTarget(`/faceit/players/${pid}`, q("")).endsWith(`/players/${pid}`));
+ok("faceit refuses other paths", W.faceitTarget(`/faceit/players/${pid}/friends`, q("")) === null);
+ok("faceit refuses a non-id", W.faceitTarget("/faceit/players/..%2Fmatches/history", q("")) === null);
 
 const failed = lines.filter(l => l.startsWith("  FAIL")).length;
 out.textContent = lines.join("\n") + `\n\n${lines.length - failed}/${lines.length} passed`;
