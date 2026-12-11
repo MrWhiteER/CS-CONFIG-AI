@@ -19314,5 +19314,16 @@ $("rescan").addEventListener("click", () => scan(true));
   paint();
 })();
 </script>
-<script src="/workbench.js"></script>
+<script src="/workbench.js">
+// New PC or new screens: say once what the app found, then stay quiet.
+setTimeout(async () => {
+  try {
+    const pc = await api("/api/thispc", {});
+    if (!pc || !pc.text) return;
+    const list = (pc.screens || []).map(x => (x.main ? "⭐ " : "") + x.size + " " + x.hz + " Hz").join(" · ");
+    status("🖥️ " + pc.text + (list ? " " + list : ""));
+    api("/api/thispc", { seen: true }).catch(() => {});
+  } catch (e) { /* not worth a word */ }
+}, 2500);
+</script>
 </html>

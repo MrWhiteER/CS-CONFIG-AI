@@ -649,6 +649,17 @@ def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         width, height = display.width, display.height
     if not (width and height):
         return {"ok": False, "error": "no resolution to launch at; set one explicitly"}
+    # A size saved for a bigger screen on another PC: this main screen cannot
+    # show it, so start at the most this screen can do instead.
+    if not body.get("width"):
+        try:
+            from . import thispc
+
+            main = next((x for x in thispc.screens() if x["primary"]), None)
+            if main and main["native"] and width * height > main["native"][0] * main["native"][1]:
+                width, height = main["native"]
+        except Exception:
+            pass
 
     refresh = int(body.get("refresh") or (display.refresh if display else 0))
     stretch_mode = body.get("stretch_mode") or "borderless"
@@ -6568,6 +6579,18 @@ def _setup_region_lock(code: Any, state: Optional[State] = None) -> Dict[str, An
         return {"ok": False, "error": str(exc)}
 
 
+def _this_pc(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """This PC and its screens; the new-PC line is handed out once."""
+    from . import thispc
+
+    found = thispc.last() or thispc.check()
+    out = thispc.summary(found)
+    if body.get("seen"):
+        found["state"] = "same"
+        thispc._last = found
+    return {"ok": True, **out}
+
+
 def _firstrun(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     """Everything the setup wizard shows, in one call. Reads only."""
     from . import audio, cloud, elevated, firstrun, profiles
@@ -7303,6 +7326,7 @@ def make_handler(state: State):
         "/api/demos/page": _demo_page,
         "/api/demos/pick": _demo_pick,
         "/api/firstrun": _firstrun,
+        "/api/thispc": _this_pc,
         "/api/firstrun/finish": _firstrun_finish,
         "/api/helper": _helper_status,
         "/api/helper/install": _helper_install,

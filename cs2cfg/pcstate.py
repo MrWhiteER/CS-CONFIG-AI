@@ -917,6 +917,13 @@ def on_app_start(cs2_install: Optional[Path] = None, retry_every: float = 30.0) 
         global _pending_reapply
         mark_waiter_done()
         global _guard_started
+        # First of all: is this still the PC these records were written on?
+        # On another PC they are set aside, so nothing below sets the other
+        # PC's refresh rate or desktop size here.
+        with contextlib.suppress(Exception):
+            from . import thispc
+
+            thispc.check()
         with contextlib.suppress(Exception):
             ensure_snapshot(cs2_install)
         _guard_started = start_guard()
