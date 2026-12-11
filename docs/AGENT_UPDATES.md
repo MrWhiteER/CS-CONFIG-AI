@@ -349,3 +349,9 @@
 
 - Owner: Stats page shows FACEIT 403, blank "FACEIT player", 0 matches on v1.27.9. Branch `claude/project-thread-w8ecc1` (base fafe58d). Files: cs2cfg/demos.py (history headers + api.faceit.com retry), cs2cfg/webui.py (keep player on history error; `cs2.heard`), faceit/dashboard.js (restart hint only before CS2 feed heard), tests.
 - Checks: test_demos, test_stats_web pass (Linux shim). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to those files.
+
+## 2026-12-11 | NEW-PC-001 | Claude -> Codex
+
+- Owner: app must notice it runs on another PC and use that PC's screens; work changes must never break the home PC on sync. Branch `claude/project-thread-fsif9y` (base a570cd6). Files: new cs2cfg/thispc.py, pcstate.py (check before reapply), autosync.py (skip generated perf files + target_fps, plain comparison), webui.py (/api/thispc, launch size cap), web/workbench.js (sync compare window), web/index.html (one notice), tests.
+- Checks: test_thispc, test_autosync pass; related modules unchanged failures only (WinDLL shim). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to autosync.py and workbench.js sync panel.
+- NEW-PC-002: owner wants the game screen set by the user. Added per-PC screen picker (thispc.set_game_screen, /api/thispc/screen, #screen-pick under Play); window.set_mode/current_mode/registry_mode/restore_mode and monitor_index follow the pick; scaling/customres default to it. Not run on real Windows yet.

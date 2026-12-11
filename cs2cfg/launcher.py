@@ -138,7 +138,7 @@ def prepare_video(
     wanted = dict(SEAMLESS_VIDEO)
     if pin_primary:
         try:
-            wanted["setting.monitor_index"] = window.primary_monitor_index()
+            wanted["setting.monitor_index"] = window.game_monitor_index()
         except OSError:
             pass
 
@@ -281,7 +281,7 @@ def _make_mode(width: int, height: int, refresh: int,
     """Add the CS2 size to the NVIDIA driver if Windows does not offer it."""
     from . import customres
 
-    result = customres.ensure(width, height, refresh)
+    result = customres.ensure(width, height, refresh, window.game_device())
     if result.get("created"):
         report(f"  added {width}x{height} to the NVIDIA driver (used only while CS2 runs)", "good")
     elif not result.get("ok"):

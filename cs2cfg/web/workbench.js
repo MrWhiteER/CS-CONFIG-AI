@@ -38,13 +38,19 @@
     }
     comparison = result.comparison;
     const d = comparison;
-    byId('tools-sync').innerHTML = `<p><b>This PC ↔ ${text(d.source)}</b> · Suggested action: ${text(d.action)}</p>` +
-      (d.pending ? '<p class="warn">A download is pending. Uploading the older local copy is disabled.</p>' : '') +
-      (d.failed.length ? `<ul>${d.failed.map(f => `<li>${text(f.path)}: ${text(f.error)}</li>`).join('')}</ul>` : '') +
-      `<p>${d.files.length} file differences · ${d.prefs.length} preference differences</p>` +
-      d.files.map(f => `<details><summary>${text(f.path)} · ${text(f.status)}</summary><pre style="white-space:pre-wrap;max-height:320px;overflow:auto">${text(f.diff)}</pre></details>`).join('') +
-      (d.prefs.length ? pretty(d.prefs) : '') +
-      `<div class="actions">${button('sync-push', 'Use this PC’s copy', d.pending ? 'disabled' : '')}${button('sync-pull', 'Use the cloud copy', d.remote_hash ? '' : 'disabled')}</div>`;
+    const mark = {'different':'✏️', 'only on this PC':'🖥️', 'only in cloud':'☁️'};
+    const val = v => v == null ? '—' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+    const other = d.same_pc ? 'Cloud' : d.source;
+    byId('tools-sync').innerHTML =
+      `<p class="sync-pcs"><b>🖥️ ${text(d.this_pc)}</b> ⇄ <b>${d.same_pc ? '☁️' : '💻'} ${text(other)}</b></p>` +
+      (d.say ? `<p><b>${text(d.say)}</b></p>` : '') +
+      `<p class="sub">🔒 ${text(d.per_pc)}</p>` +
+      (d.pending ? '<p class="warn">⏳ Download waiting. Upload is off until it lands.</p>' : '') +
+      (d.failed.length ? `<ul>${d.failed.map(f => `<li>⚠️ ${text(f.path)}: ${text(f.error)}</li>`).join('')}</ul>` : '') +
+      (!d.files.length && !d.prefs.length ? '<p>✅ Nothing to move.</p>' : '') +
+      (d.prefs.length ? `<ul class="sync-prefs">${d.prefs.map(p => `<li>⚙️ <b>${text(p.label)}</b>: ${text(val(p.local))} → ${text(val(p.remote))}</li>`).join('')}</ul>` : '') +
+      d.files.map(f => `<details><summary>${mark[f.status] || '📄'} ${text(f.label)} <span class="sub">${text(f.path)}</span></summary><pre style="white-space:pre-wrap;max-height:320px;overflow:auto">${text(f.diff)}</pre></details>`).join('') +
+      `<div class="actions">${button('sync-push', '⬆️ Keep this PC', d.pending ? 'disabled' : '')}${button('sync-pull', '⬇️ Use ' + text(other), d.remote_hash ? '' : 'disabled')}</div>`;
   }
 
   async function loadBench() {
@@ -104,7 +110,8 @@
         setTab('settings'); setSettingsSub('tools'); mount(); await syncReview();
       }
       else if (action === 'sync-push' || action === 'sync-pull') {
-        if (comparison && await appAsk('Use this whole copy for synced settings? Review the file differences first. Local replacements are backed up.', {yes:'Use selected copy'})) await syncReview(action.slice(5));
+        // No confirm box (Edy's rule): every replaced file is backed up first.
+        if (comparison) await syncReview(action.slice(5));
       } else if (action === 'bench-load') await loadBench();
       else if (action.startsWith('bench-arm-')) {
         await api('/api/tools/benchmarks', {action:'arm', slot:action.slice(-1), map:byId('tools-bench-map').value});

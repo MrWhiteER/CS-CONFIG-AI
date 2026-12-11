@@ -91,6 +91,12 @@ SYNCED_PREFS = tuple(dict.fromkeys(portable.CARRIED + (
     "mouse_dpi", "mouse_poll",
 )))
 
+# Built from one PC's own screens and graphics card. Never sent to another PC
+# and never taken from one: a 60 Hz work screen's frame cap must not land on
+# a 240 Hz home screen (Edy, Dec 2026). Each PC builds its own.
+MACHINE_PREFS = ("target_fps",)
+SYNCED_PREFS = tuple(k for k in SYNCED_PREFS if k not in MACHINE_PREFS)
+
 # Synced choices that the app uses when it builds this PC's own picture,
 # launch options and config. A pull that changes any of them re-applies, so
 # a new PC is set up for its own hardware with the player's choices.
@@ -167,6 +173,13 @@ def _relative_folder(cfg_root: Path, folder: Any) -> str:
     return "" if text in ("", ".") else text
 
 
+def machine_made(text: str) -> bool:
+    """A config the app built for one PC's hardware (the performance file)."""
+    from .emit import GENERATED_MARKER
+
+    return GENERATED_MARKER in (text or "")[:2000]
+
+
 def collect_files(cfg_root: Path, folders: Iterable[str],
                   loose: Iterable[str] = ("autoexec.cfg",)) -> Dict[str, str]:
     """``{relative path: text}`` for every config file worth carrying."""
@@ -180,7 +193,10 @@ def collect_files(cfg_root: Path, folders: Iterable[str],
             if path.stat().st_size > MAX_FILE:
                 return
             rel = path.relative_to(root).as_posix()
-            out[rel] = path.read_bytes().decode("utf-8", errors="replace")
+            text = path.read_bytes().decode("utf-8", errors="replace")
+            if machine_made(text):
+                return
+            out[rel] = text
         except (OSError, ValueError):
             return
 
@@ -237,8 +253,15 @@ def pack(bundle: Dict[str, Any], machine: str = "") -> Dict[str, Any]:
     if len(data) > MAX_PACKED:
         raise SyncError(f"this account's config files are too large to sync "
                         f"({len(data) // 1024} KB packed, limit {MAX_PACKED // 1024} KB)")
-    return {"schema": SCHEMA, "updated_at": time.time(),
-            "hash": fingerprint(bundle), "from": machine[:64], "data": data}
+    out = {"schema": SCHEMA, "updated_at": time.time(),
+           "hash": fingerprint(bundle), "from": machine[:64], "data": data}
+    try:
+        from . import thispc
+
+        out["pc"] = thispc.pc_id()[:64]
+    except Exception:
+        pass
+    return out
 
 
 def unpack(entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -261,7 +284,7 @@ def unpack(entry: Dict[str, Any]) -> Dict[str, Any]:
         "prefs": {k: v for k, v in prefs.items() if k in SYNCED_PREFS},
         "collection": str(bundle.get("collection") or ""),
         "files": {k: v for k, v in files.items()
-                  if isinstance(v, str) and _safe_relative(k)},
+                  if isinstance(v, str) and _safe_relative(k) and not machine_made(v)},
     }
 
 
@@ -290,6 +313,32 @@ def decide(local: str, remote: Optional[str], agreed: Optional[str],
     return "conflict"
 
 
+ACTION_WORDS = {
+    'pull': 'Bring {other} settings here',
+    'push': 'Send this PC\'s settings to the cloud',
+    'conflict': 'Both PCs changed. Pick one',
+    'none': 'Already the same',
+}
+# Shown with every comparison, so nobody fears a home-PC break from work.
+PER_PC_NOTE = ('Screens, refresh rate, resolution, graphics and the performance '
+               'file stay on each PC. Only your own choices and configs move.')
+PREF_LABELS = {
+    'intent': 'Game preset', 'stretch_mode': 'Window mode', 'theme': 'Theme',
+    'patch_video': 'Write video settings', 'write_video': 'Write video settings',
+    'write_cfg': 'Write configs', 'write_launch': 'Write launch options',
+    'link_autoexec': 'Load from autoexec', 'fix_scaling': 'Screen scaling fix',
+    'favourites': 'Favourites', 'hide_crosshair': 'Hide crosshair',
+    'crosshairx_launch': 'Start Crosshair X', 'load_bias': 'Loading',
+    'setups': 'Setups', 'mouse_dpi': 'Mouse DPI', 'mouse_poll': 'Mouse polling',
+}
+
+
+def _file_label(path: str) -> str:
+    name = path.rsplit('/', 1)[-1]
+    stem = name.rsplit('.', 1)[0].replace('_', ' ').replace('-', ' ')
+    return stem[:1].upper() + stem[1:]
+
+
 def comparison(local, remote, entry, action, pending=None):
     import difflib
 
@@ -305,8 +354,24 @@ def comparison(local, remote, entry, action, pending=None):
     prefs = [{'name': k, 'local': local.get('prefs', {}).get(k), 'remote': remote.get('prefs', {}).get(k)}
              for k in sorted(set(local.get('prefs', {})) | set(remote.get('prefs', {})))
              if local.get('prefs', {}).get(k) != remote.get('prefs', {}).get(k)]
+    for row in prefs:
+        row['label'] = PREF_LABELS.get(row['name'], row['name'].replace('_', ' ').capitalize())
+    for row in rows:
+        row['label'] = _file_label(row['path'])
+    here_name, here_id = _machine_name() or 'This PC', ''
+    try:
+        from . import thispc
+
+        here_id = thispc.pc_id()[:64]
+    except Exception:
+        pass
+    source = (entry or {}).get('from') or 'Cloud'
+    same_pc = bool(here_id) and (entry or {}).get('pc') == here_id
     return {'local_hash': fingerprint(local), 'remote_hash': (entry or {}).get('hash'),
-            'source': (entry or {}).get('from') or 'Cloud', 'updated_at': (entry or {}).get('updated_at'),
+            'source': source, 'updated_at': (entry or {}).get('updated_at'),
+            'this_pc': here_name, 'same_pc': same_pc,
+            'say': ACTION_WORDS.get(action, '').format(other=source),
+            'per_pc': PER_PC_NOTE,
             'action': action, 'files': rows, 'prefs': prefs,
             'pending': bool((pending or {}).get('pending')), 'failed': (pending or {}).get('failed') or []}
 
@@ -394,9 +459,10 @@ def apply(bundle: Dict[str, Any], prefs: Dict[str, Any], account: str,
             if path is None:
                 continue
             try:
-                if path.is_file() and path.read_bytes().decode(
-                        "utf-8", errors="replace") == text:
-                    continue
+                if path.is_file():
+                    here = path.read_bytes().decode("utf-8", errors="replace")
+                    if here == text or machine_made(here):
+                        continue
                 session.add(path)
                 path.parent.mkdir(parents=True, exist_ok=True)
                 write_config_text(path, text, "utf-8")

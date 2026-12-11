@@ -251,5 +251,54 @@ class Deciding(unittest.TestCase):
         self.assertEqual(autosync.account_from_steam64(None), "")
 
 
+class EachPCKeepsItsOwnHardwareFiles(SyncCase):
+    """Edy, Dec 2026: settings made at work must never break the home PC."""
+
+    def perf(self, pc, hz):
+        from cs2cfg.emit import GENERATED_MARKER
+
+        path = pc.cfg / "mrwhiteer" / "autoperf.vcfg"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(f"{GENERATED_MARKER}\nfps_max_ui {hz}\n", encoding="utf-8")
+        return path
+
+    def test_work_perf_file_never_reaches_home(self):
+        home_perf = self.perf(self.home, 240)
+        self.home.sync(self.cloud)
+        self.work.sync(self.cloud)
+        # Home's perf file did not land at work either.
+        self.assertFalse((self.work.cfg / "mrwhiteer" / "autoperf.vcfg").exists())
+        self.perf(self.work, 60)
+        self.work.ui()["theme"] = "violet"
+        self.assertEqual(self.work.sync(self.cloud)["action"], "push")
+        back = self.home.sync(self.cloud)
+        self.assertEqual(back["action"], "pull", back)
+        self.assertIn("240", home_perf.read_text(encoding="utf-8"))
+        self.assertEqual(self.home.ui()["theme"], "violet")
+
+    def test_frame_target_stays_on_its_pc(self):
+        self.home.sync(self.cloud)
+        self.work.sync(self.cloud)
+        self.assertNotIn("target_fps", self.work.ui())
+
+    def test_old_cloud_copy_with_a_perf_file_is_not_written_here(self):
+        from cs2cfg.emit import GENERATED_MARKER
+
+        bundle = {"prefs": {}, "collection": "",
+                  "files": {"mrwhiteer/autoperf.vcfg": GENERATED_MARKER + "\nfps_max 0\n",
+                            "mrwhiteer/binds.vcfg": "bind x y\n"}}
+        self.assertEqual(sorted(autosync.unpack(autosync.pack(bundle))["files"]),
+                         ["mrwhiteer/binds.vcfg"])
+
+    def test_comparison_speaks_plainly(self):
+        self.home.sync(self.cloud)
+        self.work.sync(self.cloud)
+        self.work.ui()["theme"] = "violet"
+        result = self.work.sync(self.cloud, preview=True)["comparison"]
+        self.assertTrue(result["per_pc"])
+        self.assertEqual(result["prefs"][0]["label"], "Theme")
+        self.assertTrue(result["say"])
+
+
 if __name__ == "__main__":
     unittest.main()

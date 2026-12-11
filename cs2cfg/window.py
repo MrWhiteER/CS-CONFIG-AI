@@ -476,11 +476,41 @@ def _clear_state() -> None:
 # Display mode
 # ---------------------------------------------------------------------------
 
+def game_device() -> Optional[str]:
+    """The screen CS2 plays on: the player's pick on this PC, else None (main)."""
+    try:
+        from . import thispc
+
+        return thispc.game_device()
+    except Exception:
+        return None
+
+
+def game_monitor_index() -> int:
+    """CS2's ``monitor_index`` for the picked screen (main when none)."""
+    chosen = game_device()
+    if not chosen:
+        return primary_monitor_index()
+    index = 0
+    device_num = 0
+    while True:
+        device = DISPLAY_DEVICE()
+        device.cb = ctypes.sizeof(DISPLAY_DEVICE)
+        if not user32.EnumDisplayDevicesW(None, device_num, ctypes.byref(device), 0):
+            break
+        if device.StateFlags & 0x1:
+            if device.DeviceName == chosen:
+                return index
+            index += 1
+        device_num += 1
+    return primary_monitor_index()
+
+
 def current_mode() -> Tuple[int, int, int]:
-    """Current desktop width, height and refresh rate."""
+    """Current width, height and refresh rate of the game's screen."""
     mode = DEVMODEW()
     mode.dmSize = ctypes.sizeof(DEVMODEW)
-    if not user32.EnumDisplaySettingsW(None, ENUM_CURRENT_SETTINGS, ctypes.byref(mode)):
+    if not user32.EnumDisplaySettingsW(game_device(), ENUM_CURRENT_SETTINGS, ctypes.byref(mode)):
         raise WindowError("could not read the current display mode")
     return mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency
 
@@ -496,7 +526,7 @@ def registry_mode() -> Tuple[int, int, int]:
     """
     mode = DEVMODEW()
     mode.dmSize = ctypes.sizeof(DEVMODEW)
-    if not user32.EnumDisplaySettingsW(None, ENUM_REGISTRY_SETTINGS, ctypes.byref(mode)):
+    if not user32.EnumDisplaySettingsW(game_device(), ENUM_REGISTRY_SETTINGS, ctypes.byref(mode)):
         raise WindowError("could not read the saved display mode")
     return mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency
 
@@ -519,9 +549,10 @@ def set_mode(width: int, height: int, refresh: int = 0, test_only: bool = False,
     desktop stuck at 1550x1440 with no obvious way back. Pass ``persist`` only
     if you actually want the mode written to the registry.
     """
+    device = game_device()
     mode = DEVMODEW()
     mode.dmSize = ctypes.sizeof(DEVMODEW)
-    if not user32.EnumDisplaySettingsW(None, ENUM_CURRENT_SETTINGS, ctypes.byref(mode)):
+    if not user32.EnumDisplaySettingsW(device, ENUM_CURRENT_SETTINGS, ctypes.byref(mode)):
         raise WindowError("could not read the current display mode")
 
     mode.dmPelsWidth = width
@@ -537,7 +568,7 @@ def set_mode(width: int, height: int, refresh: int = 0, test_only: bool = False,
         flags = CDS_UPDATEREGISTRY | CDS_FULLSCREEN
     else:
         flags = CDS_FULLSCREEN
-    result = user32.ChangeDisplaySettingsExW(None, ctypes.byref(mode), None, flags, None)
+    result = user32.ChangeDisplaySettingsExW(device, ctypes.byref(mode), None, flags, None)
     if result != DISP_CHANGE_SUCCESSFUL:
         reason = DISP_CHANGE_REASONS.get(result, f"unknown error {result}")
         raise WindowError(f"could not set {width}x{height}: {reason}")
@@ -545,7 +576,7 @@ def set_mode(width: int, height: int, refresh: int = 0, test_only: bool = False,
 
 def restore_mode() -> None:
     """Return the desktop to the mode stored in the registry."""
-    result = user32.ChangeDisplaySettingsExW(None, None, None, 0, None)
+    result = user32.ChangeDisplaySettingsExW(game_device(), None, None, 0, None)
     if result != DISP_CHANGE_SUCCESSFUL:
         raise WindowError(f"could not restore the display mode: "
                           f"{DISP_CHANGE_REASONS.get(result, result)}")
