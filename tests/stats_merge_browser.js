@@ -12,13 +12,13 @@ const summaries={all:{matches:12,wins:7,win_rate:58,kd:1.17,adr:84.2,hs_percent:
 // CS2 rows from Steam's history carry the ten-player Tab screen. The first is a
 // recording made on this PC: own line only, and GSI's raw mode id.
 fixture.matches.forEach((m,i)=>{if(m.source!=='cs2')return;m.mode=i===2?'scrimcomp2v2':'Premier';m.map=i===2?'de_dustii':m.map;if(i===2)return;m.players=Array.from({length:10},(_,k)=>({name:k===2?'Edy':'Player '+k,kills:10+k,assists:3,deaths:12,mvps:k%3,hs_percent:40,score:20+k,ping:30+k,team:k<5?0:1,avatar:'',you:k===2}));});
-let answer=structuredClone(fixture),recording=true,failStats=false,deferStats=null,failProfile=false;
+let answer=structuredClone(fixture),recording=true,heard=false,failStats=false,deferStats=null,failProfile=false;
 let disk={ok:true,folder:'C:/CS2/replays',demos:[{name:'faceit_tch-0_demirage.dem',size:184549376,when:1794902400}],picked:'',key:'F9',job:null};
 const scoreboard={match_id:'match-0',map:'de_mirage',score:'13 / 9',rounds:22,played_at:1794902400,mode:'5v5',region:'EU',teams:[{name:'team_Edy',score:13,won:true,players:Array.from({length:5},(_,i)=>({nickname:i?'Player '+i:'Edy',kills:20,deaths:14,assists:6,adr:85.2,kd:1.43,kr:.91,hs_percent:50,mvps:3}))},{name:'Opponents',score:9,won:false,players:Array.from({length:5},(_,i)=>({nickname:'Rival '+i,kills:14,deaths:20,assists:3,adr:70,kd:.7,kr:.64,hs_percent:40,mvps:1}))}]};
 function statsReply(source){
   const all=answer.linked===false?answer.matches.filter(m=>m.source==='cs2'):answer.matches;
   const matches=all.filter(m=>source==='all'||source===m.source);
-  return {ok:true,source,matches,summary:matches.length?summaries[answer.linked===false?'cs2':source]:{matches:0},counts:{all:all.length,faceit:all.filter(m=>m.source==='faceit').length,cs2:all.filter(m=>m.source==='cs2').length},faceit:{linked:answer.linked,player:answer.player,error:answer.error,stale:answer.stale},cs2:{recording}};
+  return {ok:true,source,matches,summary:matches.length?summaries[answer.linked===false?'cs2':source]:{matches:0},counts:{all:all.length,faceit:all.filter(m=>m.source==='faceit').length,cs2:all.filter(m=>m.source==='cs2').length},faceit:{linked:answer.linked,player:answer.player,error:answer.error,stale:answer.stale},cs2:{recording,heard}};
 }
 async function api(route,body={}){
   calls.push({route,body});
@@ -48,7 +48,7 @@ async function api(route,body={}){
 }
 async function choose(source){document.querySelector('[data-fc-source="'+source+'"]').click();await settle();}
 async function setStatsPreview(name){
-  answer=structuredClone(fixture);fcSource='all';recording=true;
+  answer=structuredClone(fixture);fcSource='all';recording=true;heard=false;
   if(name==='faceit'||name==='cs2')fcSource=name;
   if(name==='cs2-empty'){fcSource='cs2';answer.matches=answer.matches.filter(m=>m.source!=='cs2');}
   if(name==='faceit-not-linked')answer.linked=false;
@@ -140,8 +140,9 @@ async function runStatsChecks(){
   const count=toasts.length;await loadFaceit();check('repeat poll no duplicate toast',toasts.length===count);
   await setStatsPreview('cs2-empty');
   check('CS2 empty explains modes',$('fc-wrap').textContent.includes('Competitive, Premier or Wingman'));
-  check('CS2 empty explains restart',$('fc-wrap').textContent.includes('Restart CS2 once'));
-  recording=false;await loadFaceit();check('no restart when recording disabled',!$('fc-wrap').textContent.includes('Restart CS2 once'));
+  check('CS2 empty explains restart',$('fc-wrap').textContent.includes('restart it once'));
+  heard=true;await loadFaceit();check('no restart once CS2 is heard',!$('fc-wrap').textContent.includes('restart it once'));heard=false;
+  recording=false;await loadFaceit();check('no restart when recording disabled',!$('fc-wrap').textContent.includes('restart it once'));
   answer.matches=[{...fixture.matches[2],match_id:'first',played_at:fixture.matches[0].played_at+500}];await loadFaceit();
   check('first recorded match toast',toasts.length===count+1);
   await setStatsPreview('faceit-not-linked');
