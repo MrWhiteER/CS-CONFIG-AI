@@ -497,7 +497,46 @@ class FollowingAnAccount(unittest.TestCase):
             raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
         with self.assertRaises(demos.DemoError) as ctx:
             demos.history("pid", opener=refuse)
-        self.assertIn("would not share", str(ctx.exception))
+        self.assertIn("FACEIT key", str(ctx.exception))
+
+
+class OfficialMatchList(unittest.TestCase):
+    """FACEIT's Data API, used once a key is set."""
+
+    BODY = json.dumps({"items": [
+        {"stats": {"Match Id": "1-old", "Map": "de_nuke", "Result": "0", "Score": "9 / 13",
+                   "Final Score": "9", "Rounds": "22", "Kills": "15", "Deaths": "18",
+                   "Assists": "3", "K/D Ratio": "0.83", "ADR": "70.1", "Headshots %": "40",
+                   "Match Finished At": 1700000000000}},
+        {"stats": {"Match Id": "1-new", "Map": "de_mirage", "Result": "1", "Score": "13 / 7",
+                   "Final Score": "13", "Rounds": "20", "Kills": "25", "Deaths": "10",
+                   "Assists": "4", "K/D Ratio": "2.5", "ADR": "101.3", "Headshots %": "55",
+                   "MVPs": "4", "Match Finished At": 1700100000000}},
+        {"stats": {"Map": "no id"}},
+    ]}).encode()
+
+    def test_it_reads_the_list_with_the_key(self):
+        seen = {}
+        def watch(url, timeout=None, key=""):
+            seen.update(url=url, key=key)
+            return _Response(self.BODY)
+        got = demos.history("pid", opener=watch, key="k1")
+        self.assertIn("open.faceit.com", seen["url"])
+        self.assertEqual(seen["key"], "k1")
+        self.assertEqual([m["match_id"] for m in got], ["1-new", "1-old"])
+        self.assertTrue(got[0]["won"])
+        self.assertEqual(got[0]["score"], "13 / 7")
+        self.assertEqual(got[0]["adr"], 101.3)
+        self.assertEqual(got[0]["played_at"], 1700100000)
+        self.assertEqual(got[1]["score"], "9 / 13")
+
+    def test_a_bad_key_says_so(self):
+        import urllib.error
+        def refuse(url, timeout=None, key=""):
+            raise urllib.error.HTTPError(url, 401, "Unauthorized", {}, None)
+        with self.assertRaises(demos.DemoError) as ctx:
+            demos.history("pid", opener=refuse, key="bad")
+        self.assertIn("key", str(ctx.exception))
 
 
 class TakingOverFromTheBrowser(unittest.TestCase):

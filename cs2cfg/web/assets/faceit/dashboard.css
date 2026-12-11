@@ -82,6 +82,7 @@
 [data-panel="faceit"] .fc-empty p { color:var(--muted); max-width:620px; }
 [data-panel="faceit"] .fc-follow { display:flex; gap:8px; flex-wrap:wrap; }
 [data-panel="faceit"] .fc-follow input { width:240px; max-width:100%; }
+[data-panel="faceit"] .fc-key { margin:-4px 0 14px; }
 [data-panel="faceit"] .fc-warning { color:var(--warn); margin:0 0 16px; }
 [data-panel="faceit"] .fc-entry { animation:fc-enter .5s ease-out both; }
 [data-panel="faceit"] .fc-draw { transform-origin:50% 100%; animation:fc-grow .65s cubic-bezier(.2,.7,.2,1) both; }

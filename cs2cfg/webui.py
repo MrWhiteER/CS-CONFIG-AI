@@ -5226,6 +5226,14 @@ def _faceit(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         ui = profiles.ui_for(prefs, account)
         state.faceit = None
 
+    # A FACEIT Data API key is this PC's, not the player's: kept out of sync.
+    if "faceit_key" in body:
+        prefs.setdefault("ui", {})["faceit_key"] = str(body.get("faceit_key") or "").strip()
+        save_prefs(prefs)
+        state.faceit = None
+    key = str((prefs.get("ui") or {}).get("faceit_key")
+              or os.environ.get("CS2CFG_FACEIT_KEY") or "").strip()
+
     nickname = str(ui.get("faceit_nick") or "")
     if not nickname:
         return {"ok": True, "linked": False}
@@ -5242,7 +5250,7 @@ def _faceit(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         if me["player_id"] != known:
             profiles.remember(prefs, account, {"faceit_id": me["player_id"]})
             save_prefs(prefs)
-        matches = demos.history(me["player_id"], int(body.get("size") or 20))
+        matches = demos.history(me["player_id"], int(body.get("size") or 20), key=key)
     except demos.DemoError as exc:
         # Keep showing the last good answer rather than blanking the list
         # because one poll failed.
@@ -5251,7 +5259,7 @@ def _faceit(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                     "error": str(exc), **cached["data"]}
         # The profile came back even if the match list did not: show the
         # name and ELO rather than a blank "FACEIT player".
-        out = {"ok": False, "linked": True, "error": str(exc)}
+        out = {"ok": False, "linked": True, "error": str(exc), "needs_key": True}
         if me:
             out["player"] = me
         return out
@@ -5603,7 +5611,7 @@ def _stats(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "ok": True,
         **out,
-        "faceit": {k: faceit.get(k) for k in ("linked", "player", "error", "stale")
+        "faceit": {k: faceit.get(k) for k in ("linked", "player", "error", "stale", "needs_key")
                    if k in faceit},
         "cs2": {"recording": bool(state.stats_token) and getattr(state, "stats_on", True),
                 "heard": bool(getattr(state, "stats_heard", False))},

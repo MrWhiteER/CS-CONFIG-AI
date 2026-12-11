@@ -1,3 +1,9 @@
+# FACEIT match list via official key (Claude, 2026-12-11)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| FACEIT match list still 403 on 1.27.10 | Owner chose FACEIT's official Data API. App now reads the match list from open.faceit.com when a FACEIT key is saved (Stats shows a key box when the list fails; key kept on this PC only, not synced). Old site address stays as fallback without a key. Local commit on `claude/project-thread-w8ecc1` (base a570cd6). test_demos, test_stats_web, stats browser check pass. Not tried with a real key. | Owner GUPDATE; owner makes a key and tests |
+
 # Stats page empty + FACEIT 403 (Claude, 2026-12-11)
 
 | Task | State | Next step |
