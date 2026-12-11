@@ -15041,9 +15041,9 @@ document.addEventListener("click", async e => {
 /* First-run setup. Drafts live only here: Next accepts a step's defaults,
    direct choices count as answers, and Skip removes that step's answer.
    Nothing previews through /api/prefs, including the live theme preview. */
-const SETUP_STEPS = ["sync", "permission", "import", "sound", "preset", "region", "apps", "theme"];
-const SETUP_LABELS = { sync:"Steam sync", permission:"Allow once", import:"Your configs", sound:"Sound", preset:"Game preset", region:"Server region", apps:"Companions", theme:"Theme" };
-const SETUP_KEYS = { sync:"sync", permission:"cfg_write", import:"import", sound:"sound", preset:"preset", region:"region_lock", apps:"apps", theme:"theme" };
+const SETUP_STEPS = ["sync", "permission", "import", "sound", "preset", "screen", "region", "apps", "theme"];
+const SETUP_LABELS = { sync:"Steam sync", permission:"Allow once", import:"Your configs", sound:"Sound", preset:"Game preset", screen:"Game screen", region:"Server region", apps:"Companions", theme:"Theme" };
+const SETUP_KEYS = { sync:"sync", permission:"cfg_write", import:"import", sound:"sound", preset:"preset", screen:"game_screen", region:"region_lock", apps:"apps", theme:"theme" };
 const setupReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let setupSession = null, setupOpening = null;
 const setupDelay = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -15077,6 +15077,7 @@ function setupDraft(data) {
     import:null, sound:{ output:device("output"), input:device("input") },
     preset:["competitive","balanced","quality"].includes(current.intent) ? current.intent : "balanced",
     region:setupRegions(data).some(r => r.id === current.region_lock) ? current.region_lock : null,
+    screen:((data.screens || []).find(x => x.picked && !x.main) || {}).device || "",
     apps:(data.apps || []).filter(a => a.with_game).map(a => a.id),
     theme:THEMES.some(t => t[0] === current.theme) ? current.theme : "violet" };
 }
@@ -15139,6 +15140,9 @@ function setupStepHTML(s) {
         '<svg viewBox="0 0 22 22" aria-hidden="true">' + (MODE_ART[p.id] || '') + '</svg><b>' + esc(p.id === 'quality' ? 'Visual' : p.label) + '</b>' +
         '<p>' + esc({competitive:'Less detail. Clear sightlines.',balanced:'Clarity meets atmosphere.',quality:'Every detail. Every shadow.'}[p.id] || '') + '</p></button>';
     }).join('') + '</div>';
+  if (step === "screen") return heading("THIS PC / YOUR SCREENS", "Pick your game screen.", "CS2 opens here. Kept for this PC only.") +
+    '<div class="setup-regions">' + (d.screens || []).map((x,i) =>
+      '<button type="button" class="setup-choice setup-region setup-scan" style="--scan-index:' + i + '" data-setup-screen="' + esc(x.main ? '' : x.device) + '" aria-pressed="' + (draft.screen === (x.main ? '' : x.device)) + '">' + setupIcon('display') + setupTick() + '<b>' + esc(x.size) + ' · ' + esc(x.hz) + ' Hz</b><p>' + (x.main ? '⭐ Main screen' : '🖥️ Second screen') + (x.fastest ? ' · ⚡ Fastest' : '') + '</p></button>').join('') + '</div><p class="setup-note">Change it any time under Play.</p>';
   if (step === "region") return heading("OPTIONAL / YOUR SERVERS", "Lock to one server region.", "Choose one region to play in. Every other region is blocked for CS2 only. Change it any time in the overlay or the app.") +
     '<div class="setup-regions">' + [{id:null,label:'Keep all regions open',blurb:'No server region lock.'},...setupRegions(d)].map((r,i) =>
       '<button type="button" class="setup-choice setup-region setup-scan" style="--scan-index:' + i + '" data-setup-region="' + esc(r.id || '') + '" aria-pressed="' + (draft.region === r.id) + '">' + setupIcon(r.id ? 'globe' : 'shield') + setupTick() + '<b>' + esc(r.label || r.name) + '</b><p>' + esc(r.blurb || 'Play here. Block every other region for CS2.') + '</p></button>').join('') + '</div><p class="setup-note">Optional. Skip to leave your current region choice as it is.</p>';
@@ -15380,7 +15384,7 @@ async function openSetupWizard({step, data} = {}) {
   setupOpening = (async () => {
     const snapshot = data || await api('/api/firstrun',{});
     updateHelperStatus(snapshot.helper);
-    const steps = SETUP_STEPS.filter(id => (id !== 'sync' || (snapshot.cloud || {}).configured) && (id !== 'region' || setupRegions(snapshot).length));
+    const steps = SETUP_STEPS.filter(id => (id !== 'sync' || (snapshot.cloud || {}).configured) && (id !== 'region' || setupRegions(snapshot).length) && (id !== 'screen' || (snapshot.screens || []).length > 1));
     const s = {data:snapshot,steps,index:Math.max(0,steps.indexOf(step)),draft:setupDraft(snapshot),answers:{},skipped:new Set(),baseTheme:setupDraft(snapshot).theme,returnFocus:document.activeElement};
     s.closed = new Promise(resolve => { s.resolve = resolve; });
     setupSession = s;
@@ -15462,6 +15466,7 @@ $('setup-content').addEventListener('click',e => {
   }
   if (button.hasAttribute('data-setup-preset')) setupChoose(s,'preset',button.dataset.setupPreset,button);
   if (button.hasAttribute('data-setup-region')) setupChoose(s,'region',button.dataset.setupRegion || null,button);
+  if (button.hasAttribute('data-setup-screen')) setupChoose(s,'screen',button.dataset.setupScreen || '',button);
   if (button.hasAttribute('data-setup-theme')) setupPreviewTheme(s,button.dataset.setupTheme,button);
   if (button.id === 'setup-steam') setupSteamSettings(s);
   if (button.id === 'setup-sync-retry') setupSync(s);

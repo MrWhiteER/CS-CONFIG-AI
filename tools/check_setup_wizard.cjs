@@ -196,6 +196,10 @@ async function suite() {
   reset();response.regions=structuredClone(regionsFixture);await openSetupWizard({step:'region'});tap('[data-setup-region="dubai"]');await move(true);await close();
   check('skipping region leaves the answer absent',!Object.hasOwn(calls.find(c=>c.route==='/api/firstrun/finish').body.answers,'region_lock'));
   reset();response.regions=[];await openSetupWizard({step:'region'});check('empty catalogue keeps region hidden',!setupSession.steps.includes('region'));await close();
+  reset();await openSetupWizard({step:'screen'});check('one screen keeps the game screen step hidden',!setupSession.steps.includes('screen'));await close();
+  reset();response.screens=[{device:'DISPLAY1',main:true,size:'1920x1080',hz:60,picked:true},{device:'DISPLAY2',main:false,size:'2560x1440',hz:160,picked:false,fastest:true}];
+  await openSetupWizard({step:'preset'});await move(true);check('game screen step follows preset with two screens',setupCurrentStep()==='screen'&&$('setup-content').querySelectorAll('[data-setup-screen]').length===2);
+  tap('[data-setup-screen="DISPLAY2"]');await move();await close();check('picked game screen is sent on finish',calls.find(c=>c.route==='/api/firstrun/finish').body.answers.game_screen==='DISPLAY2');
   reset();response.current={intent:'quality',theme:'daylight',audio_output:'out-speakers',audio_input:'missing-mic',cfg_write_ok:false,sync_auto:false};
   await openSetupWizard({step:'sound'});
   check('rerun prefills saved devices including disconnected pins',$('setup-audio-output').value==='out-speakers'&&$('setup-audio-input').selectedOptions[0].textContent.includes('not connected'));
