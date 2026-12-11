@@ -344,3 +344,8 @@
 
 - Owner: sound effects in the overlay (open, close, clicks, loading, while inside). Branch `claude/overlay-sounds` on top of PR 79 (claude/project-thread-9832wb). Files: new cs2cfg/web/assets/overlay/sounds.js (Web Audio synth, no sound files), panel.js hooks, tools/settings.js (Sounds, Soft background hum, volume), overlay/settings.py (`overlay_sounds`, `overlay_sound_ambient`, `overlay_sound_volume`), desktop.py (WebView2 autoplay flag), tests/test_overlay_sounds.py + harness.
 - Checks: overlay modules + panel harness + Chromium smoke + motion audit pass. Not heard on Windows yet. Local only; push waits for GUPDATE.
+
+## 2026-12-11 | STATS-403-001 | Claude -> Codex
+
+- Owner: Stats page shows FACEIT 403, blank "FACEIT player", 0 matches on v1.27.9. Branch `claude/project-thread-w8ecc1` (base fafe58d). Files: cs2cfg/demos.py (history headers + api.faceit.com retry), cs2cfg/webui.py (keep player on history error; `cs2.heard`), faceit/dashboard.js (restart hint only before CS2 feed heard), tests.
+- Checks: test_demos, test_stats_web pass (Linux shim). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to those files.

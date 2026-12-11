@@ -1,3 +1,9 @@
+# Stats page empty + FACEIT 403 (Claude, 2026-12-11)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Fix empty Stats page and FACEIT 403 | FACEIT match list 403: now sends FACEIT's own site headers and retries on api.faceit.com; plain message if still refused. Profile name/ELO now kept when only the match list fails (was blank "FACEIT player"). "Restart CS2" hint now only shows until CS2 has actually sent the feed. Local commit on `claude/project-thread-w8ecc1` (base fafe58d, v1.27.9); patch in project files `stats-403/`. test_demos (1 old DNS-only failure) + test_stats_web (WinDLL shim) pass. FACEIT not reachable from cloud, so the 403 fix is unverified live. | Owner GUPDATE; owner check on home PC |
+
 # Overlay liquid glass + neon (Codex, 2026-12-09)
 
 | Task | State | Next step |
