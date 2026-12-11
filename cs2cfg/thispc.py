@@ -275,4 +275,8 @@ def summary(result: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         text = f"New PC found. Settings from {result.get('from_pc')} were not used here."
     elif result.get("state") == "screens":
         text = "Screens changed. Set up for the new ones."
+    elif result.get("state") == "first":
+        # First start of this version on this PC: nothing came from another
+        # PC, but say what was found, so the player knows it looked.
+        text = f"{result.get('pc') or 'This PC'} checked. Pick the CS2 screen under Play."
     return {"state": result.get("state"), "pc": result.get("pc"), "text": text, "screens": lines}
