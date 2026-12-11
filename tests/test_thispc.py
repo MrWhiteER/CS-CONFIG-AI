@@ -48,7 +48,9 @@ class ThisPC(unittest.TestCase):
 
     def test_first_run_keeps_everything(self):
         (self.dir / "pc-originals.json").write_text("{}", encoding="utf-8")
-        self.assertEqual(self.run_check("home")["state"], "first")
+        first = self.run_check("home")
+        self.assertEqual(first["state"], "first")
+        self.assertIn("Pick the CS2 screen", thispc.summary(first)["text"])
         self.assertTrue((self.dir / "pc-originals.json").exists())
         self.assertEqual(self.run_check("home")["state"], "same")
 

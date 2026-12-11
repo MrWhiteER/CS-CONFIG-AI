@@ -6613,6 +6613,16 @@ def _this_pc_screen(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, **thispc.summary(thispc.last() or thispc.check())}
 
 
+def _setup_screens() -> List[Dict[str, Any]]:
+    """This PC's screens for the setup guide's screen step."""
+    try:
+        from . import thispc
+
+        return thispc.summary(thispc.last() or thispc.check())["screens"]
+    except Exception:
+        return []
+
+
 def _firstrun(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     """Everything the setup wizard shows, in one call. Reads only."""
     from . import audio, cloud, elevated, firstrun, profiles
@@ -6643,6 +6653,7 @@ def _firstrun(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
         "apps": firstrun.known_apps(libraries, ui),
         "themes": list(firstrun.THEMES),
         "regions": _setup_regions(state),
+        "screens": _setup_screens(),
         "current": {k: ui.get(k) for k in ("intent", "theme", "audio_output",
                                            "audio_input", "cfg_write_ok", "sync_auto")},
     }
@@ -6683,6 +6694,15 @@ def _firstrun_finish(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     ui = profiles.ui_for(prefs, account)
     libraries = steam.find_libraries(state.steam_root) if state.steam_root else []
     answers = body.get("answers") if isinstance(body.get("answers"), dict) else body
+
+    # The screen CS2 opens on: this PC only, never synced (cs2cfg/thispc.py).
+    if "game_screen" in answers:
+        from . import thispc
+
+        try:
+            thispc.set_game_screen(str(answers.get("game_screen") or ""))
+        except ValueError:
+            pass        # unplugged since the step was shown; keep the old pick
 
     imported = answers.get("import")
     held = state.config_import
