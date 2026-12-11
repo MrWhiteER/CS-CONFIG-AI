@@ -76,6 +76,7 @@ class State:
         self.demo: Optional[Any] = None      # _DemoJob, while one is downloading
         self.faceit: Optional[Dict[str, Any]] = None  # cached profile + history
         self.stats_token = ""                # secret for CS2's stats GSI feed
+        self.stats_heard = False             # CS2 has sent the feed this run
         self.stats_recorder: Optional[Any] = None  # matchlog.Recorder, once set up
         self.stats_on = True                 # player lets matches be recorded
         self.stats_feed: Optional[Any] = None  # (install finder, port) for the feed file
@@ -5234,6 +5235,7 @@ def _faceit(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     if cached and not body.get("force") and fresh - cached["when"] < 90:
         return {"ok": True, "linked": True, "cached": True, **cached["data"]}
 
+    me = None
     try:
         known = str(ui.get("faceit_id") or "")
         me = demos.player(nickname)
@@ -5247,7 +5249,12 @@ def _faceit(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         if cached:
             return {"ok": True, "linked": True, "stale": True,
                     "error": str(exc), **cached["data"]}
-        return {"ok": False, "linked": True, "error": str(exc)}
+        # The profile came back even if the match list did not: show the
+        # name and ELO rather than a blank "FACEIT player".
+        out = {"ok": False, "linked": True, "error": str(exc)}
+        if me:
+            out["player"] = me
+        return out
 
     data = {"player": me, "matches": matches}
     state.faceit = {"when": fresh, "data": data}
@@ -5327,6 +5334,8 @@ def _stats_receive(state: State, raw: bytes) -> None:
     from . import matchlog
 
     payload = matchlog.parse_payload(raw, state.stats_token)
+    # CS2 has read the feed file, so no restart is needed any more.
+    state.stats_heard = True
     if state.stats_recorder is not None and getattr(state, "stats_on", True):
         state.stats_recorder.feed(payload)
     # Map setups follow the same feed: which map, or the main menu.
@@ -5596,7 +5605,8 @@ def _stats(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         **out,
         "faceit": {k: faceit.get(k) for k in ("linked", "player", "error", "stale")
                    if k in faceit},
-        "cs2": {"recording": bool(state.stats_token) and getattr(state, "stats_on", True)},
+        "cs2": {"recording": bool(state.stats_token) and getattr(state, "stats_on", True),
+                "heard": bool(getattr(state, "stats_heard", False))},
         "steam": _stats_steam_auto(state),
     }
 

@@ -85,5 +85,24 @@ class Endpoint(unittest.TestCase):
             webui._stats_receive(self.state, json.dumps({"auth": {"token": "d" * 64}}).encode())
 
 
+class FaceitProfileWithoutHistory(unittest.TestCase):
+    def test_name_and_elo_still_show_when_the_list_is_refused(self):
+        from cs2cfg import demos
+        me = {"player_id": "pid", "nickname": "MrWhiteER", "elo": 2100, "level": 10,
+              "avatar": "", "country": "AE"}
+        state = types.SimpleNamespace(faceit=None)
+        with mock.patch.object(webui, "_active_account", return_value="39734273"), \
+             mock.patch("cs2cfg.cli.load_prefs", return_value={}), \
+             mock.patch("cs2cfg.cli.save_prefs"), \
+             mock.patch.object(webui.profiles, "ui_for",
+                               return_value={"faceit_nick": "MrWhiteER", "faceit_id": "pid"}), \
+             mock.patch.object(demos, "player", return_value=me), \
+             mock.patch.object(demos, "history",
+                               side_effect=demos.DemoError("refused")):
+            out = webui._faceit(state, {})
+        self.assertFalse(out["ok"])
+        self.assertEqual(out["player"]["elo"], 2100)
+
+
 if __name__ == "__main__":
     unittest.main()

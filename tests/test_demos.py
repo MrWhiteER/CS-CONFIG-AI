@@ -479,6 +479,27 @@ class FollowingAnAccount(unittest.TestCase):
             demos.history("", opener=explode)
 
 
+    def test_a_refusal_tries_faceits_other_address(self):
+        import urllib.error
+        asked = []
+        def first_refuses(url, timeout=None):
+            asked.append(url)
+            if len(asked) == 1:
+                raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+            return _Response(self._rows())
+        got = demos.history("pid", opener=first_refuses)
+        self.assertEqual(len(got), 3)
+        self.assertIn("api.faceit.com", asked[1])
+
+    def test_refused_everywhere_says_so_in_plain_words(self):
+        import urllib.error
+        def refuse(url, timeout=None):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+        with self.assertRaises(demos.DemoError) as ctx:
+            demos.history("pid", opener=refuse)
+        self.assertIn("would not share", str(ctx.exception))
+
+
 class TakingOverFromTheBrowser(unittest.TestCase):
     """FACEIT's CDN answers a browser and challenges anything else, so the
     browser does the download and this takes the file from there."""

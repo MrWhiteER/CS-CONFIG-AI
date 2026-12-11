@@ -93,6 +93,11 @@ def _open(url: str, timeout: int = TIMEOUT):
     request = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/json, */*",
+        # FACEIT's own site sends these; without them its firewall sometimes
+        # turns a plain read away with 403.
+        "Referer": "https://www.faceit.com/",
+        "Origin": "https://www.faceit.com",
+        "Accept-Language": "en-US,en;q=0.9",
     })
     return urllib.request.urlopen(request, timeout=timeout)
 
@@ -209,6 +214,11 @@ STATS_API = "https://www.faceit.com/api/stats/v1/stats/matches/{match_id}"
 NICK_API = "https://www.faceit.com/api/users/v1/nicknames/{nickname}"
 HISTORY_API = ("https://www.faceit.com/api/stats/v1/stats/time/users/"
                "{player_id}/games/cs2?size={size}")
+# The same list on FACEIT's API host. Tried when the site turns the first one
+# away (403 and similar), which it has started doing for some players.
+HISTORY_APIS = (HISTORY_API,
+                "https://api.faceit.com/stats/v1/stats/time/users/"
+                "{player_id}/games/cs2?size={size}")
 
 
 def player(nickname: str, opener: Optional[Callable[[str], Any]] = None) -> Dict[str, Any]:
@@ -263,13 +273,25 @@ def history(player_id: str, size: int = 20,
     size = max(1, min(int(size or 20), 50))
 
     get = opener or _open
-    try:
-        with get(HISTORY_API.format(player_id=player_id, size=size)) as response:
-            raw = response.read()
-    except urllib.error.HTTPError as exc:
-        raise DemoError(f"FACEIT answered {exc.code} for that history") from exc
-    except (urllib.error.URLError, OSError) as exc:
-        raise DemoError(f"could not reach FACEIT: {exc}") from exc
+    raw = None
+    refused = 0
+    for url in HISTORY_APIS:
+        try:
+            with get(url.format(player_id=player_id, size=size)) as response:
+                raw = response.read()
+            break
+        except urllib.error.HTTPError as exc:
+            # A refusal on one address is worth trying the other for; a
+            # missing player is not.
+            if exc.code == 404:
+                raise DemoError("FACEIT has no match list for this player") from exc
+            refused = exc.code
+        except (urllib.error.URLError, OSError) as exc:
+            raise DemoError(f"could not reach FACEIT: {exc}") from exc
+    if raw is None:
+        raise DemoError(
+            "FACEIT would not share your match list right now "
+            f"(code {refused}). Your profile still shows. Try Refresh later.")
 
     try:
         rows = json.loads(raw.decode("utf-8", errors="replace"))
