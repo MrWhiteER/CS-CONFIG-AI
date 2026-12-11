@@ -156,6 +156,7 @@ function fcPercent(v) { return fcNumber(v)===null ? '—' : fcValue(v)+'%'; }
 function fcRenderDashboard() {
   const wrap=$('fc-wrap'); if(!wrap) return;
   const expanded=new Set([...wrap.querySelectorAll('[data-fc-expand][aria-expanded="true"]')].map(b=>b.dataset.fcExpand));
+  const keyDraft=$('fc-key')?.value || '', keyFocused=document.activeElement?.id==='fc-key';
   const draft=$('fc-nick')?.value || '', focused=document.activeElement?.id==='fc-nick';
   const selection=focused?[$('fc-nick').selectionStart,$('fc-nick').selectionEnd]:null;
   const data=statsData||{}, faceit=data.faceit||{}, p=faceit.player||{};
@@ -169,7 +170,7 @@ function fcRenderDashboard() {
     '</div><div class="fc-toolbar-end"><span class="fc-caption" role="status">'+(fcLoading?'Updating stats…':fcSource==='cs2'?(data.cs2?.recording?'Recording on this PC':'Local match history'):'One record. Every match.')+'</span><button class="btn small" id="fc-refresh"'+(fcLoading?' disabled':'')+'>Refresh</button></div></div>';
   const level=Number.isInteger(p.level)&&p.level>=1&&p.level<=10?p.level:null;
   const avatar=p.avatar && /^https?:\/\//i.test(p.avatar) ? '<img src="'+esc(p.avatar)+'" alt="" onerror="this.remove()">' : '';
-  const head=showFaceit?'<div class="fc-player fc-surface fc-entry"><div class="fc-avatar"><span>'+esc(String(p.nickname||'?').slice(0,1).toUpperCase())+'</span>'+avatar+'</div><div class="fc-identity"><div class="fc-caption">'+fcSourceIcon('faceit')+' FACEIT'+(p.country?' · '+esc(p.country):'')+'</div><h3>'+esc(p.nickname||'FACEIT player')+'</h3></div>'+(level?'<span class="fc-level" title="FACEIT skill level '+level+'" aria-label="Skill level '+level+'">'+level+'</span>':'<span class="fc-caption">Unranked</span>')+'<div class="fc-rating">'+(faceitMatches.length?fcLineChart(faceitMatches,'elo',true):'')+'<div><span class="fc-label">Current ELO</span><strong>'+fcValue(fcNumber(p.elo)>0?p.elo:null)+'</strong></div></div><button class="btn small" id="fc-forget">Unfollow</button></div>':'';
+  const head=showFaceit?'<div class="fc-player fc-surface fc-entry"><div class="fc-avatar"><span>'+esc(String(p.nickname||'?').slice(0,1).toUpperCase())+'</span>'+avatar+'</div><div class="fc-identity"><div class="fc-caption">'+fcSourceIcon('faceit')+' FACEIT'+(p.country?' · '+esc(p.country):'')+'</div><h3>'+esc(p.nickname||'FACEIT player')+'</h3></div>'+(level?'<span class="fc-level" title="FACEIT skill level '+level+'" aria-label="Skill level '+level+'">'+level+'</span>':'<span class="fc-caption">Unranked</span>')+'<div class="fc-rating">'+(faceitMatches.some(m=>fcNumber(m.elo)>0)?fcLineChart(faceitMatches,'elo',true):'')+'<div><span class="fc-label">Current ELO</span><strong>'+fcValue(fcNumber(p.elo)>0?p.elo:null)+'</strong></div></div><button class="btn small" id="fc-forget">Unfollow</button></div>':'';
   const follow=faceit.linked!==true?'<section class="fc-follow-card fc-surface"><div>'+fcSourceIcon('faceit')+'</div><div><h3>Add your FACEIT matches</h3><p>Follow a nickname to bring ELO and FACEIT history into this view.</p></div><div class="fc-follow"><input id="fc-nick" type="text" spellcheck="false" aria-label="FACEIT nickname" placeholder="FACEIT nickname" value="'+esc(draft)+'"><button class="btn small" id="fc-link">Follow</button></div></section>':'';
   const sourceLegend='<span class="fc-stat-sources" aria-label="Stats sources">'+(fcSource==='all'?[fcSourceIcon('faceit'),fcSourceIcon('cs2')].join(''):fcSourceIcon(fcSource))+'</span>';
   const form=matches.slice(0,5).map(m=>'<span class="fc-result '+fcOutcomeClass(m)+'" title="'+esc(fcSourceName(m.source)+' · '+fcMapName(m.map)+' · '+fcWhen(m,true))+'">'+fcSourceIcon(m.source)+fcOutcome(m)+'</span>').join('');
@@ -191,10 +192,12 @@ function fcRenderDashboard() {
   const empty=fcSource==='faceit'?'<h3>No FACEIT matches yet</h3><p>'+(faceit.linked===true?'Your recent FACEIT matches will appear here when available.':'Follow a nickname above to see FACEIT matches. Your local CS2 history is available under All or CS2.')+'</p>':
     '<h3>Your next match starts the story</h3><p>CS2 matches appear here after your next Competitive, Premier or Wingman game. Connect Steam in Settings to bring in older games.</p>'+(data.cs2?.recording&&!data.cs2?.heard?'<p class="fc-restart">Not hearing from CS2 yet. If CS2 is open, restart it once to turn on match recording.</p>':'');
   const warning=fcLoadError?'<p class="fc-warning" role="alert">'+esc(fcLoadError)+(statsData?' Your last loaded stats remain below.':'')+' Use Refresh to try again.</p>':
-    faceit.error?'<p class="fc-warning" role="status">FACEIT'+(faceit.stale?' · last good read':'')+': '+esc(faceit.error)+'</p>':'';
+    (faceit.error?'<p class="fc-warning" role="status">FACEIT'+(faceit.stale?' · last good read':'')+': '+esc(faceit.error)+'</p>':'')+
+    (faceit.needs_key&&showFaceit?'<div class="fc-follow fc-key"><input id="fc-key" type="password" spellcheck="false" autocomplete="off" aria-label="FACEIT key" placeholder="FACEIT key" value="'+esc(keyDraft)+'"><button class="btn small" id="fc-key-save" title="Get a free key at developers.faceit.com">Use key</button></div>':'');
   wrap.setAttribute('aria-busy',String(fcLoading));
   wrap.innerHTML=filters+warning+head+follow+stats+charts+'<div class="fc-section-head"><h3>Match history <span class="fc-caption">'+sample+'</span></h3><span class="fc-caption">'+fcSourceName(fcSource)+' · latest first</span></div><div class="fc-history">'+(rows||'<div class="fc-empty fc-surface">'+(fcLoading?'Loading your stats…':empty)+'</div>')+'</div>';
   if(focused && $('fc-nick')) {$('fc-nick').focus();$('fc-nick').setSelectionRange(...selection);}
+  if(keyFocused && $('fc-key')) $('fc-key').focus();
 }
 document.addEventListener('click', async e=>{
   const source=e.target.closest('[data-fc-source]');
@@ -220,7 +223,7 @@ document.addEventListener('click', async e=>{
   const metric=e.target.closest('[data-fc-metric]');
   if(metric) {fcMetric=metric.dataset.fcMetric;document.querySelectorAll('[data-fc-metric]').forEach(b=>b.setAttribute('aria-pressed',String(b===metric)));$('fc-trend-plot').innerHTML=fcRenderTrend([...(statsData?.matches||[])].reverse());}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='fc-nick') $('fc-link').click();});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='fc-nick') $('fc-link').click();if(e.key==='Enter'&&e.target.id==='fc-key') $('fc-key-save').click();});
 function fcPauseMotion() {
   const pane=document.querySelector('[data-panel="faceit"]');
   document.documentElement.classList.toggle('fc-paused',document.hidden||!pane||pane.classList.contains('hidden'));

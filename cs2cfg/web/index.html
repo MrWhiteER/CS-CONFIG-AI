@@ -13061,7 +13061,7 @@ async function loadFaceit(opts) {
   try {
     // Following still belongs to FACEIT. Stats must read after the follow is saved.
     let profile;
-    if (opts && opts.nickname) profile = await api('/api/faceit', opts);
+    if (opts && (opts.nickname || opts.faceit_key)) profile = await api('/api/faceit', opts);
     const combined = await api('/api/stats', {source, force: !!(opts && opts.force)});
     // /api/stats warms FACEIT's cache. Read its ELO history afterwards so
     // Refresh performs one forced upstream read and both views agree.
@@ -13534,6 +13534,14 @@ function watchDemoJob() {
 
 /* Following an account, and opening a match from the list. */
 document.addEventListener("click", async e => {
+  const keySave = e.target.closest("#fc-key-save");
+  if (keySave) {
+    const key = ($("fc-key").value || "").trim();
+    if (!key) return;
+    keySave.disabled = true;
+    await loadFaceit({ faceit_key: key, force: true });
+    return;
+  }
   const link = e.target.closest("#fc-link");
   const forget = e.target.closest("#fc-forget");
   const refresh = e.target.closest("#fc-refresh");

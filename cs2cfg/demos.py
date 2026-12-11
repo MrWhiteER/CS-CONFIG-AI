@@ -89,8 +89,9 @@ def match_id(text: str) -> Optional[str]:
     return found.group(0).lower() if found else None
 
 
-def _open(url: str, timeout: int = TIMEOUT):
-    request = urllib.request.Request(url, headers={
+def _open(url: str, timeout: int = TIMEOUT, key: str = ""):
+    extra = {"Authorization": f"Bearer {key}"} if key else {}
+    request = urllib.request.Request(url, headers={**extra, 
         "User-Agent": USER_AGENT,
         "Accept": "application/json, */*",
         # FACEIT's own site sends these; without them its firewall sometimes
@@ -214,6 +215,11 @@ STATS_API = "https://www.faceit.com/api/stats/v1/stats/matches/{match_id}"
 NICK_API = "https://www.faceit.com/api/users/v1/nicknames/{nickname}"
 HISTORY_API = ("https://www.faceit.com/api/stats/v1/stats/time/users/"
                "{player_id}/games/cs2?size={size}")
+# FACEIT's official Data API. Needs a free key from developers.faceit.com,
+# and is the one FACEIT does not turn away.
+OPEN_HISTORY_API = ("https://open.faceit.com/data/v4/players/{player_id}"
+                    "/games/cs2/stats?offset=0&limit={size}")
+
 # The same list on FACEIT's API host. Tried when the site turns the first one
 # away (403 and similar), which it has started doing for some players.
 HISTORY_APIS = (HISTORY_API,
@@ -260,8 +266,70 @@ def player(nickname: str, opener: Optional[Callable[[str], Any]] = None) -> Dict
     }
 
 
+def _official_history(player_id: str, size: int, key: str,
+                      opener: Optional[Callable[..., Any]]) -> List[Dict[str, Any]]:
+    """The match list from FACEIT's Data API, in the same shape as history()."""
+    url = OPEN_HISTORY_API.format(player_id=urllib.parse.quote(player_id, safe=""),
+                                  size=size)
+    try:
+        if opener:
+            response = opener(url, key=key)
+        else:
+            response = _open(url, key=key)
+        with response:
+            raw = response.read()
+    except urllib.error.HTTPError as exc:
+        if exc.code in (401, 403):
+            raise DemoError("FACEIT did not accept that key. Check it and try again.") from exc
+        raise DemoError(f"FACEIT answered {exc.code} for your match list") from exc
+    except (urllib.error.URLError, OSError) as exc:
+        raise DemoError(f"could not reach FACEIT: {exc}") from exc
+    try:
+        body = json.loads(raw.decode("utf-8", errors="replace"))
+    except ValueError as exc:
+        raise DemoError("FACEIT's history answer was not JSON") from exc
+    items = body.get("items") if isinstance(body, dict) else None
+    out = []
+    for item in items if isinstance(items, list) else []:
+        st = item.get("stats") if isinstance(item, dict) else None
+        if not isinstance(st, dict) or not st.get("Match Id"):
+            continue
+        mine = int(_num(st.get("Final Score")))
+        pair = [int(_num(p)) for p in str(st.get("Score") or "").split("/")
+                if p.strip().isdigit()]
+        theirs = next((n for n in pair if n != mine), pair[-1] if pair else 0)
+        when = _num(st.get("Match Finished At") or st.get("Updated At"))
+        out.append({
+            "match_id": str(st["Match Id"]),
+            "map": str(st.get("Map") or ""),
+            "won": str(st.get("Result") or "") == "1",
+            "score": f"{mine} / {theirs}",
+            "rounds": int(_num(st.get("Rounds"))),
+            # Not in this list: the ELO chart keeps to the profile's figure.
+            "elo": None,
+            "elo_delta": None,
+            "played_at": int(when / 1000) if when > 10**11 else int(when),
+            "kills": int(_num(st.get("Kills"))),
+            "deaths": int(_num(st.get("Deaths"))),
+            "assists": int(_num(st.get("Assists"))),
+            "kd": _num(st.get("K/D Ratio")),
+            "adr": _num(st.get("ADR")),
+            "kr": _opt(st, "K/R Ratio"),
+            "hs_percent": _opt(st, "Headshots %"),
+            "mvps": _opt(st, "MVPs", whole=True),
+            "double": _opt(st, "Double Kills", whole=True),
+            "triple": _opt(st, "Triple Kills", whole=True),
+            "quadro": _opt(st, "Quadro Kills", whole=True),
+            "penta": _opt(st, "Penta Kills", whole=True),
+            "team": str(st.get("Team") or ""),
+        })
+    out.sort(key=lambda r: r["played_at"], reverse=True)
+    return out
+
+
 def history(player_id: str, size: int = 20,
-            opener: Optional[Callable[[str], Any]] = None) -> List[Dict[str, Any]]:
+            opener: Optional[Callable[[str], Any]] = None,
+            key: str = "") -> List[Dict[str, Any]]:
     """Recent CS2 matches for a player, newest first.
 
     One row per match with that player's own line in it, which is what the
@@ -271,6 +339,8 @@ def history(player_id: str, size: int = 20,
     if not str(player_id or "").strip():
         raise DemoError("no FACEIT player to look up")
     size = max(1, min(int(size or 20), 50))
+    if key:
+        return _official_history(str(player_id), size, key, opener)
 
     get = opener or _open
     raw = None
@@ -290,8 +360,8 @@ def history(player_id: str, size: int = 20,
             raise DemoError(f"could not reach FACEIT: {exc}") from exc
     if raw is None:
         raise DemoError(
-            "FACEIT would not share your match list right now "
-            f"(code {refused}). Your profile still shows. Try Refresh later.")
+            "FACEIT now only shares your match list with a FACEIT key "
+            f"(code {refused}). Add one below.")
 
     try:
         rows = json.loads(raw.decode("utf-8", errors="replace"))
