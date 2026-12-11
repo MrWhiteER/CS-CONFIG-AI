@@ -1,3 +1,9 @@
+# Stats map banners (Claude, 2026-12-11)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Loading-screen map banners in Stats | Stats cards used the bundled drawn art, never CS2's pictures. Now each match card (and the scoreboard) opens with the map's own loading-screen picture (CS2 `screenshots/720p`, same shot the loading screen shows at 1080p) as a wide banner fading into the card, big plain map name on it. No CS2 on the PC: drawn art, then plain card. No Valve art shipped. Local commit on `claude/project-thread-ngpphw` (base 9ddc7d0, v1.27.12); patch in project files `map-banners/`. test_mapart, test_maps, test_scoreboard_web, test_stats_web (WinDLL shim), stats browser check (82) pass. Real pictures not seen yet (no CS2 in cloud). | Owner GUPDATE; owner check on home PC |
+
 # New PC and its screens (Claude, 2026-12-11)
 
 | Task | State | Next step |

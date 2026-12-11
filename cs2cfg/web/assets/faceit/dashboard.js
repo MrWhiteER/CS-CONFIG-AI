@@ -50,11 +50,16 @@ function fcModeName(mode) {
 }
 /* Bundled thumbnails are available as soon as Stats opens. */
 const FC_MAP_PLAIN = 'assets/maps/fallback.webp';
+/* Map banner = CS2's own loading-screen picture, cut from the player's install
+   (/map-art/). No CS2 on this PC: the bundled drawn art, then the plain card. */
 function fcMapAsset(map) {
   const key = fcMapId(map);
-  return Object.hasOwn(FC_MAP_NAMES, key) ? 'assets/maps/' + key + '.webp' : FC_MAP_PLAIN;
+  return /^[a-z0-9_]{2,48}$/.test(key) ? '/map-art/' + key + '.png' : FC_MAP_PLAIN;
 }
 function fcMapFallback(img) {
+  const key = fcMapId(img.dataset.map || '');
+  const drawn = Object.hasOwn(FC_MAP_NAMES, key) ? 'assets/maps/' + key + '.webp' : '';
+  if (drawn && !img.src.endsWith(drawn)) { img.src = drawn; return; }
   img.onerror = null;
   img.src = FC_MAP_PLAIN;
 }
@@ -187,7 +192,7 @@ function fcRenderDashboard() {
     detail.unshift(['Rounds',fcValue(m.rounds)],['K/D',fcValue(m.kd,2)]);
     detail.push(['Played',fcWhen(m,true)]);
     const toggleAttrs=' data-fc-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-controls="'+id+'"';
-    return '<article class="fc-match fc-surface '+(m.tied?'tied':m.won===true?'won':m.won===false?'lost':'unknown')+'"><div class="fc-match-row"><button class="fc-match-toggle"'+toggleAttrs+'><img class="fc-map-art" src="'+fcMapAsset(m.map)+'" alt="" loading="lazy" onerror="fcMapFallback(this)"><span class="fc-match-map"><b>'+esc(fcMapName(m.map))+'</b><span class="fc-match-source">'+fcSourceIcon(m.source)+fcSourceName(m.source)+'</span><small>'+esc(fcWhen(m))+(!local&&have.has(demoNameFor(m))?' · Downloaded':'')+'</small></span><span class="fc-result '+fcOutcomeClass(m)+'">'+fcOutcome(m)+'</span><span class="fc-match-value"><small>Score</small>'+esc(m.score||'—')+'</span><span class="fc-match-value"><small>K / D / A</small>'+[m.kills,m.deaths,m.assists].map(v=>fcValue(v)).join(' / ')+'</span><span class="fc-match-value"><small>ADR</small>'+fcValue(m.adr,1)+'</span><span class="fc-match-value fc-mode '+(!local?(m.elo_delta>0?'up':m.elo_delta<0?'down':''):'')+'"><small>'+ (local?'Mode':'ELO')+'</small>'+(local?fcModeLabel(m.mode):fcFaceitBadge()+'<span class="fc-elo-delta">'+fcDelta(m.elo_delta)+'</span>')+'<span class="fc-chevron" aria-hidden="true">⌄</span></span></button><div class="fc-match-actions"><button class="btn small"'+(local?hasBoard?' data-fc-board="'+esc(m.match_id)+'"':toggleAttrs:' data-match="'+esc(m.match_id)+'"')+' aria-label="'+(local&&!hasBoard?'Your stats':'Scoreboard')+' for '+esc(fcMapName(m.map)+' '+fcWhen(m,true))+'">Stats</button></div></div><div class="fc-match-detail" id="'+id+'"'+(open?'':' hidden')+'>'+(local?'<p class="fc-own-line">Your match stats <span>CS2 records your own line on this PC.</span></p>':'')+detail.map(([k,v])=>'<div><small>'+k+'</small><b>'+esc(v)+'</b></div>').join('')+'</div></article>';
+    return '<article class="fc-match fc-surface '+(m.tied?'tied':m.won===true?'won':m.won===false?'lost':'unknown')+'"><div class="fc-match-row"><button class="fc-match-toggle"'+toggleAttrs+'><img class="fc-map-art" src="'+fcMapAsset(m.map)+'" data-map="'+esc(fcMapId(m.map))+'" alt="" loading="lazy" decoding="async" onerror="fcMapFallback(this)"><span class="fc-match-map"><b>'+esc(fcMapName(m.map))+'</b><span class="fc-match-source">'+fcSourceIcon(m.source)+fcSourceName(m.source)+'</span><small>'+esc(fcWhen(m))+(!local&&have.has(demoNameFor(m))?' · Downloaded':'')+'</small></span><span class="fc-result '+fcOutcomeClass(m)+'">'+fcOutcome(m)+'</span><span class="fc-match-value"><small>Score</small>'+esc(m.score||'—')+'</span><span class="fc-match-value"><small>K / D / A</small>'+[m.kills,m.deaths,m.assists].map(v=>fcValue(v)).join(' / ')+'</span><span class="fc-match-value"><small>ADR</small>'+fcValue(m.adr,1)+'</span><span class="fc-match-value fc-mode '+(!local?(m.elo_delta>0?'up':m.elo_delta<0?'down':''):'')+'"><small>'+ (local?'Mode':'ELO')+'</small>'+(local?fcModeLabel(m.mode):fcFaceitBadge()+'<span class="fc-elo-delta">'+fcDelta(m.elo_delta)+'</span>')+'<span class="fc-chevron" aria-hidden="true">⌄</span></span></button><div class="fc-match-actions"><button class="btn small"'+(local?hasBoard?' data-fc-board="'+esc(m.match_id)+'"':toggleAttrs:' data-match="'+esc(m.match_id)+'"')+' aria-label="'+(local&&!hasBoard?'Your stats':'Scoreboard')+' for '+esc(fcMapName(m.map)+' '+fcWhen(m,true))+'">Stats</button></div></div><div class="fc-match-detail" id="'+id+'"'+(open?'':' hidden')+'>'+(local?'<p class="fc-own-line">Your match stats <span>CS2 records your own line on this PC.</span></p>':'')+detail.map(([k,v])=>'<div><small>'+k+'</small><b>'+esc(v)+'</b></div>').join('')+'</div></article>';
   }).join('');
   const empty=fcSource==='faceit'?'<h3>No FACEIT matches yet</h3><p>'+(faceit.linked===true?'Your recent FACEIT matches will appear here when available.':'Follow a nickname above to see FACEIT matches. Your local CS2 history is available under All or CS2.')+'</p>':
     '<h3>Your next match starts the story</h3><p>CS2 matches appear here after your next Competitive, Premier or Wingman game. Connect Steam in Settings to bring in older games.</p>'+(data.cs2?.recording&&!data.cs2?.heard?'<p class="fc-restart">Not hearing from CS2 yet. If CS2 is open, restart it once to turn on match recording.</p>':'');

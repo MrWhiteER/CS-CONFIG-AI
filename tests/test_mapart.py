@@ -33,6 +33,13 @@ class Pictures(unittest.TestCase):
         self.assertEqual(out.read_bytes(), PNG)
         self.assertEqual(self._picture("de_mirage").name, "de_mirage.png")
 
+    def test_loading_screen_picture_beats_the_thumbnail(self):
+        self.index[mapart.FOLDER + "720p/de_dust2_png.vtex_c"] = "dust2-720"
+        with mock.patch.object(mapart.vpk, "read_index", return_value=self.index), \
+             mock.patch.object(mapart.vpk, "read_file", return_value=PNG) as read:
+            mapart.picture(self.vpk, self.tmp / "data", "de_dust2")
+        read.assert_called_once_with(self.vpk, "dust2-720")
+
     def test_unknown_or_unsafe_ids(self):
         self.assertIsNone(self._picture("de_nothere"))
         self.assertIsNone(self._picture("../../secret"))

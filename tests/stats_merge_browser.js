@@ -88,9 +88,11 @@ async function runStatsChecks(){
     if(mapPicture.isConnected&&mapPicture.naturalWidth>0)break;
     await settle();
   }
-  check('Stats loads and displays offline art',mapPicture.getAttribute('src')==='assets/maps/de_mirage.webp'&&mapPicture.naturalWidth>0&&mapPicture.clientWidth>0);
-  check('map aliases and unknown maps use the right local assets',fcMapAsset('de_dustii')==='assets/maps/de_dust2.webp'&&fcMapAsset('unknown_workshop_map')===FC_MAP_PLAIN);
-  await Promise.all([FC_MAP_PLAIN,...Object.keys(FC_MAP_NAMES).map(fcMapAsset)].map(async src=>{
+  // No CS2 in this fixture: the loading-screen banner 404s and the drawn art steps in.
+  check('Stats falls back to offline art without CS2',mapPicture.getAttribute('src')==='assets/maps/de_mirage.webp'&&mapPicture.naturalWidth>0&&mapPicture.clientWidth>0);
+  check('map banner sits behind the card as a wide picture',getComputedStyle(mapPicture).position==='absolute'&&mapPicture.clientWidth>mapPicture.closest('.fc-match-toggle').clientWidth*.3);
+  check('map aliases ask CS2 for the loading-screen picture',fcMapAsset('de_dustii')==='/map-art/de_dust2.png'&&fcMapAsset('bad map!')===FC_MAP_PLAIN);
+  await Promise.all([FC_MAP_PLAIN,...Object.keys(FC_MAP_NAMES).map(k=>'assets/maps/'+k+'.webp')].map(async src=>{
     const image=new Image();image.src=src;await image.decode();
   }));
   check('every known map and fallback has decodable bundled art',true);

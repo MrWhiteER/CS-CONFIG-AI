@@ -2,7 +2,10 @@
 
 CS2 ships a loading-screen picture for every map at
 ``panorama/images/map_icons/screenshots/<size>/<map>_png.vtex_c`` inside
-``pak01_dir.vpk``. Each of those compiled files is a short Source 2 header
+``pak01_dir.vpk``: the loading screen itself shows the ``1080p`` one (its
+script, ``panorama/scripts/loadingscreen.js``, builds that path). Stats uses
+that same picture as each match card's banner, at 720p (identical shot,
+half the bytes, still sharp at banner size). Each of those compiled files is a short Source 2 header
 followed by an ordinary PNG, so the picture is cut out as-is: no decoding,
 no extra tools. The app ships none of Valve's pictures itself; a PC without
 CS2 gets the plain fallback card instead.
@@ -21,7 +24,10 @@ from typing import Optional
 from . import maps, vpk
 
 FOLDER = "panorama/images/map_icons/screenshots/"
-SIZES = ("360p", "720p", "1080p")      # smallest that exists wins: it is a thumbnail
+# The loading-screen picture, sharp enough for a wide banner; 360p is a
+# low-detail thumbnail and only a last resort (a few maps have nothing else).
+SIZES = ("720p", "1080p", "360p")
+CACHE = "map-banners"   # new folder: old 360p cut-outs stay unused
 PNG_START = b"\x89PNG\r\n\x1a\n"
 PNG_END = b"IEND\xaeB`\x82"
 _SAFE = re.compile(r"^[a-z0-9_]{2,48}$")
@@ -52,7 +58,7 @@ def picture(dir_vpk: Optional[Path], cache_dir: Path, map_id: str) -> Optional[P
     key = maps.canonical(map_id)
     if not _SAFE.match(key or ""):
         return None
-    cache = Path(cache_dir) / "map-art"
+    cache = Path(cache_dir) / CACHE
     out = cache / f"{key}.png"
     missing = cache / f"{key}.none"
     try:

@@ -199,3 +199,16 @@
 .fc-faceit-badge i { display:block; width:60px; height:11px; background:#0d0d0d; transform:skewX(8deg);
   mask:url('faceit-logo.svg') center/contain no-repeat; -webkit-mask:url('faceit-logo.svg') center/contain no-repeat; }
 .fc-mode .fc-elo-delta { vertical-align:middle; }
+
+/* Map banners: each match card opens with the map's own loading-screen picture,
+   fading into the card like CS2's loading screen; the plain map name sits on it. */
+[data-panel="faceit"] .fc-match-toggle { position:relative; isolation:isolate; grid-template-columns:minmax(120px,1.4fr) 32px 75px 95px 65px 70px; padding-left:18px; min-height:96px; }
+[data-panel="faceit"] .fc-map-art { position:absolute; inset:0 auto 0 0; z-index:-1; width:min(56%,520px); height:100%; min-height:0; object-fit:cover; object-position:center 40%; filter:brightness(.62) saturate(1.08); -webkit-mask-image:linear-gradient(90deg,#000 45%,transparent); mask-image:linear-gradient(90deg,#000 45%,transparent); transition:filter .2s ease, transform .35s ease; }
+[data-panel="faceit"] .fc-match-toggle:hover .fc-map-art { filter:brightness(.78) saturate(1.15); transform:scale(1.03); }
+[data-panel="faceit"] .fc-match-map, [data-panel="faceit"] .fc-match-map small, [data-panel="faceit"] .fc-match-map .fc-match-source { color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.85); }
+[data-panel="faceit"] .fc-match-map b { font-size:19px; letter-spacing:.02em; text-transform:uppercase; }
+[data-panel="faceit"] .fc-match-map small, [data-panel="faceit"] .fc-match-map .fc-match-source { opacity:.86; }
+@container(max-width:900px) { [data-panel="faceit"] .fc-match-toggle { grid-template-columns:minmax(110px,1.3fr) 26px 60px 85px 50px 90px; gap:8px; padding-left:14px; } }
+@container(max-width:700px) { [data-panel="faceit"] .fc-match-toggle { grid-template-columns:minmax(100px,1fr) 28px 65px; padding:10px 10px 10px 12px; } [data-panel="faceit"] .fc-map-art { width:70%; } }
+@container(max-width:440px) { [data-panel="faceit"] .fc-match-toggle { grid-template-columns:minmax(80px,1fr) 26px 60px; } [data-panel="faceit"] .fc-match-map b { font-size:16px; } }
+@media (prefers-reduced-motion:reduce) { [data-panel="faceit"] .fc-map-art { transition:none; } [data-panel="faceit"] .fc-match-toggle:hover .fc-map-art { transform:none; } }

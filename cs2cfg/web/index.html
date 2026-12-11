@@ -13180,6 +13180,7 @@ function renderStatsTeams(s) {
 }
 function paintStatsHeader(s) {
   const team=s.teams.find(t=>t.players.some(statsIsYou));
+  $('mstat-map').dataset.map=fcMapId(s.map);
   $('mstat-map').onerror=()=>fcMapFallback($('mstat-map'));
   $('mstat-map').src=fcMapAsset(s.map);
   $('mstat-title').textContent=fcMapName(s.map)+'  '+(team?[team.score,...s.teams.filter(t=>t!==team).map(t=>t.score)].join(' : '):s.score||'');

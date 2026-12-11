@@ -25,7 +25,7 @@ HARNESS = r'''
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const elements = new Map();
-const element = () => ({innerHTML:'', textContent:'', className:'', hidden:false,
+const element = () => ({innerHTML:'', dataset:{}, textContent:'', className:'', hidden:false,
   classList:{add(){},remove(){},toggle(){},contains(){return false;}}, focus(){}});
 const $ = id => {if(!elements.has(id))elements.set(id,element());return elements.get(id);};
 const deferred = () => {let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject};};
@@ -34,7 +34,7 @@ const context = {console,document:{activeElement:null,hidden:false,addEventListe
   fcData:{player:{player_id:'owner',nickname:'DifferentName'}},whoData:null,
   FC_LEVEL_COLORS:['','#eee','#1ce400','#1ce400','#ffc800','#ffc800','#ffc800','#ffc800','#ff6309','#ff6309','#ff1f00'],
   esc:s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
-  fcMapAsset:()=> '/map-art/de_dust2.png',fcMapName:()=> 'Dust2',fcModeName:m=>m,fcMapFallback(){},
+  fcMapAsset:()=> '/map-art/de_dust2.png',fcMapId:m=>m,fcMapName:()=> 'Dust2',fcModeName:m=>m,fcMapFallback(){},
   paintGetRow(){},checkWaiting(){},stopWaitingWatch(){},
   statsShown:null,statsWaiting:null,
   api:(url,body)=>{calls.push([url,body]);return replies.shift().promise;}
