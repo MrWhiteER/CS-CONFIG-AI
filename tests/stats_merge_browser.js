@@ -78,10 +78,16 @@ async function runStatsChecks(){
   check('ELO chart excludes CS2',document.querySelector('.fc-chart .fc-plot').getAttribute('aria-label').includes('8 matches'));
   check('no map or mode ids on screen',!/\b(de|cs|ar)_[a-z]|scrimcomp|premier-/.test($('fc-wrap').textContent));
   check('Dust II by its name',$('fc-wrap').textContent.includes('Dust II')&&$('fc-wrap').textContent.includes('Wingman'));
-  const mapPicture = document.querySelector('.fc-map-art');
   // The art is lazy; headless Chrome may leave a lazy image unloaded, so load it now.
-  mapPicture.loading='eager';
-  await mapPicture.decode();
+  // A re-render while it decodes replaces the element, so read the one still on screen.
+  let mapPicture;
+  for(let tries=0;tries<5;tries++){
+    mapPicture=document.querySelector('.fc-map-art');
+    mapPicture.loading='eager';
+    await mapPicture.decode().catch(()=>{});
+    if(mapPicture.isConnected&&mapPicture.naturalWidth>0)break;
+    await settle();
+  }
   check('Stats loads and displays offline art',mapPicture.getAttribute('src')==='assets/maps/de_mirage.webp'&&mapPicture.naturalWidth>0&&mapPicture.clientWidth>0);
   check('map aliases and unknown maps use the right local assets',fcMapAsset('de_dustii')==='assets/maps/de_dust2.webp'&&fcMapAsset('unknown_workshop_map')===FC_MAP_PLAIN);
   await Promise.all([FC_MAP_PLAIN,...Object.keys(FC_MAP_NAMES).map(fcMapAsset)].map(async src=>{
