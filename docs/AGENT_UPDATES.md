@@ -357,3 +357,8 @@
 - NEW-PC-002: owner wants the game screen set by the user. Added per-PC screen picker (thispc.set_game_screen, /api/thispc/screen, #screen-pick under Play); window.set_mode/current_mode/registry_mode/restore_mode and monitor_index follow the pick; scaling/customres default to it. Not run on real Windows yet.
 - NEW-PC-003 (Dec 11, after v1.27.11): first start on a PC now also shows a one-time note pointing to the screen picker (owner saw no note on work PC; it only showed when data came from another PC). Local commit; publish waits for GUPDATE.
 - NEW-PC-004: setup guide gets a "Game screen" step after Game preset (only with 2+ screens); pick saved per PC on finish. check_setup_wizard.cjs 209 pass. Owner GUPDATE given; pushing.
+
+## 2026-12-11 | STEAM-CONNECT-001 | Claude -> Codex
+
+- Owner: Connect Steam stuck on Steam profile page when already signed in to Steam's site; window must close itself and Connect must not be pressable once connected. Branch `claude/project-thread-xbdjc0` (base 9ddc7d0). Files: cs2cfg/steamweb.py (sign-in window starts hidden, reads `g_steamID` to see who is signed in, presses OpenID "Sign in" when already signed in, closes itself, `signing_in` flag, stops when closed), webui.py (`signing_in` in steam state; Connect after a closed window opens a new one), accounts/dock.js (stop waiting once the window is closed), tests/test_steam_connect.py.
+- Checks: test_steam_connect + test_steamhistory 26 pass (Linux WinDLL shim). Not run on Windows yet. Local only; push waits for GUPDATE. Delivery to Codex pending.

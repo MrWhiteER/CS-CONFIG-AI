@@ -93,24 +93,105 @@ def _left_steam(url: str) -> bool:
     return bool(url) and COMMUNITY not in url and "about:blank" not in url
 
 
-def _finished(win, close_after: Callable[[str], bool]) -> None:
-    ok = wait_for(win, close_after, 600)
-    if ok:
-        mark({"linked": True, "when": int(time.time())})
-        for hook in list(on_signed_in):
-            try:
-                hook()
-            except Exception:
-                pass
-    time.sleep(2)  # the cloud callback page needs a moment to answer
+# Who is signed in on the Steam page the window shows. Steam's pages set
+# ``g_steamID`` to the account's id when signed in and to false when not.
+# "in:<id>" signed in, "out" page loaded and signed out, "" still loading.
+_SIGNED_IN_JS = r"""
+(function () {
+  try {
+    var id = (typeof g_steamID !== 'undefined' && g_steamID) || '';
+    if (id) return 'in:' + id;
+    return document.readyState === 'complete' ? 'out' : '';
+  } catch (e) { return ''; }
+})()
+"""
+
+# True while a visible sign-in window is open, so the page can stop waiting
+# when the person closes it.
+signing_in = False
+
+
+def page_state(win) -> str:
     try:
-        win.destroy()
+        return str(win.evaluate_js(_SIGNED_IN_JS) or "")
+    except Exception:
+        return ""
+
+
+def _show(win) -> None:
+    try:
+        win.show()
     except Exception:
         pass
 
 
+def _done() -> None:
+    mark({"linked": True, "when": int(time.time())})
+    for hook in list(on_signed_in):
+        try:
+            hook()
+        except Exception:
+            pass
+
+
+def _finished(win, openid: bool, timeout: float = 600) -> None:
+    """Watch the sign-in window until Steam says who is signed in.
+
+    The window starts hidden. Somebody already signed in to Steam never sees
+    it: Steam's page shows their profile (or, for the cloud, the OpenID page
+    with one "Sign in" button, pressed here for them since they asked to
+    connect). Everybody else sees Steam's login once it has loaded. The
+    window closes itself as soon as the sign-in is done, and the wait ends if
+    the person closes it.
+    """
+    global signing_in
+    closed = threading.Event()
+    try:
+        win.events.closed += closed.set
+    except Exception:
+        pass
+    signing_in = True
+    shown = False
+    pressed = False
+    started = time.time()
+    ok = False
+    try:
+        while not closed.is_set() and time.time() - started < timeout:
+            url = current_url(win)
+            if openid and _left_steam(url):
+                ok = True
+                time.sleep(2)  # the cloud callback page needs a moment to answer
+                break
+            state = page_state(win)
+            if state.startswith("in:"):
+                if not openid:
+                    ok = True
+                    break
+                if not pressed and _openid_page(url):
+                    try:
+                        answer = str(win.evaluate_js(_OPENID_SUBMIT_JS) or "")
+                    except Exception:
+                        answer = ""
+                    pressed = answer in ("clicked", "submitted")
+            elif not openid and not state and _signed_in_page(url):
+                ok = True  # page can't be read: off the login page is enough
+                break
+            if not shown and (state == "out" or time.time() - started > 10):
+                _show(win)
+                shown = True
+            time.sleep(0.7)
+    finally:
+        signing_in = False
+        if ok:
+            _done()
+        try:
+            win.destroy()
+        except Exception:
+            pass
+
+
 def sign_in(url: Optional[str] = None) -> bool:
-    """Show Steam's login (or an OpenID ``url``) once, in an app window.
+    """Connect Steam (or finish an OpenID ``url``) in an app window.
 
     Returns at once; the window closes itself when the sign-in finishes.
     """
@@ -118,9 +199,9 @@ def sign_in(url: Optional[str] = None) -> bool:
         return False
     openid = bool(url)
     win = window(url or f"https://{COMMUNITY}/login/home/?goto=my/",
-                 hidden=False, title="Sign in with Steam")
+                 hidden=True, title="Sign in with Steam")
     threading.Thread(target=_finished, name="steam-sign-in", daemon=True,
-                     args=(win, _left_steam if openid else _signed_in_page)).start()
+                     args=(win, openid)).start()
     return True
 
 

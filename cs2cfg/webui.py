@@ -5483,7 +5483,7 @@ def _steam_state() -> Dict[str, Any]:
     from . import steamhistory, steamweb
 
     return {"linked": steamweb.linked(), "available": steamweb.available(),
-            **steamhistory.status, "connection": _steam_connected()}
+            "signing_in": steamweb.signing_in, **steamhistory.status, "connection": _steam_connected()}
 
 
 def _cloud_claim_later(state: State, started: Dict[str, Any]) -> None:
@@ -5576,7 +5576,9 @@ def _steam_connect(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     steamweb.mark({"cloud_off": False})
     connection = _steam_connected()
     if getattr(state, "_steam_login", None):
-        return {"ok": True, "waiting": True, **_steam_state()}
+        if steamweb.signing_in:
+            return {"ok": True, "waiting": True, **_steam_state()}
+        state._steam_login = None  # its window was closed: start again
     if cloudconfig.configured() and (not connection["cloud"] or connection["needs_steam"]):
         try:
             started = cloud.begin_login("steam", link=connection["needs_steam"])

@@ -153,3 +153,105 @@ class ANewPcIsSetUpOnItsOwn(unittest.TestCase):
              mock.patch.object(webui, "_apply") as apply:
             webui._after_pull(self._state(), {"prefs": ["intent"]})
         apply.assert_not_called()
+
+
+class _Event:
+    def __init__(self):
+        self.handlers = []
+
+    def __iadd__(self, fn):
+        self.handlers.append(fn)
+        return self
+
+
+class _Win:
+    """A sign-in window that walks through a list of (url, page state) steps."""
+
+    def __init__(self, steps):
+        self.steps = list(steps)
+        self.events = types.SimpleNamespace(closed=_Event())
+        self.shown = self.destroyed = False
+        self.pressed = 0
+
+    def _now(self):
+        return self.steps[0] if len(self.steps) == 1 else self.steps.pop(0)
+
+    def get_current_url(self):
+        return self._now()[0]
+
+    def evaluate_js(self, js):
+        if "openidForm" in js:
+            self.pressed += 1
+            self.steps = [("https://cloud.example/callback", "")]
+            return "clicked"
+        return self.steps[0][1]
+
+    def show(self):
+        self.shown = True
+
+    def destroy(self):
+        self.destroyed = True
+
+
+class SignInWindow(unittest.TestCase):
+    def setUp(self):
+        self.marks = {}
+        self.hooks = []
+        for p in (mock.patch.object(steamweb, "mark",
+                                    side_effect=lambda u=None: self.marks.update(u or {}) or dict(self.marks)),
+                  mock.patch.object(steamweb, "on_signed_in", [lambda: self.hooks.append(1)]),
+                  mock.patch.object(steamweb.time, "sleep")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_already_signed_in_connects_without_showing_anything(self):
+        """The bug: a signed-in person saw their profile page and nothing happened."""
+        win = _Win([("https://steamcommunity.com/login/home/?goto=my/", ""),
+                    ("https://steamcommunity.com/id/me/", "in:7656")])
+        steamweb._finished(win, openid=False)
+        self.assertTrue(self.marks["linked"])
+        self.assertEqual(self.hooks, [1])
+        self.assertFalse(win.shown)
+        self.assertTrue(win.destroyed)
+        self.assertFalse(steamweb.signing_in)
+
+    def test_signed_out_sees_the_login_then_it_closes_itself(self):
+        win = _Win([("https://steamcommunity.com/login/home/?goto=my/", "out"),
+                    ("https://steamcommunity.com/login/home/?goto=my/", "out"),
+                    ("https://steamcommunity.com/id/me/", "in:7656")])
+        steamweb._finished(win, openid=False)
+        self.assertTrue(win.shown)
+        self.assertTrue(self.marks["linked"])
+        self.assertTrue(win.destroyed)
+
+    def test_cloud_openid_signed_in_presses_sign_in_for_them(self):
+        win = _Win([("https://steamcommunity.com/openid/login?x", "in:7656")])
+        steamweb._finished(win, openid=True)
+        self.assertEqual(win.pressed, 1)
+        self.assertFalse(win.shown)
+        self.assertTrue(self.marks["linked"])
+
+    def test_closing_the_window_stops_waiting(self):
+        win = _Win([("https://steamcommunity.com/login/home/?goto=my/", "out")])
+        orig = win.show
+
+        def show_then_close():
+            orig()
+            for fn in win.events.closed.handlers:
+                fn()
+        win.show = show_then_close
+        steamweb._finished(win, openid=False)
+        self.assertNotIn("linked", self.marks)
+        self.assertFalse(steamweb.signing_in)
+
+    def test_connect_again_after_closing_the_window_opens_a_new_one(self):
+        state = _state()
+        state._steam_login = {"url": "old"}
+        with mock.patch.object(steamweb, "window_factory", object()), \
+             mock.patch.object(steamweb, "signing_in", False), \
+             mock.patch.object(cloudconfig, "configured", return_value=False), \
+             mock.patch.object(webui, "_steam_hooks"), \
+             mock.patch.object(steamweb, "sign_in", return_value=True) as sign_in:
+            out = webui._steam_connect(state, {})
+        self.assertTrue(out["opened"])
+        sign_in.assert_called_once_with()
