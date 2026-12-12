@@ -23,6 +23,18 @@ FILES = {
     "mrwhiteer/mainsettings/key_binds.vcfg": (
         'bind "scancode8" "+use"\n'
         'bind "mouse3" "player_ping"\n'
+        'bind "scancode9" "+lookatweapon"\n'
+        'bind "scancode26" "+forward"\n'
+    ),
+    "mrwhiteer/lan/utility.vcfg": (
+        'bind "scancode26" "+forward"\n'
+        'bind "mouse3" "noclip"\n'
+        'bind "scancode5" "bot_place"\n'
+        'cl_crosshairsize "5"\n'
+    ),
+    "mrwhiteer/lan/5v5.vcfg": (
+        'bind "scancode26" "+forward"\n'
+        'bind "scancode20" "slot1"\n'
     ),
     "mrwhiteer/mainsettings/scripts.vcfg": (
         '// ---------------------------------------------\n'
@@ -89,7 +101,8 @@ class Case(unittest.TestCase):
 
 class TestConfig(Case):
     def test_utility_cfg_has_practice_settings_and_mouse5_job(self):
-        text = workshop.session_cfg("utility", workshop.DEFAULT_BINDS["utility"])
+        workshop.set_profile(self.result, "utility", "")
+        text = workshop.plan(self.result, "utility")["text"]
         for line in ("sv_cheats 1", "sv_infinite_ammo 1", "sv_grenade_trajectory_prac_pipe 1",
                      "mp_buy_anywhere 1", "bot_kick"):
             self.assertIn(line, text)
@@ -98,7 +111,9 @@ class TestConfig(Case):
         self.assertIn('bind "mouse5" "+cs2cfg_ws_voice_rethrow"', text)
 
     def test_5v5_cfg_fills_teams_with_bots(self):
-        text = workshop.session_cfg("5v5", [], difficulty=3)
+        workshop.set_option("5v5", "difficulty", 3)
+        workshop.set_profile(self.result, "5v5", "")
+        text = workshop.plan(self.result, "5v5")["text"]
         self.assertIn("bot_quota 9", text)
         self.assertIn("bot_difficulty 3", text)
         self.assertIn("mp_maxrounds 24", text)
@@ -123,6 +138,65 @@ class TestConfig(Case):
     def test_refused_in_a_match(self):
         with self.assertRaises(ValueError):
             workshop.start(self.result, "utility", "de_mirage", running=True, in_match=True)
+
+
+class TestOptions(Case):
+    def test_options_change_the_cfg_and_refuse_odd_values(self):
+        workshop.set_option("utility", "grenade_path", False)
+        workshop.set_option("utility", "bots", 5)
+        text = workshop.plan(self.result, "utility")["text"]
+        self.assertIn("sv_grenade_trajectory_prac_pipe 0", text)
+        self.assertIn("bot_quota 5", text)
+        with self.assertRaises(ValueError):
+            workshop.set_option("utility", "bots", 50)
+        with self.assertRaises(ValueError):
+            workshop.set_option("utility", "sv_cheats", 1)
+
+    def test_old_difficulty_moves_into_5v5_options(self):
+        (self.sandbox / "workshop.json").write_text('{"difficulty": 1}', encoding="utf-8")
+        self.assertEqual(workshop.load()["options"]["5v5"]["difficulty"], 1)
+
+
+class TestProfiles(Case):
+    def test_profiles_named_for_a_mode_are_linked_by_themselves(self):
+        out = workshop.summary(self.result)
+        self.assertEqual(out["modes"]["utility"]["profile"]["file"], "mrwhiteer/lan/utility.vcfg")
+        self.assertEqual(out["modes"]["5v5"]["profile"]["file"], "mrwhiteer/lan/5v5.vcfg")
+        workshop.set_profile(self.result, "utility", "")
+        self.assertIsNone(workshop.summary(self.result)["modes"]["utility"]["profile"])
+
+    def test_profile_is_the_session_keyboard_and_edits_show_up(self):
+        workshop.set_profile(self.result, "utility", "mrwhiteer/lan/utility.vcfg")
+        made = workshop.plan(self.result, "utility")
+        self.assertIn('exec "mrwhiteer/lan/utility.vcfg"', made["text"])
+        # A separate keyboard: keys the profile leaves out are off.
+        self.assertIn('unbind "scancode9"', made["text"])
+        # Script Builder keys stay on their scripts.
+        self.assertNotIn('unbind "mouse4"', made["text"])
+        self.assertEqual(made["files"], ["mrwhiteer/lan/utility.vcfg"])
+        # Edited on the Controls tab: the next session has it.
+        path = self.cfg_root / "mrwhiteer/lan/utility.vcfg"
+        path.write_text(path.read_text() + 'bind "scancode9" "+lookatweapon"\n')
+        self.result = cfgscan.scan(self.cfg_root / "mrwhiteer", cfg_root=self.cfg_root)
+        self.assertNotIn('unbind "scancode9"', workshop.plan(self.result, "utility")["text"])
+
+    def test_profile_keys_and_settings_go_back_on_leaving(self):
+        workshop.set_profile(self.result, "utility", "mrwhiteer/lan/utility.vcfg")
+        workshop.start(self.result, "utility", "de_mirage", running=False)
+        self.send("de_mirage", "playing")
+        text = mapconfig.reset_text(self.result, mapconfig.setups_for(mapconfig.load(), self.result))
+        self.assertIn('bind "mouse3" "player_ping"', text)
+        self.assertIn('bind "scancode9" "+lookatweapon"', text)
+        self.assertIn("cl_crosshairsize", text)
+        self.assertIn('bind "mouse5" "+sb_talk_ping"', text)
+
+    def test_profile_that_rewires_a_scripts_key_is_flagged(self):
+        workshop.set_profile(self.result, "5v5", "mrwhiteer/lan/5v5.vcfg")
+        problems = workshop.plan(self.result, "5v5")["problems"]
+        self.assertEqual(len(problems), 1)
+        self.assertIn("5v5", problems[0])
+        with self.assertRaises(ValueError):
+            workshop.start(self.result, "5v5", "de_mirage", running=False)
 
 
 class TestScriptBuilderKeys(Case):

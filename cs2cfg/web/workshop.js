@@ -8,8 +8,37 @@
     {id: 'utility', icon: '💣', name: 'Utility training'},
     {id: '5v5', icon: '⚔️', name: '5v5 vs bots'},
   ];
-  const LEVELS = ['🙂', '😐', '😠', '💀'];
-  const LEVEL_NAMES = ['Easy', 'Normal', 'Hard', 'Expert'];
+  const yes = v => v ? 'true' : 'false';
+
+  function options(mode, list) {
+    const toggles = list.filter(o => o.kind === 'toggle'), choices = list.filter(o => o.kind !== 'toggle');
+    return '<div class="ws-options">' + choices.map(one).join('') +
+      '<div class="ws-row">' + toggles.map(one).join('') + '</div></div>';
+    function one(o) {
+      if (o.kind === 'toggle') {
+        return '<button type="button" class="btn small ws-toggle' + (o.value ? ' primary' : '') +
+          '" data-ws-opt="' + esc(o.id) + '" data-mode="' + mode + '" data-value="' + yes(!o.value) +
+          '" aria-pressed="' + yes(o.value) + '" title="' + esc(o.name) + '">' + o.icon + ' ' + esc(o.name) + '</button>';
+      }
+      return '<div class="ws-row" title="' + esc(o.name) + '"><span class="ws-icon">' + o.icon + '</span>' +
+        o.choices.map((c, i) => '<button type="button" class="btn small' + (c === o.value ? ' primary' : '') +
+          '" data-ws-opt="' + esc(o.id) + '" data-mode="' + mode + '" data-value=\'' + esc(JSON.stringify(c)) +
+          '\' aria-pressed="' + yes(c === o.value) + '">' + esc(o.labels ? o.labels[i] : String(c)) + '</button>').join('') +
+        '<span class="sub">' + esc(o.name) + '</span></div>';
+    }
+  }
+
+  function profileRow(mode, m) {
+    const list = data.profiles || [];
+    const current = m.profile ? m.profile.file : '';
+    return '<div class="ws-row ws-profile" title="Keyboard and mouse profile from the Controls tab">⌨️🖱️ ' +
+      '<select data-ws-profile="' + mode + '"><option value="">— Your normal keys —</option>' +
+      list.map(p => '<option value="' + esc(p.file) + '"' + (p.file === current ? ' selected' : '') + '>' +
+        esc(p.name) + '</option>').join('') + '</select>' +
+      '<button type="button" class="btn small" data-ws-newprofile="' + mode + '" title="New profile for this">➕</button>' +
+      (current ? '<button type="button" class="btn small" data-ws-edit="' + esc(current) + '" title="Change its keys on the Controls tab">✏️</button>' : '') +
+      '</div>';
+  }
 
   async function call(body) {
     const d = await api('/api/workshop', body || {});
@@ -47,14 +76,13 @@
         (b.script ? '<span class="ws-note" title="Your Script Builder script is paused here and comes back when you leave">🧩 ' + esc(b.script) + ' ⏸</span>' : '') +
         '<button type="button" class="btn small" data-ws-remove="' + i + '" data-mode="' + mode.id + '" title="Remove">🗑️</button>' +
       '</div>').join('');
-    const level = mode.id === '5v5' ? '<div class="ws-row">🤖 ' + LEVELS.map((icon, i) =>
-      '<button type="button" class="btn small' + (i === data.difficulty ? ' primary' : '') + '" data-ws-level="' + i +
-      '" title="' + LEVEL_NAMES[i] + ' bots" aria-pressed="' + (i === data.difficulty) + '">' + icon + '</button>').join('') + '</div>' : '';
+    const level = options(mode.id, m.options);
     const busy = !!data.session;
     return '<section class="panel ws-card">' +
       '<h2>' + mode.icon + ' ' + esc(mode.name) + '</h2>' +
       '<div class="ws-row ws-maps">🗺️ ' + maps + '</div>' + level +
-      '<div class="ws-binds">' + (binds || '<span class="sub">No key swaps</span>') + '</div>' +
+      profileRow(mode.id, m) +
+      '<div class="ws-binds">' + (binds || '<span class="sub">No extra key jobs</span>') + '</div>' +
       '<div class="ws-row"><button type="button" class="btn small" data-ws-add="' + mode.id + '"' + (busy ? ' disabled' : '') + ' title="Add a key swap">➕ ⌨️</button></div>' +
       (m.problems.length ? '<p class="ws-warn">⚠️ ' + m.problems.map(esc).join('<br>⚠️ ') + '</p>' : '') +
       '<button type="button" class="btn primary ws-go" data-ws-go="' + mode.id + '"' +
@@ -125,7 +153,14 @@
         return await saveBinds(mode, binds);
       }
       if (b.dataset.wsMap) { data.modes[mode].map = b.dataset.wsMap; return paint(); }
-      if (b.dataset.wsLevel != null) return await call({action: 'difficulty', value: Number(b.dataset.wsLevel)});
+      if (b.dataset.wsOpt) return await call({action: 'option', mode, option: b.dataset.wsOpt, value: JSON.parse(b.dataset.value)});
+      if (b.dataset.wsNewprofile) return await call({action: 'new_profile', mode: b.dataset.wsNewprofile});
+      if (b.dataset.wsEdit) {
+        const tab = document.querySelector('.tabs .tab[data-tab="keyboard"]');
+        if (tab) tab.click();
+        status('⌨️ Pick "' + ((data.profiles.find(p => p.file === b.dataset.wsEdit) || {}).name || '') + '" on Controls to change its keys');
+        return;
+      }
       if (b.dataset.ws === 'stop') return await call({action: 'stop'});
       if (b.dataset.wsGo) {
         b.disabled = true;
@@ -135,6 +170,12 @@
   });
 
   document.addEventListener('change', async e => {
+    const pick = e.target.closest('#workshop-root select[data-ws-profile]');
+    if (pick) {
+      try { await call({action: 'profile', mode: pick.dataset.wsProfile, file: pick.value}); }
+      catch (err) { status(err.message, true); }
+      return;
+    }
     const s = e.target.closest('#workshop-root select[data-ws-action]');
     if (!s) return;
     const mode = s.dataset.mode;

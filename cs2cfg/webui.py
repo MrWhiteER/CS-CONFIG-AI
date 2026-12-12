@@ -5475,8 +5475,23 @@ def _workshop(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                 items.append({"key": keys.from_code(code) or code.lower(),
                               "action": str(item.get("action") or "")})
             workshop.set_binds(str(body.get("mode") or ""), items)
-        elif action == "difficulty":
-            workshop.set_difficulty(body.get("value"))
+        elif action == "option":
+            workshop.set_option(str(body.get("mode") or ""), str(body.get("option") or ""),
+                                body.get("value"))
+        elif action == "profile":
+            workshop.set_profile(result, str(body.get("mode") or ""), str(body.get("file") or ""))
+        elif action == "new_profile":
+            # A Controls profile of its own, starting from CS2's default keys
+            # (Edy's rule for new profiles); edited on the Controls tab.
+            mode = str(body.get("mode") or "")
+            name = {"utility": "Workshop Utility", "5v5": "Workshop 5v5"}.get(mode)
+            if not name:
+                raise ValueError("Pick Utility training or 5v5.")
+            made = _cfg_layouts_create(state, {"name": name, "start": "defaults"})
+            if not made.get("ok"):
+                return made
+            result = state.cfg_scan
+            workshop.set_profile(result, mode, made["file"])
         elif action == "stop":
             workshop.stop(result)
             applynow.refresh(result)

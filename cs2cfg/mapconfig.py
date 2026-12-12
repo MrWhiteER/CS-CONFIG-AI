@@ -140,6 +140,7 @@ def app_setups(data: Dict[str, Any]) -> List[Dict[str, Any]]:
         item = {"file": "", "app": str(setup.get("name") or "app"),
                 "maps": [str(m).lower() for m in setup.get("maps") or []],
                 "keys": keys,
+                "files": [str(f) for f in setup.get("files") or [] if isinstance(f, str)],
                 "let_go": [str(x) for x in setup.get("let_go") or []
                            if _LET_GO.fullmatch(str(x))]}
         if setup.get("retired"):
@@ -149,7 +150,7 @@ def app_setups(data: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def set_app_setup(name: str, maps_: List[str], keys: Dict[str, Tuple[str, str]],
-                  let_go: List[str]) -> None:
+                  let_go: List[str], files: Optional[List[str]] = None) -> None:
     """Add or replace the app's own setup called ``name``."""
     with _STATE_LOCK:
         data = load()
@@ -157,7 +158,7 @@ def set_app_setup(name: str, maps_: List[str], keys: Dict[str, Tuple[str, str]],
                 if isinstance(s, dict) and s.get("name") != name]
         rest.append({"name": name, "maps": [str(m).lower() for m in maps_],
                      "keys": {k: list(v) for k, v in keys.items()},
-                     "let_go": list(let_go)})
+                     "let_go": list(let_go), "files": list(files or [])})
         data["app_setups"] = rest
         save(data)
 
@@ -247,7 +248,10 @@ def touched(result: cfgscan.ScanResult, files: List[str]) -> Dict[str, Any]:
 
 def touched_for(result: cfgscan.ScanResult, setups: List[Dict[str, Any]]) -> Dict[str, Any]:
     """``touched`` for a list of setups, the app's own included."""
-    found = touched(result, [s["file"] for s in setups if s.get("file")])
+    files = [s["file"] for s in setups if s.get("file")]
+    for setup in setups:
+        files += [f for f in setup.get("files") or [] if f not in files]
+    found = touched(result, files)
     found["let_go"] = []
     for setup in setups:
         for physical, (spelled, body) in (setup.get("keys") or {}).items():
