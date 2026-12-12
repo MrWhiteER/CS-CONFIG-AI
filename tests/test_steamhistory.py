@@ -37,6 +37,12 @@ class Parsing(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual(steamhistory.parse([page], ME, "Premier"), [])
 
+    def test_player_accounts_and_replay_link(self):
+        row = self.rows[0]
+        accounts = [p["account"] for p in row["players"] if p["account"]]
+        self.assertIn(str(101 + 76561197960265728), accounts)
+        self.assertEqual(row["replay_url"], "http://replay.valve.net/x.dem.bz2")
+
     def test_map_names(self):
         self.assertEqual(steamhistory.map_id("Dust II"), "de_dust2")
         self.assertEqual(steamhistory.map_id("Ancient Night"), "de_ancient_night")

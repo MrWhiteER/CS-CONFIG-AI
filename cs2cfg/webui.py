@@ -5675,10 +5675,202 @@ def _demo_stats(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     """
     from . import demos
 
+    from . import encounters
+    from .paths import user_data_dir
+
     try:
-        return {"ok": True, **demos.stats(str(body.get("link") or ""))}
+        board = demos.stats(str(body.get("link") or ""))
     except demos.DemoError as exc:
         return {"ok": False, "error": str(exc)}
+    # Kept so "met before" can count this match again later without FACEIT.
+    encounters.save_board(user_data_dir(), board)
+    return {"ok": True, **board}
+
+
+# ---------------------------------------------------------------------------
+# One match, opened: everyone in it, and every other game you shared with them
+# (cs2cfg.encounters), plus the kill duels a replay on this PC can tell
+# (cs2cfg.duels). Replays are read in the background, once each.
+
+_duel_lock = threading.Lock()
+_duel_state: Dict[str, Any] = {"reading": False, "rosters": {}, "results": {}, "errors": set()}
+_board_state: Dict[str, Any] = {"fetching": False, "tried": set()}
+_replay_jobs: Dict[str, Dict[str, Any]] = {}
+
+
+def _all_matches(state: State) -> Tuple[List[Dict[str, Any]], str, str]:
+    """Every known match (CS2 + FACEIT), my SteamID64 and my FACEIT id."""
+    from . import matchlog
+
+    account = _active_account(state)
+    steam64 = matchlog.account_to_steam64(account) if account else ""
+    cs2 = _stats_store(state).matches(steam64) if steam64 else []
+    cached = (state.faceit or {}).get("data") or {}
+    faceit = list(cached.get("matches") or [])
+    me = str(((cached.get("player") or {}).get("player_id")) or "")
+    rows = [{**m, "source": "cs2"} for m in cs2] + \
+        [{**m, "source": "faceit"} for m in faceit if m.get("source") != "cs2"]
+    return rows, steam64, me
+
+
+def _duels_scan(state: State, steam64: str) -> None:
+    """Read every replay on this PC once (cached on disk) in the background."""
+    from . import demos, duels
+    from .paths import user_data_dir
+
+    folder = _replays(state)
+    on_disk = demos.installed(folder) if folder else []
+    with _duel_lock:
+        todo = [d for d in on_disk if d["path"] not in _duel_state["results"]
+                and d["path"] not in _duel_state["errors"]]
+        if not todo or _duel_state["reading"] or not steam64:
+            return
+        _duel_state["reading"] = True
+
+    def run():
+        try:
+            for d in todo:
+                try:
+                    got = duels.read(Path(d["path"]), steam64, user_data_dir())
+                except (OSError, duels.DuelError):
+                    with _duel_lock:
+                        _duel_state["errors"].add(d["path"])
+                    continue
+                with _duel_lock:
+                    _duel_state["results"][d["path"]] = got
+                    _duel_state["rosters"][d["path"]] = set(got.get("players") or {})
+        finally:
+            with _duel_lock:
+                _duel_state["reading"] = False
+
+    threading.Thread(target=run, name="duels", daemon=True).start()
+
+
+def _boards_warm(rows: List[Dict[str, Any]]) -> None:
+    """Fetch FACEIT scoreboards not kept yet, slowly, so old games count."""
+    from . import demos, encounters
+    from .paths import user_data_dir
+
+    data = user_data_dir()
+    todo = [str(m.get("match_id")) for m in rows if m.get("source") == "faceit"
+            and str(m.get("match_id")) not in _board_state["tried"]
+            and encounters.load_board(data, str(m.get("match_id"))) is None][:30]
+    if not todo or _board_state["fetching"]:
+        return
+    _board_state["fetching"] = True
+
+    def run():
+        try:
+            for found in todo:
+                _board_state["tried"].add(found)
+                try:
+                    encounters.save_board(data, demos.stats(found))
+                except demos.DemoError:
+                    pass
+                time.sleep(1.5)
+        finally:
+            _board_state["fetching"] = False
+
+    threading.Thread(target=run, name="faceit-boards", daemon=True).start()
+
+
+def _match_duels(rows: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    from . import encounters
+
+    with _duel_lock:
+        results = dict(_duel_state["results"])
+        rosters = dict(_duel_state["rosters"])
+    on_disk = [{"name": Path(p).name, "path": p} for p in results]
+    out = {}
+    for m in rows:
+        path = encounters.replay_for(m, on_disk, rosters)
+        if path and results.get(path, {}).get("found_me"):
+            out[f"{m.get('source')}:{m.get('match_id')}"] = results[path]
+    return out
+
+
+def _stats_match(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Everything for one opened match card."""
+    from . import demos, encounters
+    from .paths import user_data_dir
+
+    source = "cs2" if body.get("source") == "cs2" else "faceit"
+    found = str(body.get("match_id") or "")
+    rows, steam64, me = _all_matches(state)
+    match = next((m for m in rows if m["source"] == source and str(m.get("match_id")) == found), None)
+    if match is None:
+        return {"ok": False, "error": "Match not found"}
+    data = user_data_dir()
+    board = None
+    if source == "faceit":
+        board = encounters.load_board(data, found)
+        if board is None:
+            try:
+                board = demos.stats(found)
+                encounters.save_board(data, board)
+            except demos.DemoError as exc:
+                board = {"error": str(exc)}
+    _duels_scan(state, steam64)
+    _boards_warm(rows)
+    boards = {str(m.get("match_id")): encounters.load_board(data, str(m.get("match_id")))
+              for m in rows if m["source"] == "faceit"}
+    boards = {k: v for k, v in boards.items() if v}
+    table = encounters.rosters(rows, boards, me)
+    duels = _match_duels(rows)
+    met = encounters.for_match(f"{source}:{found}", table, duels)
+    job = _replay_jobs.get(found)
+    return {"ok": True, "source": source, "match_id": found, "board": board, **met,
+            "replay": {"url": bool(match.get("replay_url")), "has": met["has_replay"],
+                       "job": dict(job) if job else None},
+            "reading": _duel_state["reading"] or _board_state["fetching"]}
+
+
+def _stats_rivals(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
+    """Across every game: who you meet most, toughest rivals, best partners."""
+    from . import encounters
+    from .paths import user_data_dir
+
+    rows, steam64, me = _all_matches(state)
+    data = user_data_dir()
+    boards = {str(m.get("match_id")): encounters.load_board(data, str(m.get("match_id")))
+              for m in rows if m["source"] == "faceit"}
+    _duels_scan(state, steam64)
+    table = encounters.rosters(rows, {k: v for k, v in boards.items() if v}, me)
+    return {"ok": True, **encounters.rivals(table, _match_duels(rows))}
+
+
+def _stats_replay(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Download Steam's GOTV replay for one CS2 match, to read its duels."""
+    from . import demos
+
+    found = str(body.get("match_id") or "")
+    rows, steam64, _me = _all_matches(state)
+    match = next((m for m in rows if m["source"] == "cs2" and str(m.get("match_id")) == found), None)
+    url = str((match or {}).get("replay_url") or "")
+    folder = _replays(state)
+    if not match or not url.lower().split("?")[0].endswith((".dem", ".dem.bz2")):
+        return {"ok": False, "error": "No replay for this match"}
+    if folder is None:
+        return {"ok": False, "error": "CS2 not found on this PC"}
+    if (_replay_jobs.get(found) or {}).get("state") == "downloading":
+        return {"ok": True, "job": dict(_replay_jobs[found])}
+    stamp = int(match.get("played_at") or 0)
+    target = Path(folder) / f"steam_{stamp}.dem"
+    job = _replay_jobs[found] = {"state": "downloading", "done": 0, "total": 0, "error": ""}
+
+    def progress(done: int, total: int) -> None:
+        job["done"], job["total"] = done, total
+
+    def run():
+        try:
+            demos.download(url, target, progress=progress)
+            job["state"] = "done"
+            _duels_scan(state, steam64)
+        except demos.DemoError as exc:
+            job["state"], job["error"] = "failed", str(exc)
+
+    threading.Thread(target=run, name="steam-replay", daemon=True).start()
+    return {"ok": True, "job": dict(job)}
 
 
 def _demo_utility(_state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
@@ -7351,6 +7543,9 @@ def make_handler(state: State):
         "/api/faceit/forget": _faceit_forget,
         "/api/stats": _stats,
         "/api/stats/steam": _stats_steam,
+        "/api/stats/match": _stats_match,
+        "/api/stats/rivals": _stats_rivals,
+        "/api/stats/replay": _stats_replay,
         "/api/steam/connect": _steam_connect,
         "/api/match/state": _match_state,
         "/api/match/accept": _match_accept,

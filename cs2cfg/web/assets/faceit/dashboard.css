@@ -215,3 +215,72 @@
 [data-panel="faceit"] .fc-match-map b { display:flex; align-items:center; gap:9px; }
 [data-panel="faceit"] .fc-map-logo { width:34px; height:34px; flex:none; object-fit:contain; filter:drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
 @container(max-width:440px) { [data-panel="faceit"] .fc-map-logo { width:26px; height:26px; } }
+/* Opened match: an arrow replaces the Stats button; the card slides open into
+   the full lobby, each player's history with you, and the replay duels. */
+[data-panel="faceit"] .fc-arrow { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; color:var(--ink); background:var(--panel-2); border:1px solid var(--line); cursor:pointer; transition:background .2s, border-color .2s, box-shadow .2s, transform .2s; }
+[data-panel="faceit"] .fc-arrow svg { width:20px; height:20px; transition:transform .32s cubic-bezier(.2,.8,.2,1); }
+[data-panel="faceit"] .fc-arrow:hover { border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-dim); }
+[data-panel="faceit"] .fc-arrow:hover svg { animation:fc-nudge .9s ease-in-out infinite; }
+[data-panel="faceit"] .fc-arrow[aria-expanded="true"] { background:var(--accent-dim); border-color:var(--accent); color:var(--accent); }
+[data-panel="faceit"] .fc-arrow[aria-expanded="true"] svg { transform:rotate(180deg); animation:none; }
+@keyframes fc-nudge { 0%,100% { transform:translateY(0); } 50% { transform:translateY(3px); } }
+[data-panel="faceit"] .fc-match-detail { display:grid; grid-template-rows:0fr; padding:0; gap:0; border-top:0; animation:none; transition:grid-template-rows .32s cubic-bezier(.2,.8,.2,1); background:var(--panel-2); }
+[data-panel="faceit"] .fc-match.open .fc-match-detail { grid-template-rows:1fr; }
+[data-panel="faceit"] .fc-detail-inner { min-height:0; overflow:hidden; opacity:0; transform:translateY(-8px); transition:opacity .25s ease, transform .32s cubic-bezier(.2,.8,.2,1); }
+[data-panel="faceit"] .fc-match.open .fc-detail-inner { opacity:1; transform:none; border-top:1px solid var(--line); }
+[data-panel="faceit"] .fc-detail-tiles { display:flex; gap:28px; flex-wrap:wrap; padding:16px 22px 6px; }
+[data-panel="faceit"] .fc-detail-tiles b { display:block; font-size:12px; }
+[data-panel="faceit"] .fc-live { padding:6px 22px 18px; display:grid; gap:14px; }
+[data-panel="faceit"] .fc-mine { display:grid; grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); gap:8px; }
+[data-panel="faceit"] .fc-mine-tile { display:grid; grid-template-columns:28px 1fr; align-items:center; column-gap:8px; padding:9px 10px; border-radius:10px; background:var(--panel); border:1px solid var(--line); }
+[data-panel="faceit"] .fc-mine-tile span { grid-row:span 2; width:28px; height:28px; border-radius:8px; display:grid; place-items:center; color:var(--accent); background:var(--accent-dim); }
+[data-panel="faceit"] .fc-mine-tile svg { width:16px; height:16px; }
+[data-panel="faceit"] .fc-mine-tile small { margin:0; }
+[data-panel="faceit"] .fc-mine-tile b { font:600 13px var(--mono); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+[data-panel="faceit"] .fc-lobby { display:grid; gap:10px; }
+[data-panel="faceit"] .fc-team { width:100%; border-collapse:collapse; font-size:12px; }
+[data-panel="faceit"] .fc-team thead th { text-align:left; color:var(--muted); font-weight:600; font-size:10px; text-transform:uppercase; letter-spacing:.06em; padding:4px 8px; white-space:nowrap; }
+[data-panel="faceit"] .fc-team thead th svg { width:12px; height:12px; vertical-align:-2px; margin-right:3px; }
+[data-panel="faceit"] .fc-team.ours thead th:first-child { color:var(--good); }
+[data-panel="faceit"] .fc-team.theirs thead th:first-child { color:var(--bad); }
+[data-panel="faceit"] .fc-team td, [data-panel="faceit"] .fc-team tbody th { padding:6px 8px; border-top:1px solid var(--line); font-family:var(--mono); white-space:nowrap; }
+[data-panel="faceit"] .fc-team { table-layout:fixed; }
+[data-panel="faceit"] .fc-team col.c-name { width:22%; } [data-panel="faceit"] .fc-team col.c-num { width:6.5%; } [data-panel="faceit"] .fc-team col.c-duel { width:16%; }
+[data-panel="faceit"] .fc-team tbody th { font-weight:600; font-family:inherit; text-align:left; }
+[data-panel="faceit"] .fc-who { display:flex; align-items:center; gap:8px; min-width:0; }
+[data-panel="faceit"] .fc-who span:last-child { overflow:hidden; text-overflow:ellipsis; }
+[data-panel="faceit"] .fc-team .fc-met { white-space:normal; }
+[data-panel="faceit"] .fc-team tbody th img, [data-panel="faceit"] .fc-initial { width:22px; height:22px; border-radius:6px; flex:none; display:grid; place-items:center; background:var(--panel); font-size:10px; }
+[data-panel="faceit"] .fc-team tr.is-you { background:var(--accent-dim); }
+[data-panel="faceit"] .fc-team tr.is-nemesis .fc-who span:last-child::after { content:" ☠"; color:var(--bad); }
+[data-panel="faceit"] .fc-team .fc-met, [data-panel="faceit"] .fc-team .fc-duel { font-family:inherit; }
+[data-panel="faceit"] .fc-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; margin:0 4px 2px 0; border-radius:999px; background:var(--panel); border:1px solid var(--line); font-size:11px; }
+[data-panel="faceit"] .fc-chip svg { width:12px; height:12px; color:var(--muted); }
+[data-panel="faceit"] .fc-chip b { font:600 11px var(--mono); }
+[data-panel="faceit"] .fc-chip.good { border-color:color-mix(in srgb,var(--good) 55%,transparent); }
+[data-panel="faceit"] .fc-chip.bad { border-color:color-mix(in srgb,var(--bad) 55%,transparent); }
+[data-panel="faceit"] .fc-duel small { color:var(--muted); font-size:10px; margin:0 0 0 2px; display:inline; }
+[data-panel="faceit"] .fc-new { font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; }
+[data-panel="faceit"] .fc-tough { display:inline-flex; align-items:center; gap:5px; vertical-align:middle; margin-right:4px; }
+[data-panel="faceit"] .fc-tough i { width:42px; height:6px; border-radius:3px; background:var(--line); position:relative; overflow:hidden; }
+[data-panel="faceit"] .fc-tough i::after { content:""; position:absolute; inset:0 auto 0 0; width:var(--v); background:var(--good); border-radius:3px; animation:fc-grow .6s cubic-bezier(.2,.8,.2,1) both; }
+[data-panel="faceit"] .fc-tough.even i::after { background:var(--warn,#f5b74a); }
+[data-panel="faceit"] .fc-tough.hard i::after { background:var(--bad); }
+[data-panel="faceit"] .fc-tough b { font:600 11px var(--mono); }
+@keyframes fc-grow { from { width:0; } }
+[data-panel="faceit"] .fc-loading, [data-panel="faceit"] .fc-reading, [data-panel="faceit"] .fc-replay { display:inline-flex; align-items:center; gap:8px; justify-self:start; }
+[data-panel="faceit"] .fc-replay svg { width:14px; height:14px; }
+[data-panel="faceit"] .fc-spin { width:14px; height:14px; border-radius:50%; border:2px solid var(--line); border-top-color:var(--accent); animation:fc-spin .8s linear infinite; }
+@keyframes fc-spin { to { transform:rotate(360deg); } }
+[data-panel="faceit"] .fc-rivals { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-bottom:22px; }
+[data-panel="faceit"] .fc-rivals:empty { display:none; }
+[data-panel="faceit"] .fc-rival { padding:12px 14px; }
+[data-panel="faceit"] .fc-rival h4 { display:flex; align-items:center; gap:6px; margin:0 0 8px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+[data-panel="faceit"] .fc-rival h4 svg { width:15px; height:15px; color:var(--accent); }
+[data-panel="faceit"] .fc-rival ol { list-style:none; margin:0; padding:0; display:grid; gap:5px; }
+[data-panel="faceit"] .fc-rival li { display:flex; justify-content:space-between; gap:8px; font-size:13px; }
+[data-panel="faceit"] .fc-rival li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+[data-panel="faceit"] .fc-rival li b { font:600 12px var(--mono); display:inline-flex; align-items:center; gap:3px; }
+[data-panel="faceit"] .fc-rival li b svg { width:12px; height:12px; }
+@container(max-width:700px) { [data-panel="faceit"] .fc-team .fc-duel, [data-panel="faceit"] .fc-team thead th:last-child, [data-panel="faceit"] .fc-team col.c-duel { display:none; } [data-panel="faceit"] .fc-team col.c-name { width:32%; } [data-panel="faceit"] .fc-live { padding:6px 10px 14px; } }
+@media (prefers-reduced-motion:reduce) { [data-panel="faceit"] .fc-match-detail, [data-panel="faceit"] .fc-detail-inner, [data-panel="faceit"] .fc-arrow svg { transition:none; animation:none; } [data-panel="faceit"] .fc-tough i::after, [data-panel="faceit"] .fc-arrow:hover svg { animation:none; } }

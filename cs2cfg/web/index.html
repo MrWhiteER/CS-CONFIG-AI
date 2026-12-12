@@ -13072,6 +13072,7 @@ async function loadFaceit(opts) {
     if (request !== fcRequest || account !== fcAccount) return;
     if (combined.ok === false) throw Error(combined.error || 'Stats are unavailable.');
     statsData = combined;
+    if (typeof fcLoadRivals === 'function') fcLoadRivals();
     fcData = faceit;
     if (opts && opts.nickname) delete fcSeen.faceit;
     if (faceit.error && !statsData.faceit?.error) statsData.faceit = {...statsData.faceit, error:faceit.error};

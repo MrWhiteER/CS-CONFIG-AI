@@ -1,3 +1,9 @@
+# Stats: opened match + players met before (Claude, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Arrow opens match card; met-before; kill duels | Stats button replaced by an animated arrow; card slides open with the whole lobby inline. Each player: games before, W-L with/against, "tough" %, kills between you (cs2cfg/encounters.py). Replays on this PC are read once (cs2cfg/duels.py, demoparser2): kills each way, damage, openings, trades, clutches, KAST, multi-kills, flash assists, nemesis. Rivals row (met most, toughest, best partners, nemesis). Steam history now keeps each player's Steam account + GOTV replay link; CS2 replay download button. FACEIT scoreboards kept on disk (faceit-boards/). Same branch `claude/project-thread-ngpphw`; patch in project files `match-insights/`. test_encounters, test_steamhistory, test_mapart, stats browser (86) pass; duels checked on a real CS2 demo. Old Steam rows gain accounts on next hourly Steam read. | Owner GUPDATE; owner check on home PC |
+
 # Stats map banners (Claude, 2026-12-11)
 
 | Task | State | Next step |

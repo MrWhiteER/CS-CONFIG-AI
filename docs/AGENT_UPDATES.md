@@ -364,3 +364,7 @@
 - Checks pass (see STATUS). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to the match-card CSS/JS.
 - MAP-BANNERS-002 (Dec 12): owner pointed to github.com/ghostcap-gaming/cs2-map-images. Added mapart.online_picture (fetch on first use, cached in map-banners/online, 404 remembered a day) as the no-CS2 fallback; webui /map-art sends the real image type. test_mapart 10 pass. Local only; waits GUPDATE.
 - MAP-BANNERS-003 (Dec 12): owner asked for map logos (github.com/MurkyYT/cs2-map-icons). Added mapart.logo (CS2 map_icon_<id>.vsvg_c) + online_logo, /map-logo/ route, fcMapLogo badge in cards; MurkyYT loading shots as 2nd picture fallback. Downloaded SVG refused. test_mapart 12, stats browser 82 pass. Local only; waits GUPDATE.
+
+## 2026-12-12 | MATCH-INSIGHTS-001 | Claude -> Codex
+
+- Owner: arrow instead of Stats button, card slides open with all stats; players met before (games, W/L, how hard, kills each way); more ideas. Same branch `claude/project-thread-ngpphw`. New: cs2cfg/encounters.py, cs2cfg/duels.py, /api/stats/match|rivals|replay (webui.py), steamhistory account + replay_url, dashboard.js panel/rivals, dashboard.css block at end, tests/test_encounters.py, stats_merge_browser.js. Codex liquid-glass rebuild: reuse fcPanel/fcRivalsHtml data, don't drop these endpoints. Local only; waits GUPDATE. Delivery pending.

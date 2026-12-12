@@ -40,6 +40,16 @@ async function api(route,body={}){
     Object.assign(reply.teams[0].players[0],{enemies_flashed:7,utility_damage:0});
     return reply;
   }
+  if(route==='/api/stats/match'){
+    if(body.source==='cs2'){
+      const players={};for(let k=0;k<10;k++)if(k!==2)players['n:player '+k]={name:'Player '+k,teammate:k<5,here:k>=5?{kills:k-4,deaths:1,weapon_by:'ak47'}:null,before:k===1?{games:3,with:2,with_wins:2,against:1,against_wins:0,against_losses:1,tough:72,killed_me:5,i_killed:2}:undefined};
+      return {ok:true,players,has_replay:true,mine:{opening_kills:3,opening_deaths:1,trades:2,clutches:[{vs:2,won:true}],kast:78,adr:91.5,multi:{'2':2,'3':1},flash_assists:1},replay:{url:true,has:true}};
+    }
+    const board=structuredClone(scoreboard);board.teams.forEach((t,i)=>t.players.forEach((p,k)=>p.player_id=i||k?'id-'+i+'-'+k:'me'));
+    const players={};board.teams.forEach((t,i)=>t.players.forEach(p=>{if(p.player_id!=='me')players['f:'+p.player_id]={name:p.nickname,teammate:!i};}));
+    return {ok:true,board,players,has_replay:false,replay:{url:false,has:false}};
+  }
+  if(route==='/api/stats/rivals')return {ok:true,met_most:[{name:'Rival 1',games:4}],toughest:[{name:'Rival 2',tough:80}],best_partners:[{name:'Player 1',with:3,with_wins:2}],nemesis:[{name:'Rival 3',killed_me:9}]};
   if(route==='/api/demos/utility')return {ok:true,map:'de_dust2',players:[{name:'Edy',steamid:'76561198000000000',enemies_flashed:4,utility_damage:76}]};
   if(route==='/api/demos/pick'){disk.picked=body.name;return {ok:true};}
   if(route==='/api/demos/waiting')return {waiting:null};
@@ -55,8 +65,8 @@ async function setStatsPreview(name){
   sessionStorage.setItem('stats-source:test',fcSource);
   document.documentElement.dataset.theme=name==='daylight'?'daylight':'violet';
   await loadFaceit();
-  if(name==='cs2')document.querySelector('.fc-match-actions [data-fc-board]').click();
-  if(name!=='cs2')$('mstat-back').classList.add('hidden');
+  if(name==='cs2'){document.querySelector('.fc-arrow').click();await settle();}
+  $('mstat-back').classList.add('hidden');
   document.querySelector('.scroll').scrollTop=0;
   await new Promise(r=>setTimeout(r,750));
 }
@@ -96,22 +106,27 @@ async function runStatsChecks(){
     const image=new Image();image.src=src;await image.decode();
   }));
   check('every known map and fallback has decodable bundled art',true);
-  document.querySelector('[data-fc-board]').click();
-  check('CS2 Tab scoreboard opens',!$('mstat-back').classList.contains('hidden')&&document.querySelectorAll('#mstat-teams tbody tr').length===10);
-  check('CS2 scoreboard columns',[...document.querySelectorAll('#mstat-teams thead th')].slice(0,9).map(e=>e.textContent).join('|')==='Player|Ping|K|A|D|MVP|HS%|Score|K/D');
-  check('Premier utility totals start as unavailable',!!$('mstat-utility')&&document.querySelector('[data-stat="enemies_flashed"]').textContent==='—');
-  $('mstat-utility').click();await settle();
-  check('Premier replay applies utility to its player',document.querySelector('.is-you [data-stat="enemies_flashed"]').textContent==='4'&&document.querySelector('.is-you [data-stat="utility_damage"]').textContent==='76');
-  check('CS2 scoreboard marks you',document.querySelectorAll('#mstat-teams tr.is-you').length===1&&$('mstat-teams').textContent.includes('Your team'));
-  check('CS2 scoreboard has no FACEIT parts',!document.querySelector('#mstat-teams .mstat-level')&&!$('mstat-get')&&!$('mstat-body').textContent.includes('FACEIT'));
-  check('CS2 scoreboard plain header',!/\b(de|cs)_|scrimcomp/.test($('mstat-title').textContent+$('mstat-when').textContent));
+  check('Stats button replaced by an arrow',!document.querySelector('.fc-match-actions .btn')&&!!document.querySelector('.fc-match-actions .fc-arrow svg'));
+  check('rivals cards show',$('fc-rivals').querySelectorAll('.fc-rival').length===4&&$('fc-rivals').textContent.includes('Rival 3'));
+  const cs2Card=[...document.querySelectorAll('.fc-match')].find(c=>c.querySelector('.fc-match-source').textContent.includes('CS2')&&!c.textContent.includes('Dust'));
+  cs2Card.querySelector('.fc-arrow').click();await settle();await settle();
+  check('arrow slides the card open',cs2Card.classList.contains('open')&&!cs2Card.querySelector('.fc-match-detail').hidden&&cs2Card.querySelector('.fc-arrow').getAttribute('aria-expanded')==='true');
+  check('whole lobby inline',cs2Card.querySelectorAll('.fc-team tbody tr').length===10&&cs2Card.querySelectorAll('.fc-team tr.is-you').length===1);
+  check('met before chips',cs2Card.querySelector('.fc-met .fc-chip')&&cs2Card.textContent.includes('3×')&&!!cs2Card.querySelector('.fc-tough.hard'));
+  check('first meeting marked new',cs2Card.querySelectorAll('.fc-new').length===8);
+  check('duels from the replay',cs2Card.querySelectorAll('.fc-duel .fc-chip').length===5);
+  check('match extras tiles',cs2Card.querySelectorAll('.fc-mine-tile').length===7&&cs2Card.textContent.includes('Clutches'));
+  check('opened match plain names',!/\b(de|cs)_|scrimcomp|undefined|NaN/.test(cs2Card.querySelector('.fc-live').textContent));
+  cs2Card.querySelector('.fc-arrow').click();await new Promise(r=>setTimeout(r,400));
+  check('arrow closes the card',!cs2Card.classList.contains('open')&&cs2Card.querySelector('.fc-match-detail').hidden);
   $('mstat-back').classList.add('hidden');statsShown=null;
   check('draw has D',document.querySelectorAll('.fc-match')[5].querySelector('.fc-result').textContent==='D');
-  document.querySelector('[data-fc-expand]').click();await loadFaceit();
+  document.querySelector('[data-fc-expand]').click();await settle();await loadFaceit();
   check('expanded row survives refresh',!$('fc-detail-0').hidden);
+  check('FACEIT lobby inline',$('fc-detail-0').querySelectorAll('.fc-team tbody tr').length===10);
   document.querySelector('[data-fc-metric="adr"]').click();
   check('trend switch uses combined list',$('fc-trend-plot').querySelector('svg').getAttribute('aria-label').startsWith('ADR over 12'));
-  document.querySelector('[data-match]').click();await settle();
+  $('fc-detail-0').querySelector('[data-match]').click();await settle();
   check('FACEIT scoreboard preserved',!$('mstat-back').classList.contains('hidden')&&document.querySelectorAll('.mstat-grid tbody tr').length===10&&calls.some(c=>c.route==='/api/demos/stats'));
   check('FACEIT utility includes a recorded zero',document.querySelector('[data-stat="enemies_flashed"]').textContent==='7'&&document.querySelector('[data-stat="utility_damage"]').textContent==='0');
   hideStats();
