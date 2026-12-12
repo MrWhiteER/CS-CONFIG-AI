@@ -1,20 +1,52 @@
-/* Workshop: one button for a practice map that is set up and ready.
-   Utility training or 5v5 against bots; a few keys get a Workshop job
-   only while on that map and go back on leaving. */
+/* Workshop: pick a map, then a mode (Utility training, 5v5 vs bots, or one
+   of your own uploaded .vcfg modes), then Go. Keys and settings only last
+   while on that map and go back on leaving. */
 (() => {
   const root = () => document.getElementById('workshop-root');
-  let data = null, listening = null;
-  const MODES = [
-    {id: 'utility', icon: '💣', name: 'Utility training'},
-    {id: '5v5', icon: '⚔️', name: '5v5 vs bots'},
-  ];
+  let data = null, listening = null, pickedMap = '', pickedMode = '';
   const yes = v => v ? 'true' : 'false';
 
+  async function call(body) {
+    const d = await api('/api/workshop', body || {});
+    if (d && d.ok === false) throw new Error(d.error || 'Something went wrong.');
+    data = d;
+    if (pickedMode && !data.modes[pickedMode]) pickedMode = '';
+    paint();
+    return d;
+  }
+
+  // Map pictures: CS2's own loading-screen art (/map-art/), else the bundled
+  // drawn art, else a plain card. Logos from /map-logo/ when there is one.
+  function mapPicture(id) {
+    return '<img class="ws-map-pic" src="/map-art/' + esc(id) + '.png" alt="" loading="lazy" decoding="async" ' +
+      'onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'assets/maps/' + esc(id) + '.webp\'}else{this.src=\'assets/maps/fallback.webp\';this.onerror=null}">';
+  }
+  function mapLogo(id) {
+    return '<img class="ws-map-logo" src="/map-logo/' + esc(id) + '.png" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
+  }
+  const mapName = id => (data.maps.find(m => m.id === id) || {}).name || id;
+
+  function sessionLine(s) {
+    if (!s) return '';
+    const mode = data.modes[s.mode] || {icon: '📄', name: s.mode};
+    const text = {launching: 'Starting CS2…', go: 'Switch to CS2, the map loads by itself',
+                  loading: 'Loading map…' + (data.apply_key ? ' (stuck? press ' + data.apply_key + ' in CS2)' : ''),
+                  on_map: 'Ready. Leave the map and your keys go back'}[s.phase] || '';
+    return '<div class="ws-live">' + mapLogo(s.map) + '<span>' + mode.icon + ' ' + esc(mode.name) + ' · ' + esc(mapName(s.map)) + '</span>' +
+      '<span class="sub">' + esc(text) + '</span>' +
+      '<button class="btn small" type="button" data-ws="stop" title="Cancel">✕</button></div>';
+  }
+
+  function mapGrid() {
+    return '<div class="ws-maps">' + data.maps.map(m =>
+      '<button type="button" class="ws-map' + (m.id === pickedMap ? ' on' : '') + '" data-ws-map="' + esc(m.id) +
+      '" aria-pressed="' + yes(m.id === pickedMap) + '">' + mapPicture(m.id) +
+      '<span class="ws-map-name">' + mapLogo(m.id) + esc(m.name) + '</span></button>').join('') + '</div>';
+  }
+
   function options(mode, list) {
-    const toggles = list.filter(o => o.kind === 'toggle'), choices = list.filter(o => o.kind !== 'toggle');
-    return '<div class="ws-options">' + choices.map(one).join('') +
-      '<div class="ws-row">' + toggles.map(one).join('') + '</div></div>';
-    function one(o) {
+    if (!list.length) return '';
+    const one = o => {
       if (o.kind === 'toggle') {
         return '<button type="button" class="btn small ws-toggle' + (o.value ? ' primary' : '') +
           '" data-ws-opt="' + esc(o.id) + '" data-mode="' + mode + '" data-value="' + yes(!o.value) +
@@ -25,80 +57,76 @@
           '" data-ws-opt="' + esc(o.id) + '" data-mode="' + mode + '" data-value=\'' + esc(JSON.stringify(c)) +
           '\' aria-pressed="' + yes(c === o.value) + '">' + esc(o.labels ? o.labels[i] : String(c)) + '</button>').join('') +
         '<span class="sub">' + esc(o.name) + '</span></div>';
-    }
+    };
+    const toggles = list.filter(o => o.kind === 'toggle'), choices = list.filter(o => o.kind !== 'toggle');
+    return '<div class="ws-options">' + choices.map(one).join('') +
+      '<div class="ws-row">' + toggles.map(one).join('') + '</div></div>';
   }
 
   function profileRow(mode, m) {
-    const list = data.profiles || [];
     const current = m.profile ? m.profile.file : '';
     return '<div class="ws-row ws-profile" title="Keyboard and mouse profile from the Controls tab">⌨️🖱️ ' +
       '<select data-ws-profile="' + mode + '"><option value="">— Your normal keys —</option>' +
-      list.map(p => '<option value="' + esc(p.file) + '"' + (p.file === current ? ' selected' : '') + '>' +
+      (data.profiles || []).map(p => '<option value="' + esc(p.file) + '"' + (p.file === current ? ' selected' : '') + '>' +
         esc(p.name) + '</option>').join('') + '</select>' +
       '<button type="button" class="btn small" data-ws-newprofile="' + mode + '" title="New profile for this">➕</button>' +
       (current ? '<button type="button" class="btn small" data-ws-edit="' + esc(current) + '" title="Change its keys on the Controls tab">✏️</button>' : '') +
       '</div>';
   }
 
-  async function call(body) {
-    const d = await api('/api/workshop', body || {});
-    if (d && d.ok === false) throw new Error(d.error || 'Something went wrong.');
-    data = d; paint();
-    return d;
-  }
-
-  function sessionLine(s) {
-    if (!s) return '';
-    const mode = MODES.find(m => m.id === s.mode) || MODES[0];
-    const map = (data.maps.find(m => m.id === s.map) || {}).name || s.map;
-    const text = {launching: 'Starting CS2…', go: 'Switch to CS2, the map loads by itself',
-                  loading: 'Loading map…' + (data.apply_key ? ' (stuck? press ' + data.apply_key + ' in CS2)' : ''),
-                  on_map: 'Ready. Leave the map and your keys go back'}[s.phase] || '';
-    return '<div class="ws-live"><span>' + mode.icon + ' ' + esc(mode.name) + ' · ' + esc(map) + '</span>' +
-      '<span class="sub">' + esc(text) + '</span>' +
-      '<button class="btn small" type="button" data-ws="stop" title="Cancel">✕</button></div>';
-  }
-
-  function card(mode) {
-    const m = data.modes[mode.id];
-    const actions = data.actions.filter(a => a.modes.includes(mode.id));
-    const maps = data.maps.map(x => '<button type="button" class="btn small' + (x.id === m.map ? ' primary' : '') +
-      '" data-ws-map="' + esc(x.id) + '" data-mode="' + mode.id + '" aria-pressed="' + (x.id === m.map) + '">' +
-      esc(x.name) + '</button>').join('');
-    const binds = m.binds.map((b, i) =>
+  function keyRows(mode, m) {
+    const actions = data.actions.filter(a => m.custom || a.modes.includes(mode));
+    return '<div class="ws-binds">' + (m.binds.map((b, i) =>
       '<div class="ws-bind">' +
-        '<button type="button" class="btn small ws-key" data-ws-key="' + i + '" data-mode="' + mode.id + '" title="Press a key or mouse button">⌨️ ' +
-          esc(listening && listening.mode === mode.id && listening.index === i ? '…' : b.label) + '</button>' +
+        '<button type="button" class="btn small ws-key" data-ws-key="' + i + '" data-mode="' + mode + '" title="Press a key or mouse button">⌨️ ' +
+          esc(listening && listening.mode === mode && listening.index === i ? '…' : b.label) + '</button>' +
         '<span aria-hidden="true">→</span>' +
-        '<select data-ws-action="' + i + '" data-mode="' + mode.id + '">' +
+        '<select data-ws-action="' + i + '" data-mode="' + mode + '">' +
           actions.map(a => '<option value="' + a.id + '"' + (a.id === b.action ? ' selected' : '') + '>' +
             a.icon + ' ' + esc(a.name) + '</option>').join('') + '</select>' +
         (b.script ? '<span class="ws-note" title="Your Script Builder script is paused here and comes back when you leave">🧩 ' + esc(b.script) + ' ⏸</span>' : '') +
-        '<button type="button" class="btn small" data-ws-remove="' + i + '" data-mode="' + mode.id + '" title="Remove">🗑️</button>' +
-      '</div>').join('');
-    const level = options(mode.id, m.options);
+        '<button type="button" class="btn small" data-ws-remove="' + i + '" data-mode="' + mode + '" title="Remove">🗑️</button>' +
+      '</div>').join('') || '<span class="sub">No extra key jobs</span>') + '</div>' +
+      '<div class="ws-row"><button type="button" class="btn small" data-ws-add="' + mode + '"' + (data.session ? ' disabled' : '') + ' title="Add a key job">➕ ⌨️</button></div>';
+  }
+
+  function modePicker() {
+    const tiles = data.order.map(id => {
+      const m = data.modes[id];
+      return '<span class="ws-mode-wrap"><button type="button" class="ws-mode' + (id === pickedMode ? ' on' : '') +
+        '" data-ws-mode="' + esc(id) + '" aria-pressed="' + yes(id === pickedMode) + '"><span class="ws-mode-icon">' + m.icon +
+        '</span><span>' + esc(m.name) + '</span></button>' +
+        (m.custom ? '<button type="button" class="btn small ws-mode-del" data-ws-delmode="' + esc(id) + '" title="Remove this mode">🗑️</button>' : '') +
+        '</span>';
+    }).join('');
+    return '<div class="ws-head"><button type="button" class="btn small" data-ws="maps" title="Other map">↩ 🗺️</button>' +
+      '<span class="ws-picked">' + mapLogo(pickedMap) + esc(mapName(pickedMap)) + '</span></div>' +
+      '<div class="ws-modes">' + tiles +
+      '<label class="ws-mode ws-upload" title="Your own mode: a .vcfg with the game settings">' +
+        '<span class="ws-mode-icon">📤</span><span>Upload .vcfg</span>' +
+        '<input type="file" accept=".vcfg,.cfg,text/plain" data-ws-upload hidden></label></div>';
+  }
+
+  function modePanel() {
+    const m = data.modes[pickedMode];
+    if (!m) return '';
     const busy = !!data.session;
-    return '<section class="panel ws-card">' +
-      '<h2>' + mode.icon + ' ' + esc(mode.name) + '</h2>' +
-      '<div class="ws-row ws-maps">🗺️ ' + maps + '</div>' + level +
-      profileRow(mode.id, m) +
-      '<div class="ws-binds">' + (binds || '<span class="sub">No extra key jobs</span>') + '</div>' +
-      '<div class="ws-row"><button type="button" class="btn small" data-ws-add="' + mode.id + '"' + (busy ? ' disabled' : '') + ' title="Add a key swap">➕ ⌨️</button></div>' +
+    return '<section class="panel ws-card"><h2>' + m.icon + ' ' + esc(m.name) + ' · ' + esc(mapName(pickedMap)) + '</h2>' +
+      options(pickedMode, m.options) + profileRow(pickedMode, m) + keyRows(pickedMode, m) +
       (m.problems.length ? '<p class="ws-warn">⚠️ ' + m.problems.map(esc).join('<br>⚠️ ') + '</p>' : '') +
-      '<button type="button" class="btn primary ws-go" data-ws-go="' + mode.id + '"' +
-        (busy || m.problems.length ? ' disabled' : '') + '>▶ Go</button>' +
-    '</section>';
+      '<button type="button" class="btn primary ws-go" data-ws-go="' + esc(pickedMode) + '"' +
+        (busy || m.problems.length ? ' disabled' : '') + '>▶ Go</button></section>';
   }
 
   function paint() {
     const host = root();
     if (!host || !data) return;
     host.innerHTML = sessionLine(data.session) +
-      '<div class="ws-grid">' + MODES.map(card).join('') + '</div>';
+      (pickedMap ? modePicker() + modePanel() : mapGrid());
   }
 
   async function saveBinds(mode, binds) {
-    await call({action: 'binds', mode, binds: binds.map(b => ({key: b.key, action: b.action}))});
+    await call({action: 'binds', mode, binds: binds.filter(b => b.key).map(b => ({key: b.key, action: b.action}))});
   }
 
   function stopListening() {
@@ -111,14 +139,14 @@
     const {mode, index} = listening;
     stopListening();
     const binds = data.modes[mode].binds.slice();
-    const action = (binds[index] || {}).action || data.actions.find(a => a.modes.includes(mode)).id;
+    const action = (binds[index] || {}).action || data.actions[0].id;
     binds[index] = {key: code, action};
     try { await saveBinds(mode, binds); } catch (e) { status(e.message, true); paint(); }
   }
 
   function onKey(e) {
     e.preventDefault(); e.stopPropagation();
-    if (e.code === 'Escape') { stopListening(); paint(); return; }
+    if (e.code === 'Escape') { stopListening(); call({}).catch(() => {}); return; }
     takeKey(e.code);
   }
 
@@ -142,17 +170,23 @@
     if (!b) return;
     const mode = b.dataset.mode;
     try {
+      if (b.dataset.wsMap) { pickedMap = b.dataset.wsMap; return paint(); }
+      if (b.dataset.ws === 'maps') { pickedMap = ''; pickedMode = ''; return paint(); }
+      if (b.dataset.wsMode) { pickedMode = b.dataset.wsMode; return paint(); }
+      if (b.dataset.wsDelmode) {
+        if (pickedMode === b.dataset.wsDelmode) pickedMode = '';
+        return await call({action: 'remove_mode', mode: b.dataset.wsDelmode});
+      }
       if (b.dataset.wsKey != null) return listen(mode, Number(b.dataset.wsKey));
       if (b.dataset.wsAdd) {
         const m = data.modes[b.dataset.wsAdd];
-        m.binds.push({key: '', label: '…', action: data.actions.find(a => a.modes.includes(b.dataset.wsAdd)).id});
+        const first = data.actions.find(a => m.custom || a.modes.includes(b.dataset.wsAdd));
+        m.binds.push({key: '', label: '…', action: first.id});
         return listen(b.dataset.wsAdd, m.binds.length - 1);
       }
       if (b.dataset.wsRemove != null) {
-        const binds = data.modes[mode].binds.filter((_, i) => i !== Number(b.dataset.wsRemove));
-        return await saveBinds(mode, binds);
+        return await saveBinds(mode, data.modes[mode].binds.filter((_, i) => i !== Number(b.dataset.wsRemove)));
       }
-      if (b.dataset.wsMap) { data.modes[mode].map = b.dataset.wsMap; return paint(); }
       if (b.dataset.wsOpt) return await call({action: 'option', mode, option: b.dataset.wsOpt, value: JSON.parse(b.dataset.value)});
       if (b.dataset.wsNewprofile) return await call({action: 'new_profile', mode: b.dataset.wsNewprofile});
       if (b.dataset.wsEdit) {
@@ -164,12 +198,25 @@
       if (b.dataset.ws === 'stop') return await call({action: 'stop'});
       if (b.dataset.wsGo) {
         b.disabled = true;
-        await call({action: 'start', mode: b.dataset.wsGo, map: data.modes[b.dataset.wsGo].map});
+        await call({action: 'start', mode: b.dataset.wsGo, map: pickedMap});
       }
     } catch (err) { status(err.message || String(err), true); paint(); }
   });
 
   document.addEventListener('change', async e => {
+    const upload = e.target.closest('#workshop-root input[data-ws-upload]');
+    if (upload) {
+      const file = upload.files && upload.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 64 * 1024) throw new Error('That file is too big for a mode (64 KB at most).');
+        const before = new Set(data.order);
+        await call({action: 'upload', name: file.name, text: await file.text()});
+        pickedMode = data.order.find(id => !before.has(id)) || pickedMode;
+        paint();
+      } catch (err) { status(err.message || String(err), true); }
+      return;
+    }
     const pick = e.target.closest('#workshop-root select[data-ws-profile]');
     if (pick) {
       try { await call({action: 'profile', mode: pick.dataset.wsProfile, file: pick.value}); }
@@ -178,10 +225,9 @@
     }
     const s = e.target.closest('#workshop-root select[data-ws-action]');
     if (!s) return;
-    const mode = s.dataset.mode;
-    const binds = data.modes[mode].binds.slice();
+    const binds = data.modes[s.dataset.mode].binds.slice();
     binds[Number(s.dataset.wsAction)] = {...binds[Number(s.dataset.wsAction)], action: s.value};
-    try { await saveBinds(mode, binds.filter(b => b.key)); } catch (err) { status(err.message, true); }
+    try { await saveBinds(s.dataset.mode, binds); } catch (err) { status(err.message, true); }
   });
 
   // Load when the tab opens; follow a running session while it is open.
@@ -191,7 +237,8 @@
     const open = tab && tab.getAttribute('aria-selected') === 'true';
     clearInterval(timer); timer = null;
     if (!open) { stopListening(); return; }
-    call({}).catch(err => status(err.message, true));
+    call({}).then(d => { if (d.session) { pickedMap = d.session.map; pickedMode = d.session.mode; paint(); } })
+      .catch(err => status(err.message, true));
     timer = setInterval(() => { if (data && data.session && !listening) call({}).catch(() => {}); }, 3000);
   }
   if (tab) {

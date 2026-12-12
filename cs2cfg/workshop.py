@@ -71,7 +71,7 @@ ACTIONS: Dict[str, Dict[str, Any]] = {
 DEFAULT_BINDS = {"utility": [{"key": "mouse5", "action": "voice_rethrow"}], "5v5": []}
 
 MAPS = ("de_mirage", "de_dust2", "de_inferno", "de_nuke", "de_ancient",
-        "de_anubis", "de_train", "de_overpass", "de_vertigo")
+        "de_anubis", "de_train", "de_overpass", "de_vertigo", "cs_office", "cs_italy")
 
 # Every game setting the page can change, per mode. ``lines`` turns the
 # picked value into server commands; nothing typed on the page reaches a cfg.
@@ -174,10 +174,14 @@ def load() -> Dict[str, Any]:
         data = {}
     if not isinstance(data, dict):
         data = {}
+    custom = data.get("custom") if isinstance(data.get("custom"), list) else []
+    data["custom"] = [{"id": str(c["id"]), "name": str(c.get("name") or c["id"])[:40]}
+                      for c in custom if isinstance(c, dict) and _CUSTOM_ID.fullmatch(str(c.get("id")))]
+    every = list(MODES) + [c["id"] for c in data["custom"]]
     binds = data.get("binds") if isinstance(data.get("binds"), dict) else {}
-    data["binds"] = {m: _clean_binds(binds.get(m, DEFAULT_BINDS[m]), m) for m in MODES}
-    maps_ = data.get("map") if isinstance(data.get("map"), dict) else {}
-    data["map"] = {m: maps_.get(m) if maps_.get(m) in MAPS else "de_mirage" for m in MODES}
+    data["binds"] = {m: _clean_binds(binds.get(m, DEFAULT_BINDS.get(m, [])), m) for m in every}
+    data["last_map"] = data.get("last_map") if data.get("last_map") in MAPS else "de_mirage"
+    data.pop("map", None)
     options = data.get("options") if isinstance(data.get("options"), dict) else {}
     if "difficulty" in data and "difficulty" not in (options.get("5v5") or {}):
         options["5v5"] = {**(options.get("5v5") or {}), "difficulty": data.get("difficulty")}
@@ -186,7 +190,7 @@ def load() -> Dict[str, Any]:
     profiles = data.get("profile") if isinstance(data.get("profile"), dict) else {}
     # None: never picked, so a profile named for it is linked by itself.
     # "": the player picked "no profile".
-    data["profile"] = {m: (str(profiles[m] or "") if m in profiles else None) for m in MODES}
+    data["profile"] = {m: (None if profiles.get(m) is None else str(profiles[m])) for m in every}
     if not isinstance(data.get("session"), dict):
         data["session"] = None
     return data
@@ -210,7 +214,7 @@ def _clean_binds(items: Any, mode: str) -> List[Dict[str, str]]:
             continue
         key = str(item.get("key") or "").lower()
         action = str(item.get("action") or "")
-        if action not in ACTIONS or mode not in ACTIONS[action]["modes"]:
+        if action not in ACTIONS or not (mode in ACTIONS[action]["modes"] or is_custom(mode)):
             continue
         if not (key in keys.DIRECT or re.fullmatch(r"scancode\d{1,3}", key)):
             continue
@@ -220,6 +224,128 @@ def _clean_binds(items: Any, mode: str) -> List[Dict[str, str]]:
         seen.add(physical)
         out.append({"key": key, "action": action})
     return out[:8]
+
+
+# ---------------------------------------------------------------------------
+# The player's own modes: a .vcfg they upload with the game settings
+# ---------------------------------------------------------------------------
+
+_CUSTOM_ID = re.compile(r"c_[a-z0-9_]{1,40}")
+MAX_UPLOAD = 64 * 1024
+MAX_CUSTOM = 12
+# Not in an uploaded mode: the map is the one picked in the Workshop, and a
+# config run from inside it would get past the put-back on leaving.
+REFUSED = {"map", "changelevel", "host_workshop_map", "quit", "exit", "disconnect",
+           "connect", "retry", "exec", "execifexists", "unbindall", "host_writeconfig",
+           "writecfg", "rcon", "rcon_password", "password", "playdemo"}
+_SERVER_PREFIXES = ("mp_", "bot_", "sv_", "cash_", "ff_", "ammo_", "spec_", "tv_",
+                    "weapon_", "nav_", "host_")
+
+
+def is_custom(mode: str) -> bool:
+    return bool(_CUSTOM_ID.fullmatch(mode or ""))
+
+
+def _custom_dir() -> Path:
+    return _store().parent / "workshop-modes"
+
+
+def read_mode_file(text: str) -> Dict[str, Any]:
+    """Check an uploaded mode and say what it changes.
+
+    Returns ``{"lines", "keys", "settings", "aliases"}``; raises ValueError
+    with plain words when something in it can't be used.
+    """
+    if len(text.encode("utf-8")) > MAX_UPLOAD:
+        raise ValueError("That file is too big for a mode (64 KB at most).")
+    document = cfglang.parse(text)
+    lines: List[str] = []
+    keys: Dict[str, Tuple[str, str]] = {}
+    settings: Dict[str, str] = {}
+    aliases: List[str] = []
+    refused: List[str] = []
+    for line in document.lines:
+        for command in line.commands:
+            name = command.lname
+            if name in REFUSED:
+                refused.append(command.name)
+                continue
+            raw = line.raw[command.start:command.end].strip().rstrip(";").strip()
+            if "\n" in raw or "\r" in raw:
+                continue
+            bound = cfglang.bind_definition(command)
+            defined = cfglang.alias_definition(command)
+            if bound:
+                keys[cfgscan.physical_key(bound[0])] = (bound[0], bound[1])
+            elif name == "unbind" and len(command.tokens) > 1:
+                keys[cfgscan.physical_key(command.arg_text(0))] = (command.arg_text(0), "")
+            elif defined:
+                aliases.append(defined[0])
+            elif (len(command.tokens) == 2 and name not in cfglang.EXECUTABLE
+                  and not name.startswith(_SERVER_PREFIXES) and not name.startswith(("+", "-", "!"))):
+                settings[command.name] = command.arg_text(0)
+            lines.append(raw)
+    if refused:
+        raise ValueError("A mode can't run " + ", ".join(sorted(set(refused))) +
+                         ". The Workshop loads the map itself; take those lines out and upload again.")
+    if not lines:
+        raise ValueError("That file has no settings in it.")
+    return {"lines": lines, "keys": keys, "settings": settings, "aliases": aliases}
+
+
+def add_mode(name: str, text: str) -> str:
+    """Save an uploaded mode; returns its id."""
+    from . import fileio
+
+    read_mode_file(text)
+    clean = re.sub(r"\.(v?cfg)$", "", str(name or ""), flags=re.I)
+    clean = re.sub(r"[_\-.]+", " ", clean).strip()[:40] or "My mode"
+    slug = re.sub(r"[^a-z0-9]+", "_", clean.lower()).strip("_")[:30] or "mode"
+    with _LOCK:
+        data = load()
+        if len(data["custom"]) >= MAX_CUSTOM:
+            raise ValueError(f"You have {MAX_CUSTOM} modes already. Remove one first.")
+        taken = {c["id"] for c in data["custom"]}
+        mode, n = "c_" + slug, 2
+        while mode in taken:
+            mode, n = f"c_{slug}_{n}", n + 1
+        folder = _custom_dir()
+        folder.mkdir(parents=True, exist_ok=True)
+        fileio.write_text(folder / (mode + ".cfg"), text)
+        data["custom"].append({"id": mode, "name": clean[:1].upper() + clean[1:]})
+        save(data)
+    return mode
+
+
+def remove_mode(mode: str) -> None:
+    with _LOCK:
+        data = load()
+        _no_session(data)
+        data["custom"] = [c for c in data["custom"] if c["id"] != mode]
+        for table in ("binds", "profile"):
+            data[table].pop(mode, None)
+        save(data)
+        (_custom_dir() / (mode + ".cfg")).unlink(missing_ok=True)
+
+
+def _mode_file(mode: str) -> Dict[str, Any]:
+    try:
+        text = (_custom_dir() / (mode + ".cfg")).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        raise ValueError("That mode's file is gone. Upload it again.")
+    return read_mode_file(text)
+
+
+def mode_name(data: Dict[str, Any], mode: str) -> str:
+    if mode == "utility":
+        return "Utility training"
+    if mode == "5v5":
+        return "5v5 against bots"
+    return next((c["name"] for c in data["custom"] if c["id"] == mode), mode)
+
+
+def _known(data: Dict[str, Any], mode: str) -> bool:
+    return mode in MODES or any(c["id"] == mode for c in data["custom"])
 
 
 # ---------------------------------------------------------------------------
@@ -262,12 +388,14 @@ def plan(result: Optional[cfgscan.ScanResult], mode: str,
          data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Everything one session does: the cfg text, the keys it changes (for
     the put-back) and anything that would break a Script Builder script."""
-    from . import keys as keynames, layouts, maps
+    from . import layouts
 
     data = data or load()
-    binds = data["binds"][mode]
+    if not _known(data, mode):
+        raise ValueError("Pick a mode.")
+    binds = data["binds"].get(mode, [])
     used = builder_keys(result)
-    profile = data["profile"][mode] or ""
+    profile = data["profile"].get(mode) or ""
     if result is None or not (profile and cfgscan.is_match_profile(result, profile)):
         profile = ""
     lines: List[str] = []
@@ -293,22 +421,36 @@ def plan(result: Optional[cfgscan.ScanResult], mode: str,
         for physical in own:
             if physical not in pins:
                 moved[physical] = "profile"
+    settings: Dict[str, str] = {}
+    aliases: List[str] = []
+    if mode in OPTIONS:
+        game = settings_lines(mode, data["options"][mode])
+    else:
+        # The player's own mode, after the profile so its keys win.
+        own_mode = _mode_file(mode)
+        game = list(own_mode["lines"])
+        settings, aliases = own_mode["settings"], own_mode["aliases"]
+        for physical, pair in own_mode["keys"].items():
+            changed[physical] = pair
+            moved[physical] = "mode"
     job_lines, swapped, let_go = key_jobs(binds)
     changed.update(swapped)
     for physical in swapped:
         moved[physical] = "workshop"
     problems = check_moved(moved, used, profile_name=_profile_name(profile))
-    title = "Utility training" if mode == "utility" else "5v5 against bots"
+    title = mode_name(data, mode)
     text = "\n".join([
         MARKER,
         f"// Workshop: {title}. Runs only on the Workshop map; CS CONFIG AI",
         "// puts every key back when you leave it.",
         "",
-        "// Game", *settings_lines(mode, data["options"][mode]), "",
-        "// Keyboard and mouse", *lines, *job_lines, "",
+        "// Keyboard and mouse", *lines, "",
+        "// Game", *game, "",
+        "// Workshop keys", *job_lines, "",
         f'echo "CS CONFIG AI: Workshop ready ({title})"',
     ]) + "\n"
     return {"text": text, "keys": changed, "let_go": let_go,
+            "settings": settings, "aliases": aliases,
             "files": [profile] if profile else [], "problems": problems,
             "profile": profile}
 
@@ -398,7 +540,7 @@ def check_moved(moved: Dict[str, str], used: Dict[str, Dict[str, str]],
             continue
         held = info.get("by_label") or "its key"
         where = (f'Your profile "{profile_name}" changes' if source == "profile" and profile_name
-                 else "The Workshop changes")
+                 else "Your mode file changes" if source == "mode" else "The Workshop changes")
         problems.append(f'{where} {keys.label(physical)}, which your script "{info["script"]}" '
                         f'uses while you hold {held}. Give {held} a job there too, or pick another key.')
     return problems
@@ -431,8 +573,6 @@ def start(result: Optional[cfgscan.ScanResult], mode: str, map_id: str,
 
     if result is None:
         raise ValueError("Pick your config folder first (Settings).")
-    if mode not in MODES:
-        raise ValueError("Pick Utility training or 5v5.")
     map_id = maps.canonical(map_id).lower()
     if map_id not in MAPS:
         raise ValueError("Pick a map from the list.")
@@ -446,9 +586,9 @@ def start(result: Optional[cfgscan.ScanResult], mode: str, map_id: str,
         folder = _cfg_dir(result)
         _write(folder / CFG_NAME, made["text"])
         mapconfig.set_app_setup(SETUP_NAME, [map_id], made["keys"], made["let_go"],
-                                made["files"])
+                                made["files"], made["settings"], made["aliases"])
         mapconfig.write_reset(result)
-        data["map"][mode] = map_id
+        data["last_map"] = map_id
         data["session"] = {"mode": mode, "map": map_id, "started": time.time(),
                            "phase": "go" if running else "launching", "applied": False}
         if running:
@@ -611,9 +751,9 @@ def summary(result: Optional[cfgscan.ScanResult]) -> Dict[str, Any]:
     profiles = [{"file": str(e["file"]), "name": _profile_name(str(e["file"]))}
                 for e in cfgscan.match_profiles(result)] if result is not None else []
     modes = {}
-    for mode in MODES:
+    for mode in list(MODES) + [c["id"] for c in data["custom"]]:
         binds = []
-        for item in data["binds"][mode]:
+        for item in data["binds"].get(mode, []):
             info = used.get(cfgscan.physical_key(item["key"]))
             binds.append({**item, "label": keys.label(item["key"]),
                           "name": ACTIONS[item["action"]]["name"],
@@ -622,20 +762,26 @@ def summary(result: Optional[cfgscan.ScanResult]) -> Dict[str, Any]:
                           "script_role": info["role"] if info else ""})
         try:
             problems = plan(result, mode, data)["problems"]
+        except ValueError as exc:
+            problems = [str(exc)]
         except Exception:
-            problems = check_binds(data["binds"][mode], used)
-        profile = linked[mode]
+            problems = check_binds(data["binds"].get(mode, []), used)
+        profile = linked.get(mode) or data["profile"].get(mode) or ""
         modes[mode] = {
-            "map": data["map"][mode], "binds": binds, "problems": problems,
+            "id": mode, "name": mode_name(data, mode), "custom": is_custom(mode),
+            "icon": {"utility": "💣", "5v5": "⚔️"}.get(mode, "📄"),
+            "binds": binds, "problems": problems,
             "profile": {"file": profile, "name": _profile_name(profile)} if profile else None,
             "options": [{**{k: v for k, v in opt.items() if k != "lines"}, "value": data["options"][mode][opt["id"]]}
-                        for opt in OPTIONS[mode]],
+                        for opt in OPTIONS.get(mode, [])],
         }
     key = applynow.current_key(result) if result is not None else None
     return {
         "ok": True,
         "modes": modes,
         "profiles": profiles,
+        "order": list(modes),
+        "last_map": data["last_map"],
         "maps": [{"id": m, "name": maps.display(m)} for m in MAPS],
         "actions": [{"id": k, "name": v["name"], "icon": v["icon"], "modes": list(v["modes"])}
                     for k, v in ACTIONS.items()],
@@ -650,17 +796,17 @@ def _no_session(data: Dict[str, Any]) -> None:
 
 
 def set_binds(mode: str, binds: Any) -> None:
-    if mode not in MODES:
-        raise ValueError("Pick Utility training or 5v5.")
     with _LOCK:
         data = load()
+        if not _known(data, mode):
+            raise ValueError("Pick a mode.")
         _no_session(data)
         data["binds"][mode] = _clean_binds(binds, mode)
         save(data)
 
 
 def set_option(mode: str, option: str, value: Any) -> None:
-    if mode not in MODES:
+    if mode not in OPTIONS:
         raise ValueError("Pick Utility training or 5v5.")
     opt = next((o for o in OPTIONS[mode] if o["id"] == option), None)
     if opt is None:
@@ -677,12 +823,12 @@ def set_option(mode: str, option: str, value: Any) -> None:
 
 
 def set_profile(result: Optional[cfgscan.ScanResult], mode: str, file: str) -> None:
-    if mode not in MODES:
-        raise ValueError("Pick Utility training or 5v5.")
     if file and (result is None or not cfgscan.is_match_profile(result, file)):
         raise ValueError("That profile is not on the Controls tab any more.")
     with _LOCK:
         data = load()
+        if not _known(data, mode):
+            raise ValueError("Pick a mode.")
         _no_session(data)
         data["profile"][mode] = file
         save(data)

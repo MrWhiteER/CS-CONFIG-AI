@@ -141,6 +141,8 @@ def app_setups(data: Dict[str, Any]) -> List[Dict[str, Any]]:
                 "maps": [str(m).lower() for m in setup.get("maps") or []],
                 "keys": keys,
                 "files": [str(f) for f in setup.get("files") or [] if isinstance(f, str)],
+                "settings": {str(k): str(v) for k, v in (setup.get("settings") or {}).items()},
+                "aliases": [str(a) for a in setup.get("aliases") or []],
                 "let_go": [str(x) for x in setup.get("let_go") or []
                            if _LET_GO.fullmatch(str(x))]}
         if setup.get("retired"):
@@ -150,7 +152,9 @@ def app_setups(data: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def set_app_setup(name: str, maps_: List[str], keys: Dict[str, Tuple[str, str]],
-                  let_go: List[str], files: Optional[List[str]] = None) -> None:
+                  let_go: List[str], files: Optional[List[str]] = None,
+                  settings: Optional[Dict[str, str]] = None,
+                  aliases: Optional[List[str]] = None) -> None:
     """Add or replace the app's own setup called ``name``."""
     with _STATE_LOCK:
         data = load()
@@ -158,7 +162,8 @@ def set_app_setup(name: str, maps_: List[str], keys: Dict[str, Tuple[str, str]],
                 if isinstance(s, dict) and s.get("name") != name]
         rest.append({"name": name, "maps": [str(m).lower() for m in maps_],
                      "keys": {k: list(v) for k, v in keys.items()},
-                     "let_go": list(let_go), "files": list(files or [])})
+                     "let_go": list(let_go), "files": list(files or []),
+                     "settings": dict(settings or {}), "aliases": list(aliases or [])})
         data["app_setups"] = rest
         save(data)
 
@@ -258,6 +263,10 @@ def touched_for(result: cfgscan.ScanResult, setups: List[Dict[str, Any]]) -> Dic
             have, bodies = found["keys"].get(physical, (spelled, set()))
             bodies.add(body)
             found["keys"][physical] = (have, bodies)
+        for name, value in (setup.get("settings") or {}).items():
+            found["settings"].setdefault(name, set()).add(value)
+        for name in setup.get("aliases") or []:
+            found["aliases"].add(name)
         for line in setup.get("let_go") or []:
             if line not in found["let_go"]:
                 found["let_go"].append(line)

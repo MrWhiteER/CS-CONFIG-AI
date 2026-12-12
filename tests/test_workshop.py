@@ -159,6 +159,7 @@ class TestOptions(Case):
 
 class TestProfiles(Case):
     def test_profiles_named_for_a_mode_are_linked_by_themselves(self):
+        workshop.add_mode("Other.vcfg", "sv_cheats 1\n")   # saves before any link
         out = workshop.summary(self.result)
         self.assertEqual(out["modes"]["utility"]["profile"]["file"], "mrwhiteer/lan/utility.vcfg")
         self.assertEqual(out["modes"]["5v5"]["profile"]["file"], "mrwhiteer/lan/5v5.vcfg")
@@ -197,6 +198,47 @@ class TestProfiles(Case):
         self.assertIn("5v5", problems[0])
         with self.assertRaises(ValueError):
             workshop.start(self.result, "5v5", "de_mirage", running=False)
+
+
+class TestOwnModes(Case):
+    TEXT = ('sv_cheats 1\nmp_roundtime 60\nbot_quota 2\n'
+            'bind "mouse3" "noclip"\nalias "!heal" "ent_fire !self sethealth 999"\n'
+            'cl_crosshairsize "5"\n')
+
+    def test_upload_becomes_a_mode_and_runs_its_file(self):
+        mode = workshop.add_mode("Retake_practice.vcfg", self.TEXT)
+        self.assertEqual(mode, "c_retake_practice")
+        out = workshop.summary(self.result)
+        self.assertIn(mode, out["order"])
+        self.assertEqual(out["modes"][mode]["name"], "Retake practice")
+        workshop.set_profile(self.result, mode, "")
+        text = workshop.plan(self.result, mode)["text"]
+        self.assertIn('bind "mouse3" "noclip"', text)
+        self.assertIn("bot_quota 2", text)
+
+    def test_refuses_map_quit_and_exec(self):
+        for bad in ("map de_dust2\n", "quit\n", 'exec "other.cfg"\n', "\n// nothing\n"):
+            with self.assertRaises(ValueError):
+                workshop.add_mode("x.vcfg", bad)
+        with self.assertRaises(ValueError):
+            workshop.add_mode("big.vcfg", "sv_cheats 1\n" * 10000)
+
+    def test_its_keys_settings_and_scripts_go_back(self):
+        mode = workshop.add_mode("Retake.vcfg", self.TEXT)
+        workshop.set_profile(self.result, mode, "")
+        workshop.start(self.result, mode, "de_inferno", running=False)
+        self.send("de_inferno", "playing")
+        text = mapconfig.reset_text(self.result, mapconfig.setups_for(mapconfig.load(), self.result))
+        self.assertIn('bind "mouse3" "player_ping"', text)
+        self.assertIn("cl_crosshairsize", text)
+        self.assertNotIn("bot_quota", text)     # server only, dies with the map
+
+    def test_remove(self):
+        mode = workshop.add_mode("Retake.vcfg", self.TEXT)
+        workshop.remove_mode(mode)
+        self.assertNotIn(mode, workshop.summary(self.result)["order"])
+        with self.assertRaises(ValueError):
+            workshop.start(self.result, mode, "de_inferno", running=False)
 
 
 class TestScriptBuilderKeys(Case):

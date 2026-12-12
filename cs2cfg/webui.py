@@ -5480,13 +5480,18 @@ def _workshop(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                                 body.get("value"))
         elif action == "profile":
             workshop.set_profile(result, str(body.get("mode") or ""), str(body.get("file") or ""))
+        elif action == "upload":
+            workshop.add_mode(str(body.get("name") or ""), str(body.get("text") or ""))
+        elif action == "remove_mode":
+            workshop.remove_mode(str(body.get("mode") or ""))
         elif action == "new_profile":
             # A Controls profile of its own, starting from CS2's default keys
             # (Edy's rule for new profiles); edited on the Controls tab.
             mode = str(body.get("mode") or "")
-            name = {"utility": "Workshop Utility", "5v5": "Workshop 5v5"}.get(mode)
-            if not name:
-                raise ValueError("Pick Utility training or 5v5.")
+            held = workshop.load()
+            if not workshop._known(held, mode):
+                raise ValueError("Pick a mode.")
+            name = "Workshop " + workshop.mode_name(held, mode).replace(" against bots", "")
             made = _cfg_layouts_create(state, {"name": name, "start": "defaults"})
             if not made.get("ok"):
                 return made
