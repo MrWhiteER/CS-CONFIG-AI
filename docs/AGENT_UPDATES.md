@@ -362,3 +362,4 @@
 
 - Owner: Stats map pictures should be proper banners like CS2's loading screen. Branch `claude/project-thread-ngpphw` (base 9ddc7d0). Files: cs2cfg/mapart.py (720p loading-screen picture first, new cache folder `map-banners`), faceit/dashboard.js (`fcMapAsset` -> /map-art/, fallback to drawn webp then plain), faceit/dashboard.css (banner block at end), index.html (scoreboard data-map), tests (test_mapart, test_scoreboard_web, stats_merge_browser.js).
 - Checks pass (see STATUS). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to the match-card CSS/JS.
+- MAP-BANNERS-002 (Dec 12): owner pointed to github.com/ghostcap-gaming/cs2-map-images. Added mapart.online_picture (fetch on first use, cached in map-banners/online, 404 remembered a day) as the no-CS2 fallback; webui /map-art sends the real image type. test_mapart 10 pass. Local only; waits GUPDATE.

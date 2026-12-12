@@ -7526,7 +7526,8 @@ def make_handler(state: State):
                 # A map's real loading-screen picture, cut out of the player's
                 # own CS2 files (cs2cfg.mapart). The id is checked against a
                 # plain [a-z0-9_] pattern there, so no path can be asked for.
-                # 404 when CS2 is not here: the page shows its plain card.
+                # No CS2 here: the community picture set (mapart.online_picture);
+                # 404 when neither has it: the page shows its drawn/plain card.
                 from . import mapart
                 from .paths import user_data_dir
 
@@ -7535,13 +7536,14 @@ def make_handler(state: State):
                     dir_vpk = _skins_vpk(state)
                 except Exception:
                     dir_vpk = None
-                art = mapart.picture(dir_vpk, user_data_dir(), wanted)
+                art = mapart.picture(dir_vpk, user_data_dir(), wanted) or \
+                    mapart.online_picture(user_data_dir(), wanted)
                 if art is None:
                     self._send_json({"error": "no picture"}, 404)
                     return
                 data = art.read_bytes()
                 self.send_response(200)
-                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Type", mapart.content_type(data) or "image/png")
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "max-age=86400")
                 self.end_headers()

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import re
 import threading
+import time
+import urllib.request
 from pathlib import Path
 from typing import Optional
 
@@ -89,6 +91,71 @@ def picture(dir_vpk: Optional[Path], cache_dir: Path, map_id: str) -> Optional[P
             return out
         except (OSError, vpk.VpkError):
             return None
+
+
+# No CS2 on this PC: the public community set at github.com/ghostcap-gaming/
+# cs2-map-images (16:9 map screenshots "for your CS2-related projects",
+# incl. many community maps). Fetched on first use and kept on this PC only;
+# the app itself still ships none of these pictures.
+ONLINE = "https://raw.githubusercontent.com/ghostcap-gaming/cs2-map-images/main/cs2/{}.png"
+JPEG_START = b"\xff\xd8\xff"
+ONLINE_MAX = 4 * 1024 * 1024
+ONLINE_RETRY = 24 * 3600        # a map not in the set is asked again after a day
+
+
+def online_picture(cache_dir: Path, map_id: str, timeout: float = 8.0) -> Optional[Path]:
+    """The map's picture from the community set, or None (offline, not there)."""
+    key = maps.canonical(map_id)
+    if not _SAFE.match(key or ""):
+        return None
+    cache = Path(cache_dir) / CACHE / "online"
+    out = cache / f"{key}.png"
+    missing = cache / f"{key}.none"
+    with _lock:
+        if out.is_file():
+            return out
+        try:
+            if missing.is_file() and time.time() - missing.stat().st_mtime < ONLINE_RETRY:
+                return None
+        except OSError:
+            pass
+    try:
+        request = urllib.request.Request(ONLINE.format(key), headers={"User-Agent": "cs2cfg"})
+        with urllib.request.urlopen(request, timeout=timeout) as answer:
+            png = answer.read(ONLINE_MAX + 1)
+    except Exception as exc:
+        # 404 = not in the set: remember it; a network error is tried next time.
+        if getattr(exc, "code", None) == 404:
+            try:
+                cache.mkdir(parents=True, exist_ok=True)
+                missing.write_bytes(b"")
+            except OSError:
+                pass
+        return None
+    # Some of the set's ".png" files are really JPEG or WebP; all are fine.
+    if len(png) > ONLINE_MAX or content_type(png) is None:
+        return None
+    with _lock:
+        try:
+            cache.mkdir(parents=True, exist_ok=True)
+            tmp = out.with_suffix(".tmp")
+            tmp.write_bytes(png)
+            tmp.replace(out)
+            missing.unlink(missing_ok=True)
+            return out
+        except OSError:
+            return None
+
+
+def content_type(data: bytes) -> Optional[str]:
+    """The picture's real type (the community set mixes them), or None."""
+    if data.startswith(PNG_START):
+        return "image/png"
+    if data.startswith(JPEG_START):
+        return "image/jpeg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    return None
 
 
 # Game-mode icons, from the same files: each ``.vsvg_c`` holds plain SVG text.
