@@ -243,12 +243,16 @@ def builder_keys(result: Optional[cfgscan.ScanResult],
             on = _made_keys(live, str(spec.get("alias") or ""), result)
             for bind in on:
                 out.setdefault(cfgscan.physical_key(bind.key), {"script": name, "role": "runs"})
-            target = str(spec.get("target") or "")
-            if target and on:
-                out.setdefault(cfgscan.physical_key(target), {
-                    "script": name, "role": "changed",
-                    "by": ", ".join(cfgscan.physical_key(b.key) for b in on),
-                    "by_label": ", ".join(keys.label(b.key) for b in on)})
+            # The other key a shift script rewires, and its stop keys
+            # (rebound while a toggle / next-press shift is on).
+            cancel = spec.get("cancel") if isinstance(spec.get("cancel"), list) else []
+            for other in [spec.get("target")] + cancel:
+                other = str(other or "")
+                if other and on:
+                    out.setdefault(cfgscan.physical_key(other), {
+                        "script": name, "role": "changed",
+                        "by": ", ".join(cfgscan.physical_key(b.key) for b in on),
+                        "by_label": ", ".join(keys.label(b.key) for b in on)})
     return out
 
 

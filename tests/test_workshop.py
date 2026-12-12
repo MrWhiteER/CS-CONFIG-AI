@@ -35,7 +35,7 @@ FILES = {
         '\n'
         '// ---------------------------------------------\n'
         '// Made with Script Builder: {"name": "Alt knife", "alias": "sb_alt_knife", '
-        '"mode": "shift", "binding": "mouse4", "target": "scancode20"}\n'
+        '"mode": "shift", "binding": "mouse4", "target": "scancode20", "cancel": ["scancode21"]}\n'
         'alias "+sb_alt_knife" "bind scancode20 slot3"\n'
         'alias "-sb_alt_knife" "bind scancode20 +lookatweapon"\n'
         'bind "mouse4" "+sb_alt_knife"\n'
@@ -131,6 +131,7 @@ class TestScriptBuilderKeys(Case):
         self.assertEqual(used["mouse5"]["role"], "runs")
         self.assertEqual(used["mouse4"]["role"], "runs")
         self.assertEqual(used["scancode20"]["role"], "changed")
+        self.assertEqual(used["scancode21"]["role"], "changed")   # stop key
 
     def test_key_a_script_rewires_is_refused_unless_its_shift_key_is_swapped(self):
         used = workshop.builder_keys(self.result)
