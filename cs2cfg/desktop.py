@@ -381,6 +381,7 @@ def _launch_webview(url: str, icon: Optional[Path], on_closed: Callable[[], None
         _keep_running_in_the_tray(window, icon)
         _watch_for_matches(url)
         _watch_for_reviews(url)
+        _watch_for_brightness(url)
 
         # The app's one Steam sign-in lives in windows of our own (steamweb).
         # Not private, so it is remembered between launches.
@@ -593,6 +594,132 @@ def _watch_for_matches(url: str) -> None:
 
     matchwatch.add_listener(on_event)
     matchwatch.start()
+
+
+BRIGHTNESS_TITLE = f"{APP_NAME} - Brightness"
+
+
+def _watch_for_brightness(url: str) -> None:
+    """Offer to save a brightness changed in CS2 every time CS2 loses focus.
+
+    A small card, bottom right of the main monitor, on top of whatever the
+    player switched to. It never takes focus, makes no sound, and hides the
+    moment CS2 is in front again, so it is never drawn over the game.
+    CS2 may still be writing its settings file as it loses focus, so the
+    check is tried again for a few seconds before giving up.
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        import webview
+
+        from . import brightness
+    except Exception:
+        return
+
+    held = {"window": None, "key": "", "hidden": False}
+    lock = threading.Lock()
+    generation = {"n": 0}
+
+    def close() -> None:
+        with lock:
+            win, held["window"], held["key"] = held["window"], None, ""
+        if win is not None:
+            try:
+                win.destroy()
+            except Exception:
+                pass
+
+    def show(offer) -> None:
+        with lock:
+            win, key = held["window"], held["key"]
+        if win is not None and key == offer.get("key"):
+            try:
+                win.show()
+                _keep_on_top(BRIGHTNESS_TITLE)
+            except Exception:
+                pass
+            return
+        close()
+        width, height = 380, 196
+        try:
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            area = wintypes.RECT()
+            user32.SystemParametersInfoW(0x0030, 0, ctypes.byref(area), 0)  # SPI_GETWORKAREA
+            x, y = area.right - width - 18, area.bottom - height - 18
+        except Exception:
+            x, y = 1500, 860
+        try:
+            win = webview.create_window(
+                BRIGHTNESS_TITLE, url.rstrip("/") + "/brightness.html",
+                width=width, height=height, x=x, y=y, resizable=False,
+                frameless=True, easy_drag=True, on_top=True, focus=False,
+                background_color="#141b26", confirm_close=False)
+        except Exception:
+            return
+        with lock:
+            held["window"], held["key"] = win, str(offer.get("key") or "")
+        try:
+            win.events.shown += lambda: threading.Timer(
+                0.15, lambda: _keep_on_top(BRIGHTNESS_TITLE)).start()
+        except Exception:
+            pass
+
+    def left() -> None:
+        generation["n"] += 1
+        mine = generation["n"]
+
+        def look() -> None:
+            for _ in range(8):
+                if mine != generation["n"]:
+                    return              # back in the game, or left again
+                try:
+                    found = webui.brightness_now()
+                except Exception:
+                    return
+                if found.get("state") == "offer":
+                    # Switched straight to the launcher: its own card shows
+                    # this already, one card is enough.
+                    own = Path(sys.executable).name.lower()
+                    if mine == generation["n"] and brightness.foreground_exe() != own:
+                        show(found)
+                    return
+                if found.get("state") != "settling":
+                    close()             # answered somewhere else, or no change
+                    return
+                threading.Event().wait(1.5)
+
+        threading.Thread(target=look, daemon=True, name="cs2cfg-brightness-look").start()
+
+    def back() -> None:
+        generation["n"] += 1
+        with lock:
+            win = held["window"]
+        if win is not None:
+            try:
+                win.hide()
+            except Exception:
+                pass
+
+    brightness.add_listener(lambda what: threading.Thread(
+        target=close, daemon=True).start() if what == "answered" else None)
+    brightness.FocusWatch(left, back).start()
+
+
+def _keep_on_top(title: str) -> None:
+    """Topmost without activating, so the window in front keeps its focus."""
+    try:
+        u32 = ctypes.WinDLL("user32", use_last_error=True)
+        u32.FindWindowW.restype = wintypes.HWND
+        u32.FindWindowW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR]
+        u32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                     ctypes.c_int, ctypes.c_int, wintypes.UINT]
+        hwnd = u32.FindWindowW(None, title)
+        if hwnd:
+            # NOSIZE | NOMOVE | NOACTIVATE | SHOWWINDOW
+            u32.SetWindowPos(hwnd, wintypes.HWND(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 | 0x0040)
+    except Exception:
+        pass
 
 
 REVIEW_TITLE = f"{APP_NAME} - Check your changes"

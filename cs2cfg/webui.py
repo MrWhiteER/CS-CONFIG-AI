@@ -734,6 +734,16 @@ def _play(state: State, body: Dict[str, Any], workshop_args: str = "") -> Dict[s
         except ValueError:
             pass  # Invalid old preferences must never prevent CS2 starting.
 
+    # The brightness this session starts from, so a change made in the
+    # game's menu can be offered for saving afterwards. Never stops a launch.
+    try:
+        from . import brightness
+
+        brightness.remember_launch(user.account_id, user.video_cfg.parent,
+                                   _brightness_scan(state, user.account_id))
+    except Exception:
+        pass
+
     state.launch = LaunchSession(user, width, height, refresh, stretch_mode,
                                  patch_video=bool(body.get("patch_video", True)),
                                  extra_args=extra,
@@ -1624,6 +1634,10 @@ def _adopt_game_values(state: State, result, game_values: Dict[str, str],
     adopted: List[Dict[str, str]] = []
     session = backup.BackupSession(note="picked up CS2 menu changes")
     for name, value, definition in cfgscan.game_overrides(result, game_values, game_mtime):
+        if name.lower() == "r_fullscreen_gamma":
+            # Brightness is only ever saved when the player says yes to the
+            # offer (see brightness.py), never picked up silently.
+            continue
         try:
             target, text = cfgscan.write_setting(result, name, value,
                                                  definition.file, definition.line)
@@ -4795,6 +4809,85 @@ def _ingame(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     return payload
 
 
+def _brightness_scan(state: State, account: Optional[str]):
+    """The scanned config for brightness, read now if the page never asked.
+
+    The launcher often sits in the tray without its Config tab opened; the
+    folder is remembered per Steam account.
+    """
+    held = getattr(state, "cfg_scan", None)
+    if held is not None:
+        return held
+    from . import cfgscan
+    from .cli import load_prefs
+
+    folder = str(profiles.ui_for(load_prefs(), account).get("cfg_folder") or "")
+    if not folder or not Path(folder).is_dir():
+        return _map_scan(state)
+    try:
+        state.cfg_scan = cfgscan.scan(Path(folder))
+    except Exception:
+        return None
+    return state.cfg_scan
+
+
+def _brightness_user(state: State):
+    state.refresh()
+    return state.user_for(_active_account(state))
+
+
+def _brightness_check(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Asked when the window gets focus and after CS2 closes: is there a
+    brightness changed in the game that the config would put back?"""
+    from . import brightness
+
+    user = _brightness_user(state)
+    running = steam.cs2_running_recent(4.0)
+    found = brightness.check(user.account_id, user.video_cfg.parent,
+                             _brightness_scan(state, user.account_id), running)
+    found["account"] = user.account_id
+    found["running"] = running
+    return found
+
+
+def _brightness_answer(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Save (only on yes) or remember the no, for one offered change."""
+    from . import brightness, cfgscan
+
+    user = _brightness_user(state)
+    key = str(body.get("key") or "")
+    if not body.get("save"):
+        brightness.decline(user.account_id, key)
+        brightness.notify("answered")
+        return {"saved": False}
+
+    result = _brightness_scan(state, user.account_id)
+    running = steam.cs2_running_recent(4.0)
+    found = brightness.check(user.account_id, user.video_cfg.parent, result, running)
+    if found.get("state") != "offer" or found.get("key") != key:
+        return {"ok": False, "error": "the brightness changed again; look again in a moment"}
+    target, config, text = brightness.write(result, found["to"])
+    session = backup.BackupSession(note="kept brightness changed in CS2")
+    session.add(config.path)
+    cfglang.write_config_text(config.path, text, config.document.encoding)
+    brightness.accepted(user.account_id, found["to"])
+    brightness.notify("answered")
+    state.cfg_scan = cfgscan.scan(result.root, result.cfg_root)
+    return {"saved": True, "file": target, "value": found["to"],
+            "percent": found.get("to_pct")}
+
+def brightness_now() -> Dict[str, Any]:
+    """For the desktop window: the brightness offer right now, if any.
+
+    Same answer the page gets from /api/brightness/check, without a request.
+    """
+    state = _APP_STATE.get("state")
+    if state is None:
+        return {"state": "none"}
+    with state.lock:
+        return _brightness_check(state, {})
+
+
 def _ingame_ack(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     """Accept the current settings as the new starting point."""
     from . import gamewatch
@@ -7696,7 +7789,7 @@ _CONFIG_WRITERS = {
     _cfg_layouts_sync_pull, _cfg_starter, _cfg_convert, _cfg_polish_apply,
     _cfg_rename_apply, _goxlr_bind, _profile_use, _scriptgen_save,
     _configs_prepare, _firstrun_finish, _ingame_resolve, _history_answer,
-    _aim_match_apply,
+    _aim_match_apply, _brightness_answer,
 }
 
 
@@ -7720,6 +7813,8 @@ def make_handler(state: State):
         "/api/ingame": _ingame,
         "/api/ingame/ack": _ingame_ack,
         "/api/ingame/resolve": _ingame_resolve,
+        "/api/brightness/check": _brightness_check,
+        "/api/brightness/answer": _brightness_answer,
         "/api/history": _history,
         "/api/history/answer": _history_answer,
         "/api/history/later": _history_later,

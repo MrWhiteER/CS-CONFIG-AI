@@ -6119,6 +6119,7 @@
 <link rel="stylesheet" href="assets/fixit/toolbox.css">
 <link rel="stylesheet" href="assets/hardware/icons.css">
 <link rel="stylesheet" href="assets/changes/changes.css">
+<link rel="stylesheet" href="assets/brightness/offer.css">
 <script src="assets/hardware/icons.js"></script>
 <script src="assets/fixit/icons.js"></script>
 <style>
@@ -7501,6 +7502,7 @@ const startup = (() => {
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
+<script src="assets/brightness/offer.js"></script>
 <script>
 const TOKEN = "__CS2CFG_TOKEN__";
 const $ = (id) => document.getElementById(id);
@@ -19033,6 +19035,7 @@ function renderLaunch(s) {
   const busyNow = !!s.active;
   liveStatus = s;
   if (typeof s.game_running === "boolean") gameUp = s.game_running;
+  window.cs2Brightness?.game(s.game_running);
   if (typeof s.overlay_running === "boolean") overlayUp = s.overlay_running;
   if (s.desktop_restored) status(esc(s.desktop_restored));
   paintRunning();
@@ -19108,6 +19111,7 @@ function startGameWatch() {
     try {
       const s = await api("/api/play/status");
       if (typeof s.game_running === "boolean") gameUp = s.game_running;
+      window.cs2Brightness?.game(s.game_running);
       if (typeof s.overlay_running === "boolean") overlayUp = s.overlay_running;
       if (s.desktop_restored) status(esc(s.desktop_restored));
       // While a launch is in flight its own one-second poll owns the card;
