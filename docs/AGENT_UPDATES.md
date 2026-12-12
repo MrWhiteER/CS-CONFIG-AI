@@ -357,3 +357,10 @@
 - NEW-PC-002: owner wants the game screen set by the user. Added per-PC screen picker (thispc.set_game_screen, /api/thispc/screen, #screen-pick under Play); window.set_mode/current_mode/registry_mode/restore_mode and monitor_index follow the pick; scaling/customres default to it. Not run on real Windows yet.
 - NEW-PC-003 (Dec 11, after v1.27.11): first start on a PC now also shows a one-time note pointing to the screen picker (owner saw no note on work PC; it only showed when data came from another PC). Local commit; publish waits for GUPDATE.
 - NEW-PC-004: setup guide gets a "Game screen" step after Game preset (only with 2+ screens); pick saved per PC on finish. check_setup_wizard.cjs 209 pass. Owner GUPDATE given; pushing.
+
+
+## 2026-12-12 | SHIFT-MODES-001 | Claude -> Codex
+
+- Owner: script binds show as "script loaded" on Keyboard/Mouse, clean Hold / Press-again shift modes, bomb chat key reset on other weapon keys. Branch `claude/project-thread-gyokwi` (base 9ddc7d0). Files: cs2cfg/scriptgen.py (styles hold/toggle/next, spec field `cancel`, all_specs), webui.py (_cfg_bind_user on /api/cfg/bind, _mark_script_keys, _scriptgen_weapon_keys, _app_bind_sets), applynow.py (stop keys reset), web/index.html (builder style row + Stop with, keyboard "linked" keys), tests/test_scriptgen.py.
+- Checks: test_scriptgen, test_applynow, test_history, keyboard tests, test_mapconfig pass (WinDLL shim). Not run in CS2. Local only; push/PR waits for owner OK. Delivery to Codex pending.
+

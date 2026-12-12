@@ -708,11 +708,51 @@ class SharedShiftKeyCase(Base):
 
     def test_new_script_without_own_job_still_keeps_the_others(self):
         body = spec("Flash", "shift", {"id": "cmd:slot3"}, binding="mouse5")
-        body.update(target="scancode29", style="next", keep_own=False)
+        body.update(target="scancode29", style="hold", keep_own=False)
         self.assertTrue(webui._scriptgen_save(self.state, {"spec": body, "binding": "mouse5"})["ok"])
         self.assertEqual(self.key(), "+flash")
         flash = self.state.cfg_scan.effective_alias("+flash").body
         self.assertTrue(flash.startswith("+nade;"), flash)
+
+    def test_next_press_only_cannot_share_a_shift_key(self):
+        # "Once" scripts on one key drift apart: after 1 is used the others
+        # stay armed, so 1 keeps throwing a smoke after Mouse 5 is let go.
+        body = spec("Flash", "shift", {"id": "cmd:slot3"}, binding="mouse5")
+        body.update(target="scancode29", style="next")
+        done = webui._scriptgen_save(self.state, {"spec": body, "binding": "mouse5"})
+        self.assertFalse(done["ok"])
+        self.assertIn("Hold", done["error"])
+
+    def test_every_script_on_a_shared_key_uses_the_same_mode(self):
+        body = spec("Flash", "shift", {"id": "cmd:slot3"}, binding="mouse5")
+        body.update(target="scancode29", style="toggle")
+        done = webui._scriptgen_save(self.state, {"spec": body, "binding": "mouse5"})
+        self.assertFalse(done["ok"])
+        self.assertIn("same mode", done["error"])
+
+    def test_keys_a_script_changes_say_script_loaded(self):
+        board = webui._cfg_keys(self.state, {})["bound"]
+        marked = {k: [x["name"] for x in v.get("script_also", [])] for k, v in board.items()
+                  if v.get("script_also")}
+        self.assertTrue(marked, board.keys())
+        texts = [x["text"] for v in board.values() for x in v.get("script_also", [])]
+        self.assertTrue(all(t.startswith("Script loaded") for t in texts))
+
+    def test_keyboard_tab_change_reaches_the_script(self):
+        # 1 gets a new job on the Keyboard tab: letting go of Mouse 5 must
+        # give 1 that new job, not the old one, and the chain stays whole.
+        reply = webui._cfg_bind_user(self.state, {"binding": "scancode30", "command": "slot2", "force": True})
+        self.assertTrue(reply["ok"], reply)
+        self.assertEqual(reply.get("scripts_updated"), ["Smoke"])
+        self.assertIn("bind scancode30 slot2", self.state.cfg_scan.effective_alias("-smoke").body)
+        self.assertEqual(self.key(), "+nade")
+        self.assertTrue(self.aliases()["+smoke"].startswith("+voicerecord;"))
+
+    def test_weapon_keys_offered_as_stop_keys(self):
+        found = webui._scriptgen_weapon_keys(self.state.cfg_scan, ("mouse5",))
+        self.assertIn("scancode30", [k["binding"] for k in found])
+        self.assertIn("scancode31", [k["binding"] for k in found])
+        self.assertNotIn("mouse4", [k["binding"] for k in found])
 
     def test_deleting_the_top_gives_the_key_to_the_next(self):
         self.assertTrue(webui._script_delete(self.state, {"id": self.card("Nade")})["ok"])
@@ -726,3 +766,133 @@ def webui_label(binding):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Game:
+    """Just enough of CS2's alias and bind rules to press keys: a key runs
+    what it is bound to; letting go of a key bound to +x runs -x."""
+
+    def __init__(self, binds, lines):
+        self.binds = dict(binds)
+        self.aliases = {}
+        self.log = []
+        for line in lines:
+            self.run(line)
+
+    def run(self, text, depth=0):
+        assert depth < 40, "alias loop"
+        for part in re.findall(r'(?:"[^"]*"|[^;])+', text):
+            words = re.findall(r'"[^"]*"|\S+', part.strip())
+            if not words:
+                continue
+            words = [w.strip('"') for w in words]
+            head = words[0].lower()
+            if head == "alias":
+                self.aliases[words[1].lower()] = " ".join(words[2:])
+            elif head == "bind":
+                self.binds[words[1]] = " ".join(words[2:])
+            elif head == "unbind":
+                self.binds.pop(words[1], None)
+            elif head in self.aliases:
+                self.run(self.aliases[head], depth + 1)
+            else:
+                self.log.append(" ".join(words))
+
+    def press(self, key):
+        self.run(self.binds.get(key, ""))
+
+    def release(self, key):
+        bound = self.binds.get(key, "").strip()
+        if bound.startswith("+") and ";" not in bound and " " not in bound:
+            self.run("-" + bound[1:])
+
+    def tap(self, key):
+        self.press(key)
+        self.release(key)
+
+    def said(self):
+        out = [x for x in self.log if x.startswith("say_team")]
+        self.log = []
+        return out
+
+
+class ShiftModesCase(Base):
+    """Edy, Dec 12: two clean shift modes, and the bomb key that kept
+    posting in chat after another weapon was picked."""
+
+    BINDS = {"scancode34": "slot5", "scancode10": "drop", "scancode30": "slot1",
+             "scancode31": "slot2", "mwheelup": "slot3; slot7", "scancode20": "lastinv",
+             "mouse5": "+voicerecord"}
+
+    def game(self, body):
+        built = scriptgen.build(body, self.scan)
+        self.assertTrue(built.ok, self.blocks(built))
+        g = Game(self.BINDS, built.lines)
+        g.binds[body["binding"]] = built.entry
+        return g
+
+    def bomb(self, **extra):
+        body = spec("Bomb drop", "shift", {"id": "say_team", "text": "Throwing the bomb"},
+                    {"id": "cmd:drop"}, binding="scancode34")
+        body.update(target="scancode10", style="next", cancel_now=dict(
+            (k, self.BINDS[k]) for k in ("scancode30", "scancode31", "mwheelup", "scancode20")),
+            key_now="slot5", target_now="drop", **extra)
+        return body
+
+    def test_bomb_key_resets_on_other_weapon_keys(self):
+        g = self.game(self.bomb(cancel=["scancode30", "scancode31", "mwheelup", "scancode20"]))
+        g.tap("scancode34")
+        g.tap("scancode10")
+        self.assertEqual(g.said(), ["say_team Throwing the bomb"])
+        g.tap("scancode10")
+        self.assertEqual(g.said(), [])          # one post only
+        for other in ("scancode30", "mwheelup", "scancode20"):
+            g.tap("scancode34")
+            g.tap(other)
+            g.log = []
+            g.tap("scancode10")
+            self.assertEqual(g.log, ["drop"], other)    # plain drop, no chat
+        self.assertEqual(g.binds["scancode30"], "slot1")
+        g.tap("scancode34"); g.tap("mwheelup")
+        self.assertIn("slot7", g.log)            # the wheel still does its job
+
+    def test_picking_the_bomb_twice_keeps_it_ready(self):
+        g = self.game(self.bomb(cancel=["scancode30"]))
+        g.tap("scancode34"); g.tap("scancode34")
+        g.tap("scancode10")
+        self.assertEqual(g.said(), ["say_team Throwing the bomb"])
+
+    def test_without_stop_keys_old_behaviour_stays(self):
+        g = self.game(self.bomb())
+        g.tap("scancode34"); g.tap("scancode30"); g.tap("scancode10")
+        self.assertEqual(g.said(), ["say_team Throwing the bomb"])
+
+    def flash(self, style):
+        body = spec("Flash", "shift", {"id": "cmd:slot7"}, binding="mouse5")
+        body.update(target="scancode30", style=style, key_now="+voicerecord", target_now="slot1")
+        return body
+
+    def test_hold_changes_only_while_held(self):
+        g = self.game(self.flash("hold"))
+        g.press("mouse5"); g.tap("scancode30"); g.tap("scancode30"); g.release("mouse5")
+        self.assertEqual([x for x in g.log if x.startswith("slot")], ["slot7", "slot7"])
+        g.log = []
+        g.tap("scancode30")
+        self.assertEqual(g.log, ["slot1"])
+
+    def test_press_again_stays_until_pressed_again(self):
+        g = self.game(self.flash("toggle"))
+        g.tap("mouse5")
+        self.assertIn("+voicerecord", g.log)
+        self.assertIn("-voicerecord", g.log)
+        g.log = []
+        g.tap("scancode30"); g.tap("scancode30")
+        self.assertEqual(g.log, ["slot7", "slot7"])
+        g.tap("mouse5"); g.log = []
+        g.tap("scancode30")
+        self.assertEqual(g.log, ["slot1"])
+
+    def test_new_scripts_default_to_hold(self):
+        body = self.flash("hold")
+        del body["style"]
+        self.assertEqual(scriptgen.build(body, self.scan).spec["style"], "hold")

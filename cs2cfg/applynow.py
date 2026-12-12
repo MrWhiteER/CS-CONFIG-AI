@@ -166,8 +166,10 @@ def _builder_groups(result: cfgscan.ScanResult) -> List[Tuple[str, bool, List[st
                         lines.append(f'alias "{winner.name}" "{winner.body}"')
                 else:
                     lines.append(f'alias "{spelled}" ""')
-            target = str(spec.get("target") or "")
-            if target:
+            # The other key, and any stop keys, get their normal binds back.
+            for target in [str(spec.get("target") or "")] + [str(k) for k in spec.get("cancel") or []]:
+                if not target:
+                    continue
                 winner = cfgscan._effective_bind(result, chain, target)
                 if winner is not None and winner.file in chain:
                     lines.append(f'bind "{winner.key}" "{winner.body}"')

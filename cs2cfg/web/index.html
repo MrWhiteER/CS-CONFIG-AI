@@ -3818,6 +3818,9 @@
     text-shadow: 0 0 8px rgba(255, 120, 190, .8);
   }
   .kb-key.script.off { filter: grayscale(.75) brightness(.75); }
+  /* Keeps its normal job, and a shift script changes it while that is on. */
+  .kb-key.linked { outline: 2px dashed rgba(255, 45, 149, .85); outline-offset: -3px; }
+  .ms-zone.linked .ms-face { stroke: #ff2d95; stroke-width: 1.6; stroke-dasharray: 3 2; }
 
   .kb-key:hover { transform: translateY(calc(var(--u) * -0.06)); }
   .kb-key:active { transform: translateY(calc(var(--u) * 0.05)); }
@@ -12092,6 +12095,14 @@ function kbLookup(code, label) {
   return null;
 }
 
+// A key a Script Builder shift script changes (1 while Mouse 5 is held)
+// keeps its own job on the board and says a script is loaded on it.
+function kbLinked(hit) { return hit && hit.script_also && hit.script_also.length ? " linked" : ""; }
+function kbLinkedNote(hit) {
+  return hit && hit.script_also && hit.script_also.length
+    ? " \u2014 " + hit.script_also.map(x => x.text).join("; ") : "";
+}
+
 function kbCap(spec) {
   const [code, rawLabel, , width] = spec.split(":");
   const w = parseFloat(width || "1");
@@ -12104,7 +12115,7 @@ function kbCap(spec) {
     : hit.is_default === false ? "custom"
     : "bound";
   const picked = (pickedKey && pickedKey.code === code ? " picked" : "") +
-    (["NumpadAdd", "NumpadEnter"].includes(code) ? " kb-tall" : "");
+    (["NumpadAdd", "NumpadEnter"].includes(code) ? " kb-tall" : "") + kbLinked(hit);
   // The game and the config disagreeing about a key matters more than what
   // either of them says alone, so it is marked where the key is drawn.
   const odd = hit && hit.agrees === false ? " adrift" : "";
@@ -12112,7 +12123,7 @@ function kbCap(spec) {
   const missingCls = missing ? " kb-missing" : "";
   const note = cls === "custom" ? " \u2014 changed from CS2 default"
     : cls === "bound" && hit.is_default ? " \u2014 same as CS2 default" : "";
-  const title = (hit ? (hit.script || hit.command) : label + (keyData?.baseline_known === false ? " — assignment unknown; game defaults unavailable" : " — free")) + note;
+  const title = (hit ? (hit.script || hit.command) : label + (keyData?.baseline_known === false ? " — assignment unknown; game defaults unavailable" : " — free")) + note + kbLinkedNote(hit);
   const fullTitle = missing
     ? title + " \u2014 CS2 default here is \u201c" + missing.command +
       "\u201d, not set by this profile"
@@ -12134,10 +12145,10 @@ function msZone(code, label, shape, labelAt, extra) {
   const hit = kbLookup(code, label);
   const cls = !hit ? (keyData?.baseline_known === false ? "unknown" : "free") : hit.script ? (hit.enabled ? "script" : "script off")
     : hit.is_default === false ? "custom" : "bound";
-  const picked = pickedKey && pickedKey.code === code ? " picked" : "";
+  const picked = (pickedKey && pickedKey.code === code ? " picked" : "") + kbLinked(hit);
   const odd = hit && hit.agrees === false ? " adrift" : "";
   const missing = kbMissingMap.get(kbBindingFor(code));
-  const title = (hit ? (hit.script || hit.command) : keyData?.baseline_known === false ? "Assignment unknown — game defaults unavailable" : "Free — no assignment") +
+  const title = (hit ? (hit.script || hit.command) : keyData?.baseline_known === false ? "Assignment unknown — game defaults unavailable" : "Free — no assignment") + kbLinkedNote(hit) +
     (missing ? " — CS2 default: " + missing.command + ", not set by this profile" : "");
   return '<g role="button" tabindex="0" class="ms-zone ' + cls + picked + odd +
     (missing ? ' kb-missing' : '') + '" data-kbcode="' + esc(code) +
@@ -12846,6 +12857,10 @@ function kbDetail() {
         esc(hit.script) + ' <span class="plug-kind">' + esc(hit.kind || "") +
         "</span></span></div>"
       : "") +
+    (hit.script_also || []).map(x =>
+      '<div class="row"><span class="k">\u26A1 Script</span><span class="v">' +
+        esc(x.role === "changes" ? x.via + " + " + (hit.label || "") + " \u2192 " + x.name : "\u23F9 " + x.name) +
+        ' <span class="plug-kind">loaded</span></span></div>').join("") +
     (hit.comment
       ? '<div class="row"><span class="k">Note</span><span class="v sub">' +
         esc(hit.comment) + "</span></div>"
@@ -17763,7 +17778,7 @@ const SB_IDEAS = [
     steps: [{id: "volume", value: 0}]}},
 ];
 const sb = {data: null, spec: {name: "", mode: "press", steps: []}, binding: "", keyLabel: "",
-            target: "", targetLabel: "", view: "explained", checkRevision: 0,
+            target: "", targetLabel: "", view: "explained", checkRevision: 0, weaponKeys: [], cancelLabels: {},
             cat: "weapons", find: "", built: null, key: null, listening: false, confirm: null,
             saving: false, timer: 0};
 
@@ -17776,7 +17791,7 @@ async function sbRefreshSaved() {
 
 function sbOpenSaved(x) {
   const sp = x.spec;
-  sb.spec = {name: sp.name, mode: sp.mode, style: sp.style, keep_own: sp.keep_own,
+  sb.spec = {name: sp.name, mode: sp.mode, style: sp.style, keep_own: sp.keep_own, cancel: (sp.cancel || []).slice(),
     steps: (sp.steps || []).map(s => Object.assign(sbNewStep(s.id), s)),
     release_steps: (sp.release_steps || []).map(s => Object.assign(sbNewStep(s.id), s))};
   if (sp.lines) sb.spec.lines_text = sp.lines.join("\n");
@@ -17915,6 +17930,7 @@ function sbSide() {
     let fix = "";
     if (c.fix === "mode:hold") fix = '<div class="fix"><button class="btn small" data-sb-mode="hold">Switch to While held</button></div>';
     if (c.fix === "mode:press") fix = '<div class="fix"><button class="btn small" data-sb-mode="press">Switch to Press once</button></div>';
+    if (c.fix && c.fix.startsWith("style:")) { const st = c.fix.slice(6); fix = '<div class="fix"><button class="btn small" data-sb-style="' + esc(st) + '">Use ' + esc((SB_STYLES.find(o => o[0] === st) || [st, st])[2]) + '</button></div>'; }
     if (c.fix === "valve") fix = '<div class="fix"><button class="btn small" data-sb-keepmove>Keep only the first one</button></div>';
     return '<div class="sb-chk ' + esc(c.level) + '"><span class="ic">' + (c.level === "ok" ? "&#10003;" : "!") + '</span><div>' + esc(c.text) + fix + '</div></div>';
   }).join("");
@@ -17948,10 +17964,10 @@ function sbRender() {
       SB_MODES.map(m => '<button class="sb-mode" data-sb-mode="' + m[0] + '" aria-pressed="' + (sb.spec.mode === m[0]) + '"><b>' +
         m[1] + '</b><small>' + m[2] + '</small></button>').join("") + '</div>' +
       (sb.spec.mode === "shift" ? '<div class="sb-styles">' +
-        [["next", "Only the next press"], ["hold", "While I hold the shift key"]].map(o =>
-          '<button class="sb-cat" data-sb-style="' + o[0] + '" aria-pressed="' + ((sb.spec.style || "next") === o[0]) + '">' + o[1] + '</button>').join("") +
+        SB_STYLES.map(o =>
+          '<button class="sb-cat" data-sb-style="' + o[0] + '" title="' + esc(o[3]) + '" aria-pressed="' + ((sb.spec.style || "hold") === o[0]) + '">' + o[1] + ' ' + esc(o[2]) + '</button>').join("") +
         '<label class="sb-keep"><input type="checkbox" data-sb-keepown' + (sb.spec.keep_own === false ? "" : " checked") + '> The shift key keeps its own job too</label>' +
-        '</div>' : "") + '</div></div>' +
+        '</div>' + sbCancelRow() : "") + '</div></div>' +
     '<div class="sb-step"><span class="sb-num">3</span><div><h4>' + (sb.spec.mode === "hold" ? "When you press the key" : "What it does, in order") + '</h4><div class="sb-acts">' +
       (sb.spec.steps.length ? sb.spec.steps.map((x, i) => sbStepRow(x, i)).join("") : (sb.spec.mode === "hold" ? '<p class="sb-hint" style="margin:0">Nothing yet.</p>' : "")) +
       (sb.spec.mode === "hold" ? '</div><h4 style="margin-top:14px">When you let go</h4>' +
@@ -17973,6 +17989,30 @@ function sbRender() {
     const again = box.querySelector("[" + keepSel.attr[0] + "]");
     if (again) { again.focus(); try { if (keepSel.pos != null) again.setSelectionRange(keepSel.pos, keepSel.pos); } catch (_) {} }
   }
+}
+
+// The two clean shift modes first; "Once" stays for one-shot jobs such as
+// the bomb drop, and for scripts saved before Hold became the default.
+const SB_STYLES = [
+  ["hold", "\u270B", "Hold", "Other keys change only while you hold the shift key."],
+  ["toggle", "\u{1F501}", "Press again", "Press the shift key once: other keys stay changed until you press it again."],
+  ["next", "1\uFE0F\u20E3", "Once", "Only the next press of the other key does the new thing."],
+];
+
+// "Stop with": keys that switch the shift off again (weapon keys, wheel, Q),
+// so a bomb-drop key never posts in chat after another weapon is picked.
+function sbCancelRow() {
+  const st = sb.spec.style || "hold";
+  if (st === "hold") return "";
+  const list = sb.spec.cancel || [];
+  const names = (sb.built && sb.built.target && sb.built.target.cancel) || [];
+  const label = k => (names.find(n => n.binding === k) || {}).label || sb.cancelLabels[k] || k;
+  const on = sb.listening === "cancel";
+  return '<div class="sb-key" style="flex-wrap:wrap;gap:6px;margin-top:8px"><span class="sub" style="min-width:110px" title="These keys switch it off and give the changed key its own job back.">\u23F9 Stop with</span>' +
+    list.map(k => '<button class="sb-chip" data-sb-uncancel="' + esc(k) + '" title="Remove">' + esc(label(k)) + ' \u2715</button>').join("") +
+    '<button class="sb-kc' + (on ? " listening" : "") + '" data-sb-listen="cancel" title="Add a key">' + (on ? "Press a key\u2026" : "+") + '</button>' +
+    ((sb.weaponKeys || []).length ? '<button class="sb-chip" data-sb-weaponkeys title="Every weapon key, the wheel and Q">\u{1F52B} Weapon keys</button>' : "") +
+    (list.length ? '<button class="sb-chip" data-sb-cancelclear title="Clear">\u2715</button>' : "") + '</div>';
 }
 
 function sbKeyRow(which, title, label, info) {
@@ -18049,7 +18089,8 @@ async function sbCheck() {
   try {
     const r = await api("/api/scriptgen/check", {spec: Object.assign({}, sb.spec, {target: sb.target}), binding: sb.binding});
     if (revision !== sb.checkRevision) return;
-    sb.built = r.built; sb.key = r.key;
+    sb.built = r.built; sb.key = r.key; sb.weaponKeys = r.weapon_keys || [];
+    for (const w of sb.weaponKeys) sb.cancelLabels[w.binding] = w.label;
   } catch (err) {
     if (revision !== sb.checkRevision) return;
     sb.built = {ok: false, checks: [{level: "block", text: String(err && err.message || err)}]};
@@ -18079,6 +18120,10 @@ async function sbSave(force) {
 function sbSetKey(binding) {
   const which = sb.listening;
   sb.listening = false;
+  if (binding && which === "cancel") {
+    sb.spec.cancel = (sb.spec.cancel || []).filter(k => k !== binding).concat([binding]);
+    sbDropEdits(); sbRender(); sbChanged(); return;
+  }
   if (binding && which === "target") { sb.target = binding; sb.targetLabel = ""; }
   else if (binding) { sb.binding = binding; sb.keyLabel = ""; }
   sbRender(); sbCheck().then(() => {
@@ -18131,6 +18176,14 @@ document.addEventListener("click", e => {
   const d = t.dataset;
   if (d.sbListen) { sb.listening = sb.listening === d.sbListen ? false : d.sbListen; sbRender(); return; }
   if (d.sbStyle) { sbDropEdits(); sb.spec.style = d.sbStyle; sbRender(); sbChanged(); return; }
+  if (d.sbUncancel) { sbDropEdits(); sb.spec.cancel = (sb.spec.cancel || []).filter(k => k !== d.sbUncancel); sbRender(); sbChanged(); return; }
+  if (d.sbCancelclear !== undefined) { sbDropEdits(); sb.spec.cancel = []; sbRender(); sbChanged(); return; }
+  if (d.sbWeaponkeys !== undefined) {
+    sbDropEdits();
+    const have = new Set(sb.spec.cancel || []);
+    sb.spec.cancel = (sb.spec.cancel || []).concat(sb.weaponKeys.map(w => w.binding).filter(k => !have.has(k) && k !== sb.binding && k !== sb.target));
+    sbRender(); sbChanged(); return;
+  }
   if (d.sbMode) { sbDropEdits(); sb.spec.mode = d.sbMode; sbRender(); sbChanged(); return; }
   if (d.sbCat) { sb.cat = d.sbCat; sb.find = ""; sbRender(); return; }
   if (d.sbView) { sb.view = d.sbView; sbRender(); return; }

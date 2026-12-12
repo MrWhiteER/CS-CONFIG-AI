@@ -3159,6 +3159,7 @@ def _cfg_keys(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         live_binds = found["binds"]
         differences = found["differences"]
         written = found["written"]
+        app_pairs, app_aliases = None, None
         for key, command in live_binds.items():
             same = canon.get(key) or ([key] if key in bound else [])
             if same:
@@ -3167,7 +3168,20 @@ def _cfg_keys(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                     entry["live"] = command
                     entry["agrees"] = livecfg._same_command(
                         command, entry["command"])
+                    if not entry["agrees"]:
+                        # A script moved the key on purpose (a shift key was
+                        # held when CS2 saved): the config's own work, not a
+                        # disagreement.
+                        if app_pairs is None:
+                            app_pairs, app_aliases = _app_bind_sets(result)
+                        if _is_app_bind(key, command, app_pairs, app_aliases):
+                            entry["agrees"] = True
+                            entry["script_moved"] = command
             else:
+                if app_pairs is None:
+                    app_pairs, app_aliases = _app_bind_sets(result)
+                if _is_app_bind(key, command, app_pairs, app_aliases):
+                    continue    # left on the key by a script, not a real bind
                 # Bound in the game and nowhere in the collection. Shown, or
                 # the board would call a key free that is not.
                 bound[key] = {
@@ -3206,6 +3220,8 @@ def _cfg_keys(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
             if stock:
                 entry["is_default"] = livecfg._same_command(entry["command"], stock)
 
+    _mark_script_keys(result, bound)
+
     # The lights on the desk follow this board. Never fatal to the board.
     try:
         state.rgb.update(bound)
@@ -3221,6 +3237,55 @@ def _cfg_keys(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                  "written": written, "differences": differences,
                  "why": live_why},
     }
+
+
+def _is_app_bind(key: str, command: str, pairs: set, aliases: set) -> bool:
+    from . import history
+
+    cmd = history._norm_cmd(command)
+    head = cmd.split(" ")[0] if cmd else ""
+    return (key, cmd) in pairs or bool(head and head in aliases)
+
+
+def _mark_script_keys(result, bound: Dict[str, Any]) -> None:
+    """Keys a Script Builder shift script changes while it is on (1, 2, 3
+    while Mouse 5 is held) keep their normal job on the board, with a note
+    that a script is loaded on them, so they never read as a clash."""
+    from . import cfgscan, keys, scriptgen
+
+    try:
+        specs = [s for s in scriptgen.all_specs(result) if s.get("mode") == "shift"]
+    except Exception:
+        return
+    if not specs:
+        return
+    live = _live_binds(result)
+    by_phys: Dict[str, str] = {}
+    for name in bound:
+        by_phys.setdefault(cfgscan.physical_key(name), name)
+    style_word = {"hold": "hold", "toggle": "press", "next": "press"}
+    for spec in specs:
+        alias = str(spec.get("alias") or "")
+        on = _made_keys(live, alias, result)
+        if alias and not on:
+            continue    # switched off or not on any key
+        via = keys.label(on[0].key) if on else keys.label(str(spec.get("binding") or ""))
+        word = style_word.get(str(spec.get("style") or "next"), "press")
+        roles = [(str(spec.get("target") or ""), "changes")]
+        roles += [(str(k), "stops") for k in (spec.get("cancel") or [])]
+        for key, role in roles:
+            if not key:
+                continue
+            phys = cfgscan.physical_key(key)
+            name = by_phys.get(phys)
+            if name is None:
+                continue    # nothing on the key normally: nothing to clash with
+            text = (f"Script loaded: {word} {via}, then this key runs \u201c{spec.get('name')}\u201d"
+                    if role == "changes" else
+                    f"Script loaded: switches \u201c{spec.get('name')}\u201d off")
+            bound[name].setdefault("script_also", []).append(
+                {"name": str(spec.get("name") or ""), "via": via, "role": role,
+                 "style": str(spec.get("style") or "next"), "text": text})
 
 
 def _not_bindable(code: str) -> str:
@@ -3911,6 +3976,43 @@ def _scriptgen_now(result, spec: Dict[str, Any], binding: str) -> None:
         if key:
             held = live.get(cfgscan.physical_key(key))
             spec[name] = (held.body or "").strip().strip(chr(34)) if held is not None else ""
+    if spec.get("cancel"):
+        now = {}
+        for key in list(spec.get("cancel") or [])[:32]:
+            key = str(key or "")
+            held = live.get(cfgscan.physical_key(key)) if key else None
+            if held is not None:
+                now[key] = (held.body or "").strip().strip(chr(34))
+            elif key:
+                now[key] = ""
+        spec["cancel_now"] = now
+
+
+_WEAPON_HEAD = re.compile(r"^(slot\d+|lastinv|invprev|invnext|use\s+weapon_\w+)$", re.I)
+
+
+def _scriptgen_weapon_keys(result, skip=()) -> List[Dict[str, str]]:
+    """Every key that picks a weapon (slots, the wheel, Q): the keys that
+    should switch a "next press" shift off, so the bomb key goes back to a
+    plain drop when another weapon is picked."""
+    from . import cfgscan, keys, scriptgen
+
+    if result is None:
+        return []
+    skipped = {cfgscan.physical_key(k) for k in skip if k}
+    out = []
+    for phys, held in _live_binds(result).items():
+        body = (held.body or "").strip().strip(chr(34))
+        # A key already running a builder script counts by its own job.
+        found = scriptgen._own_block(result, scriptgen._head(body)) if body else None
+        if found is not None:
+            body = str(found["spec"].get("key_before") or "")
+        parts = [p.strip() for p in body.split(";") if p.strip()]
+        if not parts or phys in skipped or not any(_WEAPON_HEAD.match(p) for p in parts):
+            continue
+        out.append({"binding": held.key, "label": keys.label(held.key)})
+    order = lambda k: (0 if k["binding"].startswith("scancode") else 1, int(re.sub(r"\D", "", k["binding"]) or 0), k["binding"])
+    return sorted(out, key=order)
 
 
 def _scriptgen_check(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -3933,7 +4035,10 @@ def _scriptgen_check(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         key["free"] = True
     preview = built.as_dict()
     preview["file_text"] = "\n".join(scriptgen.block_lines(built, key["label"])) if built.lines else ""
-    return {"ok": True, "built": preview, "key": key, "folder": result is not None}
+    weapon = (_scriptgen_weapon_keys(result, (binding, str(spec.get("target") or "")))
+              if spec.get("mode") == "shift" else [])
+    return {"ok": True, "built": preview, "key": key, "folder": result is not None,
+            "weapon_keys": weapon}
 
 
 def _scriptgen_saved(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
@@ -4245,6 +4350,41 @@ def _scriptgen_rekey(state: State, spec: Dict[str, Any], enable: bool) -> Option
     else:
         _cfg_bind(state, {"binding": binding, "unbind": True})
     return {"key": binding, "command": back, "label": keys.label(binding)}
+
+
+def _cfg_bind_user(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """A key changed on the Keyboard/Mouse tab. Shift scripts that give that
+    key back (its normal job after Mouse 5 is let go) are saved again, so
+    they give back the new job and never put the old one back over it."""
+    from . import cfgscan, keys, scriptgen
+
+    answer = _cfg_bind(state, body)
+    if not answer.get("ok"):
+        return answer
+    binding = str(body.get("binding") or "").strip()
+    if not binding and body.get("code"):
+        binding = keys.from_code(str(body["code"])) or ""
+    result = getattr(state, "cfg_scan", None)
+    if not binding or result is None:
+        return answer
+    phys = cfgscan.physical_key(binding)
+    redone = []
+    for spec in scriptgen.all_specs(result):
+        if spec.get("mode") != "shift" or spec.get("lines"):
+            continue    # hand-edited lines are the player's own
+        touched = [str(spec.get("target") or "")] + [str(k) for k in spec.get("cancel") or []]
+        if not any(k and cfgscan.physical_key(k) == phys for k in touched):
+            continue
+        try:
+            done = _scriptgen_save(state, {"spec": dict(spec), "binding": spec.get("binding") or "",
+                                           "force": True, "no_bind": True})
+        except Exception:
+            continue
+        if done.get("ok"):
+            redone.append(str(spec.get("name") or ""))
+    if redone:
+        answer = dict(answer, scripts_updated=redone)
+    return answer
 
 
 def _scriptgen_save(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -4567,6 +4707,15 @@ def _without_app_binds(payload: Dict[str, Any]) -> Dict[str, Any]:
     result = getattr(state, "cfg_scan", None) if state is not None else None
     if result is None:
         return payload
+    pairs, aliases = _app_bind_sets(result)
+    return history.drop_app_binds(payload, pairs, aliases)
+
+
+def _app_bind_sets(result):
+    """Every (key, command) the player's own config files can put on a key,
+    binds inside scripts included, and every script name they define."""
+    from . import history
+
     texts = []
     paths = [c.path for c in result.files.values()]
     try:
@@ -4581,8 +4730,7 @@ def _without_app_binds(payload: Dict[str, Any]) -> Dict[str, Any]:
             texts.append(Path(path).read_text(encoding="utf-8", errors="replace"))
         except OSError:
             continue
-    pairs, aliases = history.app_binds(texts)
-    return history.drop_app_binds(payload, pairs, aliases)
+    return history.app_binds(texts)
 
 
 def _ingame_found(account_id: str, payload: Dict[str, Any]) -> None:
@@ -7232,7 +7380,7 @@ def _apply_now_follow_game(state: State, running: bool) -> None:
 _CONFIG_WRITERS = {
     _script_delete, _script_restore,
     _apply, _revert, _cfg_save, _cfg_plugin_toggle, _cfg_plugin_bind,
-    _cfg_plugin_set_state, _cfg_bind, _cfg_settings_apply,
+    _cfg_plugin_set_state, _cfg_bind, _cfg_bind_user, _cfg_settings_apply,
     _cfg_apply_script_install, _cfg_layouts_pin, _cfg_layouts_apply,
     _cfg_layouts_default, _cfg_layouts_create, _cfg_layouts_copy,
     _cfg_layouts_delete, _cfg_layouts_remove, _cfg_layouts_import,
@@ -7278,7 +7426,7 @@ def make_handler(state: State):
         "/api/cfg/plugin/state": _cfg_plugin_set_state,
         "/api/cfg/keys": _cfg_keys,
         "/api/cfg/key/options": _cfg_key_options,
-        "/api/cfg/bind": _cfg_bind,
+        "/api/cfg/bind": _cfg_bind_user,
         "/api/scriptgen/steps": _scriptgen_steps,
         "/api/scriptgen/check": _scriptgen_check,
         "/api/scriptgen/save": _scriptgen_save,
