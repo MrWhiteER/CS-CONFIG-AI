@@ -1,3 +1,9 @@
+# Workshop training area (Claude, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Add Workshop training area | New Workshop tab: one Go button for Utility training (infinite grenades, grenade paths, buy anywhere, respawn, no bots) or 5v5 vs bots (MR12, 4 bot levels) on a picked map. Per-mode key swaps (default Mouse 5 = talk + throw last grenade again) only while on that map; put back on leave/quit/crash through map configs (new app-made setups, let-go lines first). Script Builder keys: paused and returned; a key a shift script rewires is refused unless its shift key is swapped too. CS2 closed: normal Play with +map/+exec. CS2 open in menu: apply key loads the map. Also fixes the screen picker/new-PC script that never ran (inline code in a src script tag). Local commit on `claude/project-thread-yo4fi6` (base 9ddc7d0); patch in project files `workshop/`. test_workshop 14 pass; related modules no new failures (WinDLL shim). Not run in CS2 yet. | Owner GUPDATE to push and open the PR; in-game check on home PC |
+
 # New PC and its screens (Claude, 2026-12-11)
 
 | Task | State | Next step |

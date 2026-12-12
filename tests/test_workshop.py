@@ -1,0 +1,227 @@
+"""Workshop: one button for a set-up practice map; keys come back on leaving."""
+
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from cs2cfg import applynow, cfgscan, mapconfig, workshop  # noqa: E402
+from sandbox import redirect_backups, redirect_layouts  # noqa: E402
+
+FILES = {
+    "mrwhiteer/autoexec.vcfg": (
+        'exec "mrwhiteer/mainsettings/key_binds.vcfg"\n'
+        'exec "mrwhiteer/mainsettings/scripts.vcfg"\n'
+        'bind "scancode69" "exec cs2cfg_apply_now"\n'
+    ),
+    "mrwhiteer/mainsettings/key_binds.vcfg": (
+        'bind "scancode8" "+use"\n'
+        'bind "mouse3" "player_ping"\n'
+    ),
+    "mrwhiteer/mainsettings/scripts.vcfg": (
+        '// ---------------------------------------------\n'
+        '// Made with Script Builder: {"name": "Talk and ping", "alias": "sb_talk_ping", '
+        '"mode": "hold", "binding": "mouse5"}\n'
+        'alias "+sb_talk_ping" "+voicerecord; player_ping"\n'
+        'alias "-sb_talk_ping" "-voicerecord"\n'
+        'bind "mouse5" "+sb_talk_ping"\n'
+        'echo "Talk and ping"\n'
+        '\n'
+        '// ---------------------------------------------\n'
+        '// Made with Script Builder: {"name": "Alt knife", "alias": "sb_alt_knife", '
+        '"mode": "shift", "binding": "mouse4", "target": "scancode20"}\n'
+        'alias "+sb_alt_knife" "bind scancode20 slot3"\n'
+        'alias "-sb_alt_knife" "bind scancode20 +lookatweapon"\n'
+        'bind "mouse4" "+sb_alt_knife"\n'
+        'echo "Alt knife"\n'
+    ),
+}
+
+
+class FakeWatch(mapconfig.MapWatch):
+    pass
+
+
+class Case(unittest.TestCase):
+    def setUp(self):
+        redirect_backups(self)
+        redirect_layouts(self)
+        self.sandbox = Path(tempfile.mkdtemp(prefix="cs2cfg-ws-"))
+        self.addCleanup(shutil.rmtree, self.sandbox, ignore_errors=True)
+        self.cfg_root = self.sandbox / "cfg"
+        for relative, text in FILES.items():
+            path = self.cfg_root / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        for target, name in ((mapconfig, "map-setups.json"), (workshop, "workshop.json")):
+            patch = mock.patch.object(target, "_store", return_value=self.sandbox / name)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.result = cfgscan.scan(self.cfg_root / "mrwhiteer", cfg_root=self.cfg_root)
+        self.pressed = []
+        self.front = True
+        self.watch = FakeWatch(lambda: self.result, lambda r: applynow.refresh(r, running=True),
+                               press=self._press, in_front=lambda: self.front)
+        shared = mock.patch.object(mapconfig, "_shared", self.watch)
+        shared.start()
+        self.addCleanup(shared.stop)
+        mapconfig.remember_baseline(self.result, {})
+
+    def _press(self, key):
+        self.pressed.append(key)
+        return True
+
+    def send(self, map_id="", activity="menu", **extra):
+        payload = {"map": {"name": map_id, "phase": "live"} if map_id else {},
+                   "player": {"activity": activity}, "provider": {"steamid": "1"}, **extra}
+        self.watch.feed(payload)
+        return workshop.feed(payload, self.watch)
+
+    def apply_text(self):
+        return applynow.path_for(self.result).read_text(encoding="utf-8")
+
+
+class TestConfig(Case):
+    def test_utility_cfg_has_practice_settings_and_mouse5_job(self):
+        text = workshop.session_cfg("utility", workshop.DEFAULT_BINDS["utility"])
+        for line in ("sv_cheats 1", "sv_infinite_ammo 1", "sv_grenade_trajectory_prac_pipe 1",
+                     "mp_buy_anywhere 1", "bot_kick"):
+            self.assertIn(line, text)
+        self.assertIn('alias "+cs2cfg_ws_voice_rethrow" "+voicerecord; sv_rethrow_last_grenade"', text)
+        self.assertIn('alias "-cs2cfg_ws_voice_rethrow" "-voicerecord"', text)
+        self.assertIn('bind "mouse5" "+cs2cfg_ws_voice_rethrow"', text)
+
+    def test_5v5_cfg_fills_teams_with_bots(self):
+        text = workshop.session_cfg("5v5", [], difficulty=3)
+        self.assertIn("bot_quota 9", text)
+        self.assertIn("bot_difficulty 3", text)
+        self.assertIn("mp_maxrounds 24", text)
+        self.assertNotIn("sv_cheats 1", text)
+
+    def test_page_cannot_smuggle_keys_or_commands(self):
+        workshop.set_binds("utility", [{"key": "mouse5", "action": "quit"},
+                                       {"key": "mouse1", "action": "noclip"},
+                                       {"key": "x; quit", "action": "noclip"},
+                                       {"key": "scancode20", "action": "noclip"},
+                                       {"key": "scancode20", "action": "rethrow"}])
+        self.assertEqual(workshop.load()["binds"]["utility"],
+                         [{"key": "scancode20", "action": "noclip"}])
+        workshop.set_binds("5v5", [{"key": "mouse5", "action": "noclip"}])
+        self.assertEqual(workshop.load()["binds"]["5v5"], [])
+
+    def test_launch_args(self):
+        out = workshop.start(self.result, "utility", "Mirage", running=False)
+        self.assertEqual(out["launch"], "+game_type 0 +game_mode 1 +map de_mirage +exec cs2cfg_workshop")
+        self.assertTrue((self.cfg_root / workshop.CFG_NAME).is_file())
+
+    def test_refused_in_a_match(self):
+        with self.assertRaises(ValueError):
+            workshop.start(self.result, "utility", "de_mirage", running=True, in_match=True)
+
+
+class TestScriptBuilderKeys(Case):
+    def test_keys_scripts_use(self):
+        used = workshop.builder_keys(self.result)
+        self.assertEqual(used["mouse5"]["role"], "runs")
+        self.assertEqual(used["mouse4"]["role"], "runs")
+        self.assertEqual(used["scancode20"]["role"], "changed")
+
+    def test_key_a_script_rewires_is_refused_unless_its_shift_key_is_swapped(self):
+        used = workshop.builder_keys(self.result)
+        alone = [{"key": "scancode20", "action": "noclip"}]
+        self.assertTrue(workshop.check_binds(alone, used))
+        both = alone + [{"key": "mouse4", "action": "rethrow"}]
+        self.assertEqual(workshop.check_binds(both, used), [])
+        # A key a script runs on is fine: paused, then back.
+        self.assertEqual(workshop.check_binds(workshop.DEFAULT_BINDS["utility"], used), [])
+
+    def test_start_refuses_a_breaking_swap(self):
+        workshop.set_binds("utility", [{"key": "scancode20", "action": "noclip"}])
+        with self.assertRaises(ValueError):
+            workshop.start(self.result, "utility", "de_mirage", running=False)
+
+
+class TestSession(Case):
+    def test_open_game_full_round_trip_puts_script_key_back(self):
+        workshop.start(self.result, "utility", "de_mirage", running=True)
+        applynow.refresh(self.result, running=True)
+        self.assertIn(workshop.GO_LINE, self.apply_text())
+
+        # Main menu, CS2 in front: one press loads the map.
+        self.assertEqual(self.send(), "loading")
+        self.assertEqual(self.pressed, ["scancode69"])
+        self.assertIn(workshop.GO_LINE, self.apply_text())   # not rewritten under the game
+
+        # Map up: Workshop settings applied once, go line gone.
+        self.assertEqual(self.send("de_mirage", "playing"), "applied")
+        self.assertEqual(len(self.pressed), 2)
+        text = self.apply_text()
+        self.assertIn(workshop.EXEC_LINE, text)
+        self.assertNotIn(workshop.GO_LINE, text)
+        self.assertFalse((self.cfg_root / workshop.GO_NAME).exists())
+        self.assertEqual(self.send("de_mirage", "playing"), "")
+        self.assertEqual(len(self.pressed), 2)
+        self.assertTrue(mapconfig.load()["needs_reset"])
+
+        # Back to the menu: the session ends and the put-back runs.
+        self.assertEqual(self.send(), "left")
+        self.assertIsNone(workshop.load()["session"])
+        reset = (self.cfg_root / mapconfig.FILE_NAME)
+        self.assertFalse(mapconfig.load()["needs_reset"])
+        self.assertEqual(mapconfig.load().get("app_setups"), [])
+        self.assertEqual(len(self.pressed), 3)
+        text = self.apply_text()
+        self.assertNotIn(workshop.EXEC_LINE, text)
+        self.assertNotIn(workshop.GO_LINE, text)
+        del reset
+
+    def test_reset_lets_go_first_then_gives_mouse5_back_to_its_script(self):
+        workshop.start(self.result, "utility", "de_mirage", running=False)
+        self.send("de_mirage", "playing")
+        text = mapconfig.reset_text(self.result, mapconfig.setups_for(mapconfig.load(), self.result))
+        self.assertIn("-cs2cfg_ws_voice_rethrow", text)
+        self.assertIn('bind "mouse5" "+sb_talk_ping"', text)
+        self.assertLess(text.index("-cs2cfg_ws_voice_rethrow"), text.index('bind "mouse5"'))
+
+    def test_quit_on_the_map_still_owes_the_put_back(self):
+        workshop.start(self.result, "utility", "de_mirage", running=False)
+        self.send("de_mirage", "playing")
+        self.watch.game_closed()
+        workshop.game_closed(self.result)
+        self.assertIsNone(workshop.load()["session"])
+        self.assertTrue(mapconfig.load()["needs_reset"])
+        # Next launch, main menu: put back, then the Workshop setup is gone.
+        self.send()
+        self.assertFalse(mapconfig.load()["needs_reset"])
+        self.assertEqual(mapconfig.load().get("app_setups"), [])
+
+    def test_not_pressed_with_other_humans(self):
+        workshop.start(self.result, "utility", "de_mirage", running=False)
+        out = self.send("de_mirage", "playing",
+                        allplayers={"1": {"steamid": "1"}, "2": {"steamid": "2"}})
+        self.assertEqual(out, "")
+        self.assertEqual(self.pressed, [])
+
+    def test_waits_for_cs2_in_front(self):
+        workshop.start(self.result, "utility", "de_mirage", running=True)
+        self.front = False
+        self.assertEqual(self.send(), "")
+        self.front = True
+        self.assertEqual(self.send(), "loading")
+
+    def test_workshop_binds_not_buttons_you_changed(self):
+        workshop.start(self.result, "utility", "de_mirage", running=False)
+        owned = mapconfig.app_owned_filter(self.result)
+        change = mock.Mock(source="Key binds", key="mouse5",
+                           now="+cs2cfg_ws_voice_rethrow", was="+sb_talk_ping")
+        self.assertTrue(owned(change))
+
+
+if __name__ == "__main__":
+    unittest.main()

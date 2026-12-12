@@ -94,6 +94,8 @@ def update(changes: Dict[str, Any]) -> Dict[str, Any]:
         if changes.get("needs_reset") is False:
             # Nothing owed any more: setups kept only for their put-back go.
             data["setups"] = [s for s in data["setups"] if not s.get("retired")]
+            data["app_setups"] = [s for s in data.get("app_setups") or []
+                                  if isinstance(s, dict) and not s.get("retired")]
         save(data)
         return data
 
@@ -118,8 +120,68 @@ def _baseline(result):
     return data if data.get('root') == str(result.root.resolve()) else {}
 
 
+# ---------------------------------------------------------------------------
+# Setups the app makes itself (the Workshop): no file in the collection, the
+# app knows exactly which keys it swaps and what has to be let go first.
+# ---------------------------------------------------------------------------
+
+_LET_GO = re.compile(r"-[A-Za-z0-9_]{1,60}")
+
+
+def app_setups(data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    out = []
+    for setup in data.get("app_setups") or []:
+        if not isinstance(setup, dict) or not isinstance(setup.get("keys"), dict):
+            continue
+        keys = {}
+        for physical, pair in setup["keys"].items():
+            if isinstance(pair, (list, tuple)) and len(pair) == 2:
+                keys[str(physical)] = (str(pair[0]), str(pair[1]))
+        item = {"file": "", "app": str(setup.get("name") or "app"),
+                "maps": [str(m).lower() for m in setup.get("maps") or []],
+                "keys": keys,
+                "let_go": [str(x) for x in setup.get("let_go") or []
+                           if _LET_GO.fullmatch(str(x))]}
+        if setup.get("retired"):
+            item["retired"] = True
+        out.append(item)
+    return out
+
+
+def set_app_setup(name: str, maps_: List[str], keys: Dict[str, Tuple[str, str]],
+                  let_go: List[str]) -> None:
+    """Add or replace the app's own setup called ``name``."""
+    with _STATE_LOCK:
+        data = load()
+        rest = [s for s in data.get("app_setups") or []
+                if isinstance(s, dict) and s.get("name") != name]
+        rest.append({"name": name, "maps": [str(m).lower() for m in maps_],
+                     "keys": {k: list(v) for k, v in keys.items()},
+                     "let_go": list(let_go)})
+        data["app_setups"] = rest
+        save(data)
+
+
+def retire_app_setup(name: str) -> None:
+    """Done with it: kept only while its put-back is still owed."""
+    with _STATE_LOCK:
+        data = load()
+        keep = []
+        for s in data.get("app_setups") or []:
+            if not isinstance(s, dict):
+                continue
+            if s.get("name") == name:
+                if not data.get("needs_reset"):
+                    continue
+                s = {**s, "retired": True}
+            keep.append(s)
+        data["app_setups"] = keep
+        save(data)
+
+
 def setups_for(data: Dict[str, Any], result: Optional[cfgscan.ScanResult]) -> List[Dict[str, Any]]:
-    """Setups whose config file is still part of the collection."""
+    """Setups whose config file is still part of the collection, then the
+    app's own (Workshop) setups."""
     if result is None:
         return []
     files = {c.relative.lower(): c.relative for c in result.files.values()}
@@ -133,7 +195,7 @@ def setups_for(data: Dict[str, Any], result: Optional[cfgscan.ScanResult]) -> Li
                 # counts on any map, but what it changed is still put back.
                 item["retired"] = True
             out.append(item)
-    return out
+    return out + app_setups(data)
 
 
 def belongs(setups: List[Dict[str, Any]], map_id: Optional[str]) -> bool:
@@ -183,6 +245,21 @@ def touched(result: cfgscan.ScanResult, files: List[str]) -> Dict[str, Any]:
     return {"keys": keys, "aliases": aliases, "settings": settings}
 
 
+def touched_for(result: cfgscan.ScanResult, setups: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """``touched`` for a list of setups, the app's own included."""
+    found = touched(result, [s["file"] for s in setups if s.get("file")])
+    found["let_go"] = []
+    for setup in setups:
+        for physical, (spelled, body) in (setup.get("keys") or {}).items():
+            have, bodies = found["keys"].get(physical, (spelled, set()))
+            bodies.add(body)
+            found["keys"][physical] = (have, bodies)
+        for line in setup.get("let_go") or []:
+            if line not in found["let_go"]:
+                found["let_go"].append(line)
+    return found
+
+
 def _normal_binds(result: cfgscan.ScanResult) -> Tuple[Dict[str, cfgscan.BindDef], Set[str]]:
     """``{physical key: bind}`` the way the next launch leaves the keyboard,
     and the keys it leaves empty -- the same picture the apply key sends."""
@@ -208,7 +285,7 @@ def _normal_binds(result: cfgscan.ScanResult) -> Tuple[Dict[str, cfgscan.BindDef
 def reset_text(result: cfgscan.ScanResult, setups: List[Dict[str, Any]]) -> str:
     """The config that puts every touched key, script and setting back."""
     chain = cfgscan.startup_chain(result)
-    found = touched(result, [s["file"] for s in setups])
+    found = touched_for(result, setups)
     normal, taken_off = _normal_binds(result)
     baseline = _baseline(result)
     baseline_keys = baseline.get('keys') or {}
@@ -222,6 +299,10 @@ def reset_text(result: cfgscan.ScanResult, setups: List[Dict[str, Any]]) -> str:
         "// when you leave the map.",
         "",
     ]
+    if found["let_go"]:
+        # A held +action must end before its key changes job (Edy's rule):
+        # otherwise its - half never runs and the mic stays open.
+        lines += ["// Let go"] + found["let_go"] + [""]
     scripts = []
     for name in sorted(found["aliases"], key=str.lower):
         winner = result.effective_alias(name.lower())
@@ -321,12 +402,21 @@ def apply_tail(result: Optional[cfgscan.ScanResult]) -> str:
     Only while a put-back is owed: on a map a setup belongs to, pressing the
     apply key must never undo the warmup the player just loaded.
     """
-    if result is None or not reset_path(result).is_file():
-        return ""
+    lines = []
     watch = shared()
-    if watch is not None and watch.on_setup_map:
-        return ""
-    return EXEC_LINE
+    if result is not None and reset_path(result).is_file() and \
+            not (watch is not None and watch.on_setup_map):
+        lines.append(EXEC_LINE)
+    # The Workshop: load its map from the menu, or its keys once on the map.
+    try:
+        from . import workshop
+
+        extra = workshop.apply_tail(watch.map_id if watch is not None else "")
+    except Exception:
+        extra = ""
+    if extra:
+        lines.append(extra)
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -349,7 +439,7 @@ def app_owned_filter(result: Optional[cfgscan.ScanResult]) -> Callable[[Any], bo
     setups = setups_for(load(), result)
     if not setups:
         return lambda change: False
-    found = touched(result, [s["file"] for s in setups])
+    found = touched_for(result, setups)
     keys = {physical: {_flat(b) for b in bodies}
             for physical, (_spelled, bodies) in found["keys"].items()}
     settings = {name.lower(): {_flat(v) for v in values}

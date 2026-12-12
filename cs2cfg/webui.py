@@ -624,7 +624,7 @@ def _revert(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "stamp": target.stamp, "lines": backup.restore(target)}
 
 
-def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+def _play(state: State, body: Dict[str, Any], workshop_args: str = "") -> Dict[str, Any]:
     # First thing, before anything is written or any mode is switched. The
     # launcher refuses this too, but by then a display mode may already have
     # been changed for a launch that cannot happen.
@@ -699,6 +699,9 @@ def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         if watch not in known:
             return {"ok": False, "error": f"there is no demo called {watch!r}"}
         extra = "+" + demos.play_command(watch).replace('"', "")
+
+    if workshop_args and not watch:
+        extra = workshop_args
 
     # Anything Watch left behind, cleared before this launch rather than
     # after the last one: the game had to still be able to use it.
@@ -5342,7 +5345,8 @@ def _stats_cfg(state: State) -> None:
     install_finder, port = feed
     state.stats_on = load_prefs().get("ui", {}).get("cs2_stats_record", True) is not False
     try:
-        wanted = state.stats_on or bool(mapconfig.load().get("setups"))
+        held = mapconfig.load()
+        wanted = state.stats_on or bool(held.get("setups") or held.get("app_setups"))
         install = install_finder()
         if not install:
             return
@@ -5370,6 +5374,9 @@ def _stats_receive(state: State, raw: bytes) -> None:
         watch = mapconfig.shared()
         if watch is not None:
             watch.feed(payload)
+            from . import workshop
+
+            workshop.feed(payload, watch)
     except Exception:
         pass                    # a map setup is never worth losing a match over
 
@@ -5450,6 +5457,50 @@ def _map_setups_set(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     # The game state feed is what tells the app which map you are on.
     _stats_cfg(state)
     return out
+
+
+def _workshop(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """The Workshop: settings, and the one button that starts a session."""
+    from . import applynow, keys, mapconfig, steam, workshop
+
+    result = _rescan(state) or _map_scan(state)
+    action = str(body.get("action") or "")
+    try:
+        if action == "binds":
+            items = []
+            for item in body.get("binds") or []:
+                if not isinstance(item, dict):
+                    continue
+                code = str(item.get("code") or item.get("key") or "")
+                items.append({"key": keys.from_code(code) or code.lower(),
+                              "action": str(item.get("action") or "")})
+            workshop.set_binds(str(body.get("mode") or ""), items)
+        elif action == "difficulty":
+            workshop.set_difficulty(body.get("value"))
+        elif action == "stop":
+            workshop.stop(result)
+            applynow.refresh(result)
+        elif action == "start":
+            running = steam.cs2_running()
+            watch = mapconfig.shared()
+            in_match = bool(running and watch is not None and watch.map_id)
+            if running and watch is not None and watch.map_id and \
+                    watch.map_id == (workshop.load().get("session") or {}).get("map"):
+                return {"ok": False, "error": "You are already on the Workshop map."}
+            _map_capture_baseline(state)
+            out = workshop.start(result, str(body.get("mode") or ""),
+                                 str(body.get("map") or ""), running, in_match)
+            _stats_cfg(state)
+            applynow.refresh(result)
+            if out.get("launch"):
+                launched = _play(state, {}, workshop_args=out["launch"])
+                if not launched.get("ok"):
+                    workshop.stop(result)
+                    applynow.refresh(result)
+                    return launched
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return workshop.summary(result)
 
 
 STEAM_HISTORY_EVERY = 3600   # re-read Steam's history at most hourly
@@ -7426,6 +7477,7 @@ def make_handler(state: State):
         "/api/mouse/settings": _mouse_settings,
         "/api/mapsetups": _map_setups,
         "/api/mapsetups/set": _map_setups_set,
+        "/api/workshop": _workshop,
     }
 
     routes_post.update(workbench.ROUTES)
@@ -7495,6 +7547,9 @@ def make_handler(state: State):
                 return
             if path == "/workbench.js":
                 self._send_file(WEB_ROOT / "workbench.js")
+                return
+            if path == "/workshop.js":
+                self._send_file(WEB_ROOT / "workshop.js")
                 return
             if path.startswith("/avatar/"):
                 # Steam's cached picture for one account, served as-is.
@@ -8003,6 +8058,9 @@ def _history_watchers(state: State) -> None:
             watch = mapconfig.shared()
             if watch is not None:
                 watch.game_closed()
+                from . import workshop
+
+                workshop.game_closed(watch.scan())
         except Exception:
             pass
 
