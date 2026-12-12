@@ -368,3 +368,7 @@
 
 - Owner: Connect Steam stuck on Steam profile page when already signed in to Steam's site; window must close itself and Connect must not be pressable once connected. Branch `claude/project-thread-xbdjc0` (base 9ddc7d0). Files: cs2cfg/steamweb.py (sign-in window starts hidden, reads `g_steamID` to see who is signed in, presses OpenID "Sign in" when already signed in, closes itself, `signing_in` flag, stops when closed), webui.py (`signing_in` in steam state; Connect after a closed window opens a new one), accounts/dock.js (stop waiting once the window is closed), tests/test_steam_connect.py.
 - Checks: test_steam_connect + test_steamhistory 26 pass (Linux WinDLL shim). Not run on Windows yet. Local only; push waits for GUPDATE. Delivery to Codex pending.
+## 2026-12-11 | FACEIT-APPKEY-001 | Claude -> Codex
+
+- Owner: one app-wide FACEIT key on the Cloudflare Worker for all users; hidden profiles told to unhide or add own key. Branch `claude/project-thread-ngrg26` (base 9ddc7d0). Files: worker/src/index.js (`/faceit/` proxy, cache, rate limit), worker/wrangler.toml (FACEIT_LIMIT), worker/README.md, worker/test/logic.html, cs2cfg/demos.py (app_history, Hidden), cs2cfg/webui.py (`hidden` flag), tests/test_demos.py.
+- Checks: test_demos pass (old DNS-only failure). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to demos.py history code.

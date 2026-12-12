@@ -26,6 +26,7 @@ from a user's machine:
 | R2 and D1 | bindings in `wrangler.toml` | never — these are not keys, Cloudflare resolves them at runtime |
 | `GOOGLE_CLIENT_SECRET` | `wrangler secret put` | never — only used server-side, exchanging an authorisation code |
 | `ADMIN_TOKEN` | `wrangler secret put` | never — the owner holds it, see below |
+| `FACEIT_KEY` | `wrangler secret put FACEIT_KEY` | never — the Worker reads FACEIT for every launcher, see below |
 
 ## Deploying it
 
@@ -231,3 +232,22 @@ Nothing here needs a terminal. The same four steps, in the dashboard:
 
 The dashboard route is slower to repeat but has one real advantage: a secret
 added there was never on your machine and never in a shell history.
+
+
+## FACEIT reads (one key for every user)
+
+Stats needs FACEIT's Data API, which needs a key. The app's one key is kept
+here as the secret `FACEIT_KEY` and launchers call `/faceit/players/{id}/history`
+instead of FACEIT. Make the key on a separate FACEIT account (a "Server side"
+key at developers.faceit.com), then:
+
+```powershell
+worker\wr.cmd secret put FACEIT_KEY
+worker\wr.cmd deploy
+```
+
+Paste the key only into wrangler's prompt. Only two reads are passed on, each
+answer is cached for a minute, and each caller is held to 30 reads a minute
+(the `FACEIT_LIMIT` binding in `wrangler.toml`). `/health` shows
+`"faceit": true` once the key is set. A player whose FACEIT profile is hidden
+is told to unhide it or add their own key in Stats.

@@ -29,3 +29,14 @@ PUBLIC_ORIGIN = "https://cs2-autoconfig-cloud.cs2tool.workers.dev"
 # sign-in simply switches itself off, which is what a launcher pointed at a
 # half-configured server should see.
 GOOGLE_CLIENT_ID = ""
+
+# Holds every caller to 30 FACEIT reads a minute, so the app's one FACEIT key
+# (the secret FACEIT_KEY, set with `wrangler secret put FACEIT_KEY`) cannot be
+# drained by one machine. namespace_id is any number unique in your account.
+[[ratelimits]]
+name = "FACEIT_LIMIT"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 30
+  period = 60

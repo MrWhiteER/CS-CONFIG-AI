@@ -3,6 +3,11 @@
 | Task | State | Next step |
 | --- | --- | --- |
 | Fix script binds and modifier modes | Shift scripts: Hold (default) / Press again / Once. Scripts sharing one shift key must use Hold or Press again, same mode (fixes 1 still throwing after Mouse 5 let go). "Stop with" keys (Weapon keys button: slots, wheel, Q) switch a shift off, so the bomb key on G goes back to a plain drop. Keys a shift script changes show "Script loaded" on Keyboard/Mouse, script-made binds no longer read as game disagreements, and changing such a key on the Keyboard tab re-saves the script. Local commit on `claude/project-thread-gyokwi` (base 9ddc7d0); patch in project files `shift-modes/`. test_scriptgen 77 + related modules pass (WinDLL shim). | Owner OK to push + open PR; owner remakes Mouse 5 / bomb scripts and tests in game |
+# One app FACEIT key for all users (Claude, 2026-12-11)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| [Use one app FACEIT key for all users](https://claude.ai/code/project/chan_01S1mAPtVizNxTz61AqYTGvs?thread=cmsg_01S1mAPtVizNxTz61AqYTGvsHX5tR6M9tEZueWzVyaBFDT) | Worker route `/faceit/players/{id}/history` reads FACEIT's Data API with the secret `FACEIT_KEY` (never in the app), caches 1 min, 30 reads/min per caller. App uses it when no own key is saved; hidden profile shows "unhide or add your own key" with the key box; server down/no key falls back to FACEIT's site. Local commit on `claude/project-thread-ngrg26` (base 9ddc7d0, v1.27.12). test_demos pass (1 old DNS-only failure); Worker logic checked with node. Not tried live. | Owner makes key, sets Worker secret, deploys Worker; GUPDATE for the app part |
 
 # New PC and its screens (Claude, 2026-12-11)
 

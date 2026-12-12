@@ -5424,7 +5424,8 @@ def _faceit(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                     "error": str(exc), **cached["data"]}
         # The profile came back even if the match list did not: show the
         # name and ELO rather than a blank "FACEIT player".
-        out = {"ok": False, "linked": True, "error": str(exc), "needs_key": True}
+        out = {"ok": False, "linked": True, "error": str(exc), "needs_key": True,
+               "hidden": isinstance(exc, demos.Hidden)}
         if me:
             out["player"] = me
         return out
