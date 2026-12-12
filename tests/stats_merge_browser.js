@@ -127,7 +127,12 @@ async function runStatsChecks(){
   check('every icon tile and site button has an explanation',[...document.querySelectorAll('[data-panel="faceit"] .fc-mine-tile, [data-panel="faceit"] .fc-site, [data-panel="faceit"] .fc-arrow, [data-panel="faceit"] .fc-face')].every(e=>e.dataset.tip||e.title));
   check('player page slides in',$('fc-player-page').classList.contains('open')&&$('fc-player-page').querySelectorAll('.fc-pmap').length===2&&$('fc-player-page').querySelectorAll('.fc-pgames li').length===2);
   check('player page check sites',$('fc-player-page').querySelectorAll('.fc-psites [data-fc-open]').length===3&&$('fc-player-page').textContent.includes('Leetify'));
-  check('player page map banners and logos',!!$('fc-player-page').querySelector('.fc-pmap-art')&&!!$('fc-player-page').querySelector('.fc-pmap .fc-map-logo'));
+  const playerMaps=[...$('fc-player-page').querySelectorAll('.fc-pmap')];
+  const playerArt=playerMaps.flatMap(map=>[...map.querySelectorAll('.fc-pmap-art,.fc-map-logo')]);
+  for(const image of playerArt)image.loading='eager';
+  for(let tries=0;tries<20&&playerArt.some(image=>!image.naturalWidth);tries++)await settle();
+  check('player page map banners and logos',playerMaps.every(map=>
+    map.querySelector('.fc-pmap-art')?.naturalWidth>0&&map.querySelector('.fc-map-logo')?.naturalWidth>0));
   $('fc-player-page').querySelector('[data-fc-open="leetify"]').click();await settle();
   check('check site opens through the app',calls.some(c=>c.route==='/api/stats/open'&&c.body.site==='leetify'&&c.body.steam64==='76561190000000001'));
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
