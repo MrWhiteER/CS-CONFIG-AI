@@ -1,3 +1,9 @@
+# Liquid glass concepts (Codex, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Liquid glass concepts — Process step 1 | Complete locally, UNCOMMITTED in `cs2-liquid-glass`, `codex/liquid-glass` at unchanged `9ddc7d0` (v1.27.12). Tide / Prism / Lens: 21 real-browser 2× PNGs and concepts.md under `docs/redesign/liquid-glass/`. 141 browser checks; all 10 themes; reduced motion/reversal; each idle trace 0 Layout/0 Paint. Production source/backend unchanged. | Owner picks a concept before step 2; Codex recommends Tide. Captures complete via Chrome/CDP; Python Playwright capture branch not runnable here. No commits/publication; existing Claude-session delivery remains local/unacknowledged. |
+
 # New PC and its screens (Claude, 2026-12-11)
 
 | Task | State | Next step |
