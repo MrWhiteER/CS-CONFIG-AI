@@ -75,6 +75,9 @@ class Case(unittest.TestCase):
             patch = mock.patch.object(target, "_store", return_value=self.sandbox / name)
             patch.start()
             self.addCleanup(patch.stop)
+        offline = mock.patch.object(workshop, "_fetch_index", return_value=None)
+        offline.start()
+        self.addCleanup(offline.stop)
         self.result = cfgscan.scan(self.cfg_root / "mrwhiteer", cfg_root=self.cfg_root)
         self.pressed = []
         self.front = True
@@ -198,6 +201,39 @@ class TestProfiles(Case):
         self.assertIn("5v5", problems[0])
         with self.assertRaises(ValueError):
             workshop.start(self.result, "5v5", "de_mirage", running=False)
+
+
+class TestMapList(Case):
+    BASE = "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/"
+    INDEX = {"maps": {
+        "de_mirage": {"display_name": "Mirage", "path": BASE + "images/de_mirage.png",
+                      "thumb_paths": [BASE + "images/thumbs/de_mirage_1_png.png",
+                                      BASE + "images/thumbs/de_mirage_png.png"]},
+        "de_brewery": {"display_name": "Brewery", "path": BASE + "images/de_brewery.png",
+                       "thumb_paths": [BASE + "images/thumbs/de_brewery_png.png"]},
+        "ar_baggage": {"display_name": "Baggage", "path": BASE + "images/ar_baggage.png"},
+        "de_evil": {"display_name": "Evil", "path": "https://evil.example/x.png\" onerror=\"x"},
+    }}
+
+    def test_pictures_and_icons_from_the_map_icons_list(self):
+        maps = workshop.map_list(fetch=lambda: self.INDEX)
+        ids = [m["id"] for m in maps]
+        self.assertEqual(ids[:2], ["de_mirage", "de_dust2"])     # competitive maps first
+        self.assertIn("de_brewery", ids)                          # new maps show up
+        self.assertNotIn("ar_baggage", ids)                       # arms race is not for this
+        mirage = maps[0]
+        self.assertEqual(mirage["picture"], self.BASE + "images/thumbs/de_mirage_png.png")
+        self.assertEqual(mirage["icon"], self.BASE + "images/de_mirage.png")
+        evil = next(m for m in maps if m["id"] == "de_evil")
+        self.assertEqual(evil["icon"], "")                        # only that repository's images
+
+    def test_kept_for_a_day_and_used_offline(self):
+        workshop.map_list(fetch=lambda: self.INDEX)
+        calls = []
+        maps = workshop.map_list(fetch=lambda: calls.append(1))
+        self.assertEqual(calls, [])
+        self.assertIn("de_brewery", [m["id"] for m in maps])
+        workshop.start(self.result, "utility", "de_brewery", running=False)
 
 
 class TestOwnModes(Case):

@@ -73,6 +73,77 @@ DEFAULT_BINDS = {"utility": [{"key": "mouse5", "action": "voice_rethrow"}], "5v5
 MAPS = ("de_mirage", "de_dust2", "de_inferno", "de_nuke", "de_ancient",
         "de_anubis", "de_train", "de_overpass", "de_vertigo", "cs_office", "cs_italy")
 
+# Map pictures and icons: github.com/MurkyYT/cs2-map-icons (Edy's pick,
+# Dec 12), kept up to date from the game's own files. Read from there at run
+# time, never shipped with the app; the list is kept for a day.
+MAP_INDEX = "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/data/available.json"
+MAP_ASSETS = "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/"
+MAP_INDEX_DAYS = 1
+_MAP_ID = re.compile(r"(de|cs)_[a-z0-9_]{2,40}")
+
+
+def _maps_cache() -> Path:
+    return _store().parent / "workshop-maps.json"
+
+
+def _asset(url: Any) -> str:
+    url = str(url or "")
+    return url if url.startswith(MAP_ASSETS) and url.endswith(".png") and "\"" not in url else ""
+
+
+def _fetch_index() -> Optional[Dict[str, Any]]:
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(MAP_INDEX, timeout=6) as reply:
+            data = json.loads(reply.read(4 * 1024 * 1024).decode("utf-8"))
+        return data if isinstance(data, dict) and isinstance(data.get("maps"), dict) else None
+    except Exception:
+        return None
+
+
+def map_list(fetch: Optional[Callable[[], Optional[Dict[str, Any]]]] = None) -> List[Dict[str, str]]:
+    """Every bomb and hostage map, with its picture and icon.
+
+    The game's competitive maps come first in a steady order. Without the
+    internet the last list read is used, and without that the built-in
+    maps with no pictures (the page then shows the app's own art).
+    """
+    from . import fileio, maps
+
+    cache = _maps_cache()
+    try:
+        held = json.loads(cache.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        held = {}
+    if not isinstance(held, dict):
+        held = {}
+    index = held.get("index")
+    if not isinstance(index, dict) or time.time() - float(held.get("at") or 0) > MAP_INDEX_DAYS * 86400:
+        fresh = (fetch or _fetch_index)()
+        if fresh is not None:
+            index = fresh
+            try:
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                fileio.write_text(cache, json.dumps({"at": time.time(), "index": fresh}))
+            except OSError:
+                pass
+    found: Dict[str, Dict[str, str]] = {}
+    for map_id, info in ((index or {}).get("maps") or {}).items():
+        if not _MAP_ID.fullmatch(str(map_id)) or not isinstance(info, dict):
+            continue
+        thumbs = [_asset(t) for t in info.get("thumb_paths") or []]
+        thumbs = [t for t in thumbs if t]
+        main = next((t for t in thumbs if t.endswith(f"/{map_id}_png.png")), thumbs[0] if thumbs else "")
+        found[map_id] = {"id": map_id, "name": (maps.MAPS.get(map_id) or str(info.get("display_name") or maps.display(map_id)))[:40],
+                         "picture": main, "icon": _asset(info.get("path"))}
+    for map_id in MAPS:
+        found.setdefault(map_id, {"id": map_id, "name": maps.display(map_id), "picture": "", "icon": ""})
+    first = [found[m] for m in MAPS]
+    rest = sorted((v for k, v in found.items() if k not in MAPS), key=lambda v: v["name"].lower())
+    return first + rest
+
+
 # Every game setting the page can change, per mode. ``lines`` turns the
 # picked value into server commands; nothing typed on the page reaches a cfg.
 def _on(cmd_on: str, cmd_off: str) -> Callable[[Any], List[str]]:
@@ -180,7 +251,7 @@ def load() -> Dict[str, Any]:
     every = list(MODES) + [c["id"] for c in data["custom"]]
     binds = data.get("binds") if isinstance(data.get("binds"), dict) else {}
     data["binds"] = {m: _clean_binds(binds.get(m, DEFAULT_BINDS.get(m, [])), m) for m in every}
-    data["last_map"] = data.get("last_map") if data.get("last_map") in MAPS else "de_mirage"
+    data["last_map"] = data.get("last_map") if _MAP_ID.fullmatch(str(data.get("last_map"))) else "de_mirage"
     data.pop("map", None)
     options = data.get("options") if isinstance(data.get("options"), dict) else {}
     if "difficulty" in data and "difficulty" not in (options.get("5v5") or {}):
@@ -574,7 +645,7 @@ def start(result: Optional[cfgscan.ScanResult], mode: str, map_id: str,
     if result is None:
         raise ValueError("Pick your config folder first (Settings).")
     map_id = maps.canonical(map_id).lower()
-    if map_id not in MAPS:
+    if map_id not in {m["id"] for m in map_list()}:
         raise ValueError("Pick a map from the list.")
     if running and in_match:
         raise ValueError("Leave your match first, then press the button again.")
@@ -782,7 +853,7 @@ def summary(result: Optional[cfgscan.ScanResult]) -> Dict[str, Any]:
         "profiles": profiles,
         "order": list(modes),
         "last_map": data["last_map"],
-        "maps": [{"id": m, "name": maps.display(m)} for m in MAPS],
+        "maps": map_list(),
         "actions": [{"id": k, "name": v["name"], "icon": v["icon"], "modes": list(v["modes"])}
                     for k, v in ACTIONS.items()],
         "session": data["session"],

@@ -15,14 +15,19 @@
     return d;
   }
 
-  // Map pictures: CS2's own loading-screen art (/map-art/), else the bundled
-  // drawn art, else a plain card. Logos from /map-logo/ when there is one.
+  // Map pictures and icons from github.com/MurkyYT/cs2-map-icons. Without
+  // the internet: CS2's own picture (/map-art/), then the app's drawn art.
+  const mapInfo = id => (data.maps.find(m => m.id === id) || {id});
   function mapPicture(id) {
-    return '<img class="ws-map-pic" src="/map-art/' + esc(id) + '.png" alt="" loading="lazy" decoding="async" ' +
-      'onerror="if(!this.dataset.f){this.dataset.f=1;this.src=\'assets/maps/' + esc(id) + '.webp\'}else{this.src=\'assets/maps/fallback.webp\';this.onerror=null}">';
+    const m = mapInfo(id);
+    const local = "'/map-art/" + esc(id) + ".png'";
+    return '<img class="ws-map-pic" src="' + esc(m.picture || '/map-art/' + id + '.png') + '" alt="" loading="lazy" decoding="async" ' +
+      'onerror="if(!this.dataset.f){this.dataset.f=1;this.src=' + (m.picture ? local : "'assets/maps/" + esc(id) + ".webp'") +
+      '}else if(this.dataset.f==1){this.dataset.f=2;this.src=\'assets/maps/' + esc(id) + '.webp\'}else{this.src=\'assets/maps/fallback.webp\';this.onerror=null}">';
   }
   function mapLogo(id) {
-    return '<img class="ws-map-logo" src="/map-logo/' + esc(id) + '.png" alt="" loading="lazy" decoding="async" onerror="this.remove()">';
+    const m = mapInfo(id);
+    return m.icon ? '<img class="ws-map-logo" src="' + esc(m.icon) + '" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : '';
   }
   const mapName = id => (data.maps.find(m => m.id === id) || {}).name || id;
 
