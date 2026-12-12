@@ -37,9 +37,9 @@
     const text = {launching: 'Starting CS2…', go: 'Switch to CS2, the map loads by itself',
                   loading: 'Loading map…' + (data.apply_key ? ' (stuck? press ' + data.apply_key + ' in CS2)' : ''),
                   on_map: 'Ready. Leave the map and your keys go back'}[s.phase] || '';
-    return '<div class="ws-live">' + mapLogo(s.map) + '<span>' + mode.icon + ' ' + esc(mode.name) + ' · ' + esc(mapName(s.map)) + '</span>' +
+    return '<div class="ws-live" title="Workshop session running">' + mapLogo(s.map) + '<span>' + mode.icon + ' ' + esc(mode.name) + ' · ' + esc(mapName(s.map)) + '</span>' +
       '<span class="sub">' + esc(text) + '</span>' +
-      '<button class="btn small" type="button" data-ws="stop" title="Cancel">✕</button></div>';
+      '<button class="btn small" type="button" data-ws="stop" title="Cancel the session (your keys still come back when you leave the map)">✕</button></div>';
   }
 
   function mapCards() {
@@ -48,14 +48,14 @@
     if (!shown.length) return '<p class="sub">🔍 ∅</p>';
     return shown.map(m =>
       '<div class="ws-map-wrap"><button type="button" class="ws-map' + (m.id === pickedMap ? ' on' : '') + '" data-ws-map="' + esc(m.id) +
-      '" aria-pressed="' + yes(m.id === pickedMap) + '">' + mapPicture(m.id) +
+      '" aria-pressed="' + yes(m.id === pickedMap) + '" title="Practise on ' + esc(m.name) + '">' + mapPicture(m.id) +
       '<span class="ws-map-name">' + mapLogo(m.id) + esc(m.name) + '</span></button>' +
       '<button type="button" class="ws-star' + (m.star ? ' on' : '') + '" data-ws-star="' + esc(m.id) + '" data-on="' + yes(!m.star) +
       '" aria-pressed="' + yes(!!m.star) + '" title="' + (m.star ? 'Unstar' : 'Star: keep on top') + '">' + (m.star ? '★' : '☆') + '</button></div>').join('');
   }
 
   function mapGrid() {
-    return '<div class="ws-search"><span aria-hidden="true">🔍</span><input type="search" data-ws-search placeholder="Search maps" value="' +
+    return '<div class="ws-search"><span title="Search maps by name">🔍</span><input type="search" data-ws-search placeholder="Search maps" value="' +
       esc(search) + '" aria-label="Search maps"></div><div class="ws-maps">' + mapCards() + '</div>';
   }
 
@@ -67,10 +67,11 @@
           '" data-ws-opt="' + esc(o.id) + '" data-mode="' + mode + '" data-value="' + yes(!o.value) +
           '" aria-pressed="' + yes(o.value) + '" title="' + esc(o.name) + '">' + o.icon + ' ' + esc(o.name) + '</button>';
       }
-      return '<div class="ws-row" title="' + esc(o.name) + '"><span class="ws-icon">' + o.icon + '</span>' +
+      return '<div class="ws-row"><span class="ws-icon" title="' + esc(o.name) + '">' + o.icon + '</span>' +
         o.choices.map((c, i) => '<button type="button" class="btn small' + (c === o.value ? ' primary' : '') +
           '" data-ws-opt="' + esc(o.id) + '" data-mode="' + mode + '" data-value=\'' + esc(JSON.stringify(c)) +
-          '\' aria-pressed="' + yes(c === o.value) + '">' + esc(o.labels ? o.labels[i] : String(c)) + '</button>').join('') +
+          '\' aria-pressed="' + yes(c === o.value) + '" title="' + esc(o.name + ': ' + (o.names ? o.names[i] : String(c))) + '">' +
+          esc(o.labels ? o.labels[i] : String(c)) + '</button>').join('') +
         '<span class="sub">' + esc(o.name) + '</span></div>';
     };
     const toggles = list.filter(o => o.kind === 'toggle'), choices = list.filter(o => o.kind !== 'toggle');
@@ -80,7 +81,7 @@
 
   function profileRow(mode, m) {
     const current = m.profile ? m.profile.file : '';
-    return '<div class="ws-row ws-profile" title="Keyboard and mouse profile from the Controls tab">⌨️🖱️ ' +
+    return '<div class="ws-row ws-profile"><span title="Keyboard and mouse profile for this mode, from the Controls tab">⌨️🖱️</span> ' +
       '<select data-ws-profile="' + mode + '"><option value="">— Your normal keys —</option>' +
       (data.profiles || []).map(p => '<option value="' + esc(p.file) + '"' + (p.file === current ? ' selected' : '') + '>' +
         esc(p.name) + '</option>').join('') + '</select>' +
@@ -95,7 +96,7 @@
       '<div class="ws-bind">' +
         '<button type="button" class="btn small ws-key" data-ws-key="' + i + '" data-mode="' + mode + '" title="Press a key or mouse button">⌨️ ' +
           esc(listening && listening.mode === mode && listening.index === i ? '…' : b.label) + '</button>' +
-        '<span aria-hidden="true">→</span>' +
+        '<span title="does">→</span>' +
         '<select data-ws-action="' + i + '" data-mode="' + mode + '">' +
           actions.map(a => '<option value="' + a.id + '"' + (a.id === b.action ? ' selected' : '') + '>' +
             a.icon + ' ' + esc(a.name) + '</option>').join('') + '</select>' +
@@ -109,12 +110,12 @@
     const tiles = data.order.map(id => {
       const m = data.modes[id];
       return '<span class="ws-mode-wrap"><button type="button" class="ws-mode' + (id === pickedMode ? ' on' : '') +
-        '" data-ws-mode="' + esc(id) + '" aria-pressed="' + yes(id === pickedMode) + '"><span class="ws-mode-icon">' + m.icon +
+        '" data-ws-mode="' + esc(id) + '" aria-pressed="' + yes(id === pickedMode) + '" title="' + esc(m.about || m.name) + '"><span class="ws-mode-icon">' + m.icon +
         '</span><span>' + esc(m.name) + '</span></button>' +
         (m.custom ? '<button type="button" class="btn small ws-mode-del" data-ws-delmode="' + esc(id) + '" title="Remove this mode">🗑️</button>' : '') +
         '</span>';
     }).join('');
-    return '<div class="ws-head"><button type="button" class="btn small" data-ws="maps" title="Other map">↩ 🗺️</button>' +
+    return '<div class="ws-head"><button type="button" class="btn small" data-ws="maps" title="Back to the maps">↩ 🗺️</button>' +
       '<span class="ws-picked">' + mapLogo(pickedMap) + esc(mapName(pickedMap)) + '</span></div>' +
       '<div class="ws-modes">' + tiles +
       '<label class="ws-mode ws-upload" title="Your own mode: a .vcfg with the game settings">' +
@@ -129,7 +130,7 @@
     return '<section class="panel ws-card"><h2>' + m.icon + ' ' + esc(m.name) + ' · ' + esc(mapName(pickedMap)) + '</h2>' +
       options(pickedMode, m.options) + profileRow(pickedMode, m) + keyRows(pickedMode, m) +
       (m.problems.length ? '<p class="ws-warn">⚠️ ' + m.problems.map(esc).join('<br>⚠️ ') + '</p>' : '') +
-      '<button type="button" class="btn primary ws-go" data-ws-go="' + esc(pickedMode) + '"' +
+      '<button type="button" class="btn primary ws-go" data-ws-go="' + esc(pickedMode) + '" title="Start: CS2 opens this map with these settings and keys"' +
         (busy || m.problems.length ? ' disabled' : '') + '>▶ Go</button></section>';
   }
 

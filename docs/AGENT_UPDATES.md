@@ -366,3 +366,4 @@
 - WORKSHOP-003: owner wants map first (real map pictures + logos), then mode: Utility, 5v5, or own uploaded .vcfg. Done; reuses /map-art/ (main) and /map-logo/ (map-banners branch, hidden until merged). Uploaded modes in user data workshop-modes/. test_workshop 24 pass. Local only; GUPDATE pending.
 - WORKSHOP-004: map cards switched to MurkyYT/cs2-map-icons data/available.json (pictures + icons, cached a day in user data workshop-maps.json). test_workshop 26 pass. Local only; GUPDATE pending.
 - WORKSHOP-005: star maps (on top) + map search. test_workshop 27 pass. Local only; GUPDATE pending.
+- WORKSHOP-006: owner rule (app-wide): hovering any icon explains it. Every Workshop icon now has a plain-word hover text. Local only.

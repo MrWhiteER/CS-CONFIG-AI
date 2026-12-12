@@ -177,9 +177,11 @@ OPTIONS: Dict[str, List[Dict[str, Any]]] = {
     "5v5": [
         {"id": "difficulty", "icon": "🤖", "name": "Bot level", "kind": "choice", "default": 2,
          "choices": [0, 1, 2, 3], "labels": ["🙂", "😐", "😠", "💀"],
+         "names": ["Easy", "Normal", "Hard", "Expert"],
          "lines": lambda v: [f"bot_difficulty {v}"]},
         {"id": "team", "icon": "🛡️", "name": "Your side", "kind": "choice", "default": "any",
          "choices": ["any", "ct", "t"], "labels": ["🎲", "CT", "T"],
+         "names": ["Random", "Counter-Terrorists", "Terrorists"],
          "lines": lambda v: [f"mp_humanteam {v}"]},
         {"id": "rounds", "icon": "🔢", "name": "Rounds", "kind": "choice", "default": 24,
          "choices": [16, 24, 30], "lines": lambda v: [f"mp_maxrounds {v}"]},
@@ -843,6 +845,9 @@ def summary(result: Optional[cfgscan.ScanResult]) -> Dict[str, Any]:
         modes[mode] = {
             "id": mode, "name": mode_name(data, mode), "custom": is_custom(mode),
             "icon": {"utility": "💣", "5v5": "⚔️"}.get(mode, "📄"),
+            "about": {"utility": "Practise grenades: endless grenades, grenade paths, buy anywhere, respawn",
+                      "5v5": "A full match against 9 bots, set up like competitive"}.get(
+                          mode, "Your own mode, from the .vcfg file you uploaded"),
             "binds": binds, "problems": problems,
             "profile": {"file": profile, "name": _profile_name(profile)} if profile else None,
             "options": [{**{k: v for k, v in opt.items() if k != "lines"}, "value": data["options"][mode][opt["id"]]}
