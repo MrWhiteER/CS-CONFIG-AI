@@ -7549,6 +7549,30 @@ def make_handler(state: State):
                 self.end_headers()
                 self.wfile.write(data)
                 return
+            if path.startswith("/map-logo/"):
+                # A map's logo badge: CS2's own SVG (mapart.logo), else the
+                # community copy (mapart.online_logo); 404 hides it on the page.
+                from . import mapart
+                from .paths import user_data_dir
+
+                wanted = path[len("/map-logo/"):].rsplit(".", 1)[0]
+                try:
+                    dir_vpk = _skins_vpk(state)
+                except Exception:
+                    dir_vpk = None
+                art = mapart.logo(dir_vpk, user_data_dir(), wanted) or \
+                    mapart.online_logo(user_data_dir(), wanted)
+                if art is None:
+                    self._send_json({"error": "no logo"}, 404)
+                    return
+                data = art.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", mapart.content_type(data) or "image/png")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if path.startswith("/item-art/"):
                 # An item's real inventory picture, cut out of the player's own
                 # CS2 files (cs2cfg.econ). Only names the catalog itself handed

@@ -85,7 +85,32 @@ class OnlinePictures(unittest.TestCase):
         with mock.patch.object(mapart.urllib.request, "urlopen", side_effect=gone) as get:
             self.assertIsNone(mapart.online_picture(self.tmp, "de_nothere"))
             self.assertIsNone(mapart.online_picture(self.tmp, "de_nothere"))
-        self.assertEqual(get.call_count, 1)
+        self.assertEqual(get.call_count, 2)   # both sets asked once, not again
+
+
+class Logos(unittest.TestCase):
+    def test_logo_from_cs2_then_online(self):
+        tmp = Path(tempfile.mkdtemp())
+        vpk_path = tmp / "pak01_dir.vpk"
+        vpk_path.write_bytes(b"x")
+        index = {mapart.LOGO_FOLDER + "map_icon_de_mirage.vsvg_c": "m"}
+        with mock.patch.object(mapart.vpk, "read_index", return_value=index), \
+             mock.patch.object(mapart.vpk, "read_file", return_value=b"RED2<svg viewBox='0 0 1 1'></svg>"):
+            out = mapart.logo(vpk_path, tmp / "data", "Mirage")
+            self.assertIsNone(mapart.logo(vpk_path, tmp / "data", "de_nothere"))
+        self.assertEqual(mapart.content_type(out.read_bytes()), "image/svg+xml")
+        self.assertIsNone(mapart.logo(None, tmp / "other", "de_mirage"))
+        answer = mock.MagicMock()
+        answer.__enter__.return_value.read.return_value = PNG
+        with mock.patch.object(mapart.urllib.request, "urlopen", return_value=answer) as get:
+            self.assertEqual(mapart.online_logo(tmp / "other", "de_mirage").read_bytes(), PNG)
+        self.assertTrue(get.call_args[0][0].full_url.endswith("/images/de_mirage.png"))
+
+    def test_downloaded_svg_is_refused(self):
+        answer = mock.MagicMock()
+        answer.__enter__.return_value.read.return_value = b"<svg onload='x'></svg>"
+        with mock.patch.object(mapart.urllib.request, "urlopen", return_value=answer):
+            self.assertIsNone(mapart.online_logo(Path(tempfile.mkdtemp()), "de_mirage"))
 
 
 class ModeIcons(unittest.TestCase):

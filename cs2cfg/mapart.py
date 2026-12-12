@@ -98,17 +98,32 @@ def picture(dir_vpk: Optional[Path], cache_dir: Path, map_id: str) -> Optional[P
 # incl. many community maps). Fetched on first use and kept on this PC only;
 # the app itself still ships none of these pictures.
 ONLINE = "https://raw.githubusercontent.com/ghostcap-gaming/cs2-map-images/main/cs2/{}.png"
+# Second source, also owner-picked: github.com/MurkyYT/cs2-map-icons, auto-
+# extracted from each CS2 update: the loading-screen shots and the map logos.
+ONLINE_SHOT = "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/thumbs/{}_png.png"
+ONLINE_LOGO = "https://raw.githubusercontent.com/MurkyYT/cs2-map-icons/main/images/{}.png"
 JPEG_START = b"\xff\xd8\xff"
 ONLINE_MAX = 4 * 1024 * 1024
 ONLINE_RETRY = 24 * 3600        # a map not in the set is asked again after a day
 
 
 def online_picture(cache_dir: Path, map_id: str, timeout: float = 8.0) -> Optional[Path]:
-    """The map's picture from the community set, or None (offline, not there)."""
+    """The map's picture from the community sets, or None (offline, not there)."""
+    return (_online(cache_dir, map_id, ONLINE, "online", timeout)
+            or _online(cache_dir, map_id, ONLINE_SHOT, "online-shot", timeout))
+
+
+def online_logo(cache_dir: Path, map_id: str, timeout: float = 8.0) -> Optional[Path]:
+    """The map's logo (the badge CS2 shows in map lists), downloaded, or None."""
+    return _online(cache_dir, map_id, ONLINE_LOGO, "online-logo", timeout)
+
+
+def _online(cache_dir: Path, map_id: str, url: str, folder: str,
+            timeout: float) -> Optional[Path]:
     key = maps.canonical(map_id)
     if not _SAFE.match(key or ""):
         return None
-    cache = Path(cache_dir) / CACHE / "online"
+    cache = Path(cache_dir) / CACHE / folder
     out = cache / f"{key}.png"
     missing = cache / f"{key}.none"
     with _lock:
@@ -120,7 +135,7 @@ def online_picture(cache_dir: Path, map_id: str, timeout: float = 8.0) -> Option
         except OSError:
             pass
     try:
-        request = urllib.request.Request(ONLINE.format(key), headers={"User-Agent": "cs2cfg"})
+        request = urllib.request.Request(url.format(key), headers={"User-Agent": "cs2cfg"})
         with urllib.request.urlopen(request, timeout=timeout) as answer:
             png = answer.read(ONLINE_MAX + 1)
     except Exception as exc:
@@ -133,7 +148,7 @@ def online_picture(cache_dir: Path, map_id: str, timeout: float = 8.0) -> Option
                 pass
         return None
     # Some of the set's ".png" files are really JPEG or WebP; all are fine.
-    if len(png) > ONLINE_MAX or content_type(png) is None:
+    if len(png) > ONLINE_MAX or content_type(png) in (None, "image/svg+xml"):
         return None
     with _lock:
         try:
@@ -155,7 +170,49 @@ def content_type(data: bytes) -> Optional[str]:
         return "image/jpeg"
     if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
+    if data.lstrip()[:4] == b"<svg":
+        return "image/svg+xml"
     return None
+
+
+LOGO_FOLDER = "panorama/images/map_icons/"
+
+
+def logo(dir_vpk: Optional[Path], cache_dir: Path, map_id: str) -> Optional[Path]:
+    """The map's logo out of CS2 itself (map_icon_<map>.vsvg_c: plain SVG)."""
+    key = maps.canonical(map_id)
+    if not _SAFE.match(key or ""):
+        return None
+    cache = Path(cache_dir) / CACHE
+    out = cache / f"logo-{key}.svg"
+    missing = cache / f"logo-{key}.none"
+    try:
+        stamp = dir_vpk.stat().st_mtime if dir_vpk is not None else 0
+    except OSError:
+        stamp = 0
+    with _lock:
+        for done in (out, missing):
+            try:
+                if done.is_file() and (not stamp or done.stat().st_mtime >= stamp):
+                    return out if done is out else None
+            except OSError:
+                pass
+        if not stamp:
+            return None
+        try:
+            entry = vpk.read_index(dir_vpk).get(f"{LOGO_FOLDER}map_icon_{key}.vsvg_c")
+            svg = cut_svg(vpk.read_file(dir_vpk, entry)) if entry is not None else None
+            cache.mkdir(parents=True, exist_ok=True)
+            if svg is None:
+                missing.write_bytes(b"")
+                return None
+            tmp = out.with_suffix(".tmp")
+            tmp.write_bytes(svg)
+            tmp.replace(out)
+            missing.unlink(missing_ok=True)
+            return out
+        except (OSError, vpk.VpkError):
+            return None
 
 
 # Game-mode icons, from the same files: each ``.vsvg_c`` holds plain SVG text.

@@ -212,3 +212,6 @@
 @container(max-width:700px) { [data-panel="faceit"] .fc-match-toggle { grid-template-columns:minmax(100px,1fr) 28px 65px; padding:10px 10px 10px 12px; } [data-panel="faceit"] .fc-map-art { width:70%; } }
 @container(max-width:440px) { [data-panel="faceit"] .fc-match-toggle { grid-template-columns:minmax(80px,1fr) 26px 60px; } [data-panel="faceit"] .fc-match-map b { font-size:16px; } }
 @media (prefers-reduced-motion:reduce) { [data-panel="faceit"] .fc-map-art { transition:none; } [data-panel="faceit"] .fc-match-toggle:hover .fc-map-art { transform:none; } }
+[data-panel="faceit"] .fc-match-map b { display:flex; align-items:center; gap:9px; }
+[data-panel="faceit"] .fc-map-logo { width:34px; height:34px; flex:none; object-fit:contain; filter:drop-shadow(0 2px 4px rgba(0,0,0,.6)); }
+@container(max-width:440px) { [data-panel="faceit"] .fc-map-logo { width:26px; height:26px; } }
