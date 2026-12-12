@@ -2,7 +2,7 @@
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Owner rule: every player = Steam avatar + Steam button + check sites + avatar opens page | Lobby rows and Rivals show the Steam avatar (FACEIT: roster avatar + Steam id from FACEIT match roster); Steam + Leetify buttons per row; avatar opens a slide-in player page (games, together/against W-L, tough %, kills, K/D, damage, streak, maps as small banners + logos, every shared game). Check sites: Steam, Leetify, csstats.gg, csdb.gg, FACEIT finder (steamdb.com), SteamID.uk; links built server-side from a fixed list (encounters.link, /api/stats/open). Same branch; stats browser check 93 pass. | Owner GUPDATE; owner check on home PC |
+| Owner rule: every player = Steam avatar + Steam button + check sites + avatar opens page | Lobby rows and Rivals show the Steam avatar (FACEIT: roster avatar + Steam id from FACEIT match roster); Steam + Leetify buttons per row; avatar opens a slide-in player page (games, together/against W-L, tough %, kills, K/D, damage, streak, maps as small banners + logos, every shared game). Every icon shows a plain explanation bubble on hover/focus. Check sites: Steam, Leetify, csstats.gg, csdb.gg, FACEIT finder (steamdb.com), SteamID.uk; links built server-side from a fixed list (encounters.link, /api/stats/open). Same branch; stats browser check 93 pass. | Owner GUPDATE; owner check on home PC |
 
 # Stats: opened match + players met before (Claude, 2026-12-12)
 

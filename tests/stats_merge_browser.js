@@ -122,6 +122,9 @@ async function runStatsChecks(){
   check('players get avatars and check buttons',[...cs2Card.querySelectorAll('.fc-team tbody tr:not(.is-you)')].every(r=>r.querySelector('button.fc-face')));
   check('Steam and Leetify buttons for a Steam player',cs2Card.querySelectorAll('.fc-links [data-fc-open="steam"]').length===1&&cs2Card.querySelectorAll('.fc-links [data-fc-open="leetify"]').length===1);
   const face=document.querySelector('#fc-rivals [data-fc-player]');face.click();await settle();await settle();
+  const tipped=cs2Card.querySelector('.fc-mine-tile');tipped.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
+  check('icons explain themselves on hover',document.querySelector('.fc-tip.show')?.textContent.includes('First kill of a round'));
+  check('every icon tile and site button has an explanation',[...document.querySelectorAll('[data-panel="faceit"] .fc-mine-tile, [data-panel="faceit"] .fc-site, [data-panel="faceit"] .fc-arrow, [data-panel="faceit"] .fc-face')].every(e=>e.dataset.tip||e.title));
   check('player page slides in',$('fc-player-page').classList.contains('open')&&$('fc-player-page').querySelectorAll('.fc-pmap').length===2&&$('fc-player-page').querySelectorAll('.fc-pgames li').length===2);
   check('player page check sites',$('fc-player-page').querySelectorAll('.fc-psites [data-fc-open]').length===3&&$('fc-player-page').textContent.includes('Leetify'));
   check('player page map banners and logos',!!$('fc-player-page').querySelector('.fc-pmap-art')&&!!$('fc-player-page').querySelector('.fc-pmap .fc-map-logo'));

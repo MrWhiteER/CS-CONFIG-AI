@@ -338,3 +338,7 @@
 [data-panel="faceit"] .fc-drawer .fc-mine-tile[title] { cursor:help; }
 @media (max-width:620px) { [data-panel="faceit"] .fc-drawer .fc-mine { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 [data-panel="faceit"] .fc-drawer .fc-mine-tile { grid-template-columns:24px 1fr; padding:8px; column-gap:7px; } [data-panel="faceit"] .fc-drawer .fc-mine-tile span { width:24px; height:24px; } [data-panel="faceit"] .fc-drawer .fc-mine-tile b { font-size:12px; }
+/* Hover explanations: one themed bubble for every icon in Stats. */
+.fc-tip { position:fixed; z-index:9999; max-width:260px; padding:7px 10px; border-radius:8px; background:var(--panel-2,#1b1626); color:var(--ink,#fff); border:1px solid var(--accent,#8b5cf6); box-shadow:0 8px 24px rgba(0,0,0,.35); font:500 12px/1.35 var(--sans,system-ui,sans-serif); pointer-events:none; opacity:0; transform:translateY(4px); transition:opacity .12s ease, transform .12s ease; }
+.fc-tip.show { opacity:1; transform:none; }
+@media (prefers-reduced-motion:reduce) { .fc-tip { transition:none; } }

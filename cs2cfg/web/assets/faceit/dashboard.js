@@ -58,7 +58,7 @@ function fcMapAsset(map) {
 }
 function fcMapLogo(map) {
   const key = fcMapId(map);
-  return /^[a-z0-9_]{2,48}$/.test(key) ? '<img class="fc-map-logo" src="/map-logo/' + key + '.png" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : '';
+  return /^[a-z0-9_]{2,48}$/.test(key) ? '<img class="fc-map-logo" data-tip="' + esc(fcMapName(map)) + ' logo" src="/map-logo/' + key + '.png" alt="" loading="lazy" decoding="async" onerror="this.remove()">' : '';
 }
 function fcMapFallback(img) {
   const key = fcMapId(img.dataset.map || '');
@@ -127,7 +127,7 @@ let fcLoadError = '';
 const fcSources = ['all','faceit','cs2'];
 const fcSourceName = source => source === 'faceit' ? 'FACEIT' : source === 'cs2' ? 'CS2' : 'All';
 function fcSourceIcon(source) {
-  return '<span class="fc-source-icon '+(source==='cs2'?'fc-cs2-logo':'fc-logo')+'" role="img" aria-label="'+fcSourceName(source)+'"></span>';
+  return '<span class="fc-source-icon '+(source==='cs2'?'fc-cs2-logo':'fc-logo')+'" role="img" aria-label="'+fcSourceName(source)+'" data-tip="'+(source==='cs2'?'Played in CS2 matchmaking':'Played on FACEIT')+'"></span>';
 }
 function fcSyncAccount() {
   const key = String((whoData && whoData.accounts || []).find(a=>a.active)?.account || 'session');
@@ -160,6 +160,7 @@ function fcCs2Scoreboard(m) {
   return {source:'cs2',tied:!!m.tied,match_id:m.match_id,map:m.map,mode:m.mode,rounds:m.rounds,played_at:m.played_at,teams,score:m.score};
 }
 function fcOutcome(m) { return m.tied ? 'D' : m.won===true ? 'W' : m.won===false ? 'L' : '—'; }
+function fcOutcomeTip(m) { return m.tied ? 'Draw' : m.won===true ? 'Win' : m.won===false ? 'Loss' : 'Result unknown'; }
 function fcOutcomeClass(m) { return m.tied || typeof m.won!=='boolean' ? 'fc-draw-result' : m.won ? 'fc-win' : 'fc-loss'; }
 function fcPercent(v) { return fcNumber(v)===null ? '—' : fcValue(v)+'%'; }
 /* One match, opened: the whole lobby, every earlier game with each player
@@ -194,7 +195,7 @@ function fcTough(v){
 function fcMetCell(p){
   const b=p&&p.before;
   if(!p) return '<td class="fc-met"></td>';
-  if(!b) return '<td class="fc-met"><span class="fc-new" title="First game together">New</span></td>';
+  if(!b) return '<td class="fc-met"><span class="fc-new" data-tip="First game with this player">New</span></td>';
   const chips=[fcChip(FC_ICON.met,b.games+'×','Games together before')];
   if(b.with) chips.push(fcChip(FC_ICON.team,b.with_wins+'–'+(b.with-b.with_wins),'As your teammate: wins – losses'));
   if(b.against) chips.push(fcChip(FC_ICON.versus,b.against_wins+'–'+b.against_losses,'Against you: your wins – losses'),fcTough(b.tough));
@@ -226,23 +227,28 @@ function fcLobby(m,info){
     const kd=fcNumber(p.kills)!==null&&fcNumber(p.deaths)!==null?(p.deaths?p.kills/p.deaths:p.kills):null;
     const e=players[p.key];
     return '<tr class="'+(p.you?'is-you':'')+(info?.nemesis&&e&&p.account===info.nemesis?' is-nemesis':'')+'"><th scope="row"><div class="fc-who">'+
-      (p.you?'<span class="fc-face"><span>'+esc(String(p.name||'?').slice(0,1).toUpperCase())+'</span>'+(/^https:\/\//.test(p.avatar||'')?'<img src="'+esc(p.avatar)+'" alt="" onerror="this.remove()">':'')+'</span>':fcFace(p))+
+      (p.you?'<span class="fc-face" data-tip="You"><span>'+esc(String(p.name||'?').slice(0,1).toUpperCase())+'</span>'+(/^https:\/\//.test(p.avatar||'')?'<img src="'+esc(p.avatar)+'" alt="" onerror="this.remove()">':'')+'</span>':fcFace(p))+
       '<span class="fc-name">'+esc(p.name||'Player')+'</span>'+(p.you?'':'<span class="fc-links">'+fcQuickLinks(p)+'</span>')+'</div></th><td>'+fcValue(p.kills)+'</td><td>'+fcValue(p.deaths)+'</td><td>'+fcValue(p.assists)+'</td><td>'+fcValue(kd,2)+'</td>'+
       (p.you?'<td class="fc-met"></td><td class="fc-duel"></td>':fcMetCell(e)+fcDuelCell(e))+'</tr>';
   };
   const sorted=t=>[...t].sort((a,b)=>(b.kills||0)-(a.kills||0));
-  return '<div class="fc-lobby">'+teams.map((t,i)=>'<table class="fc-team '+(i?'theirs':'ours')+'"><colgroup><col class="c-name"><col span="4" class="c-num"><col class="c-met"><col class="c-duel"></colgroup><thead><tr><th scope="col">'+(i?FC_ICON.versus+' Opponents':FC_ICON.team+' Your team')+'</th><th>K</th><th>D</th><th>A</th><th>K/D</th><th>'+FC_ICON.met+' Met</th><th>'+(i?FC_ICON.target+' Duel':'')+'</th></tr></thead><tbody>'+sorted(t).map(row).join('')+'</tbody></table>').join('')+'</div>';
+  return '<div class="fc-lobby">'+teams.map((t,i)=>'<table class="fc-team '+(i?'theirs':'ours')+'"><colgroup><col class="c-name"><col span="4" class="c-num"><col class="c-met"><col class="c-duel"></colgroup><thead><tr><th scope="col">'+(i?FC_ICON.versus+' Opponents':FC_ICON.team+' Your team')+'</th><th data-tip="Kills">K</th><th data-tip="Deaths">D</th><th data-tip="Assists">A</th><th data-tip="Kills divided by deaths">K/D</th><th data-tip="Your earlier games with this player">'+FC_ICON.met+' Met</th><th'+(i?' data-tip="This game, from the replay: you killed them : they killed you"':'')+'>'+(i?FC_ICON.target+' Duel':'')+'</th></tr></thead><tbody>'+sorted(t).map(row).join('')+'</tbody></table>').join('')+'</div>';
 }
 function fcMine(info){
   const x=info?.mine; if(!x) return '';
   const clutches=x.clutches||[], won=clutches.filter(c=>c.won).length;
   const multi=Object.entries(x.multi||{}).map(([k,v])=>v+'×'+k+'K').join(' ')||'—';
   const name=sid=>sid?esc(info.players?.['s:'+sid]?.name||''):'';
-  const tile=(icon,label,value)=>'<div class="fc-mine-tile"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
-  return '<div class="fc-mine">'+tile(FC_ICON.bolt,'Openings',(x.opening_kills||0)+' : '+(x.opening_deaths||0))+tile(FC_ICON.swap,'Trades',(x.trades||0))+
-    tile(FC_ICON.crown,'Clutches',won+' / '+clutches.length)+tile(FC_ICON.shield,'KAST',fcPercent(x.kast))+tile(FC_ICON.flame,'ADR',fcValue(x.adr,1))+
-    tile(FC_ICON.spark,'Multi-kills',multi)+tile(FC_ICON.flash,'Flash assists',x.flash_assists||0)+
-    (name(info.nemesis)?tile(FC_ICON.skull,'Nemesis',name(info.nemesis)):'')+(name(info.victim)?tile(FC_ICON.target,'Your target',name(info.victim)):'')+'</div>';
+  const tile=(icon,label,value,tip)=>'<div class="fc-mine-tile" data-tip="'+esc(tip)+'"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
+  return '<div class="fc-mine">'+tile(FC_ICON.bolt,'Openings',(x.opening_kills||0)+' : '+(x.opening_deaths||0),'First kill of a round: times you got it : times you were the first to die')+
+    tile(FC_ICON.swap,'Trades',(x.trades||0),'Times you killed the enemy who had just killed a teammate (within 5 seconds)')+
+    tile(FC_ICON.crown,'Clutches',won+' / '+clutches.length,'Rounds you were the last one alive on your team: won / played')+
+    tile(FC_ICON.shield,'KAST',fcPercent(x.kast),'Share of rounds where you got a kill or assist, survived, or were avenged')+
+    tile(FC_ICON.flame,'ADR',fcValue(x.adr,1),'Average damage you did to enemies per round')+
+    tile(FC_ICON.spark,'Multi-kills',multi,'Rounds with 2, 3, 4 or 5 kills by you')+
+    tile(FC_ICON.flash,'Flash assists',x.flash_assists||0,'Kills by teammates on enemies you had flashed')+
+    (name(info.nemesis)?tile(FC_ICON.skull,'Nemesis',name(info.nemesis),'The player who killed you most this game'):'')+
+    (name(info.victim)?tile(FC_ICON.target,'Your target',name(info.victim),'The player you killed most this game'):'')+'</div>';
 }
 function fcPanel(m){
   const info=fcMatchInfo.get(fcKeyOf(m));
@@ -287,7 +293,8 @@ async function fcLoadRivals(){
 }
 function fcRivalsHtml(){
   const r=fcRivals||{};
-  const card=(icon,title,list,value)=>list&&list.length?'<section class="fc-rival fc-surface"><h4>'+icon+title+'</h4><ol>'+list.slice(0,3).map(p=>'<li>'+fcFace(p,'small')+'<button type="button" class="fc-rival-name" data-fc-player="'+esc(p.key)+'">'+esc(p.name||'Player')+'</button><b>'+value(p)+'</b></li>').join('')+'</ol></section>':'';
+  const tips={'Met most':'Players you shared the most games with','Toughest':'Opponents you lose to most often','Best partners':'Teammates you win with most','Nemesis':'Players who killed you most (from replays on this PC)'};
+  const card=(icon,title,list,value)=>list&&list.length?'<section class="fc-rival fc-surface"><h4 data-tip="'+tips[title]+'">'+icon+title+'</h4><ol>'+list.slice(0,3).map(p=>'<li>'+fcFace(p,'small')+'<button type="button" class="fc-rival-name" data-fc-player="'+esc(p.key)+'">'+esc(p.name||'Player')+'</button><b>'+value(p)+'</b></li>').join('')+'</ol></section>':'';
   const html=card(FC_ICON.met,'Met most',r.met_most,p=>p.games+'×')+card(FC_ICON.flame,'Toughest',r.toughest,p=>(p.tough??'—')+'%')+
     card(FC_ICON.team,'Best partners',r.best_partners,p=>p.with_wins+'–'+(p.with-p.with_wins))+card(FC_ICON.skull,'Nemesis',r.nemesis,p=>p.killed_me+' '+FC_ICON.skull);
   return '<div id="fc-rivals" class="fc-rivals fc-entry">'+html+'</div>';
@@ -299,13 +306,15 @@ FC_ICON.check=FC_SVG('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><pa
 FC_ICON.close=FC_SVG('<path d="M18 6 6 18M6 6l12 12"/>');
 FC_ICON.clock=FC_SVG('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>');
 const FC_SITES={steam:'Steam',leetify:'Leetify',csstats:'csstats.gg',csdb:'csdb.gg',faceitfinder:'FACEIT finder',steamiduk:'SteamID.uk',faceit:'FACEIT'};
+const FC_SITE_TIPS={steam:'Open their Steam profile',leetify:'Leetify: aim, reaction and preaim scores. Helps spot cheaters',csstats:'csstats.gg: full match history, rank and HS%',
+  csdb:'csdb.gg: stats with a cheating score',faceitfinder:'FACEIT finder: their FACEIT account, level and ELO',steamiduk:'SteamID.uk: VAC and game bans, old names',faceit:'Open their FACEIT profile'};
 function fcFace(p,size=''){
   const url=String(p.avatar||'');
-  return '<button type="button" class="fc-face '+size+'" data-fc-player="'+esc(p.key)+'" title="'+esc((p.name||'Player')+' · player page')+'" aria-label="Open '+esc(p.name||'player')+' page">'+
+  return '<button type="button" class="fc-face '+size+'" data-fc-player="'+esc(p.key)+'" data-tip="'+esc((p.name||'Player')+': open their page')+'" aria-label="Open '+esc(p.name||'player')+' page">'+
     (/^https:\/\//.test(url)?'<img src="'+esc(url)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'<span>'+esc(String(p.name||'?').slice(0,1).toUpperCase())+'</span></button>';
 }
 function fcSiteButton(site,p,label=false){
-  return '<button type="button" class="fc-site fc-site-'+site+'" data-fc-open="'+site+'" data-steam64="'+esc(p.steam64||'')+'" data-nick="'+esc(p.faceit||'')+'" title="'+esc(FC_SITES[site]+' · '+(p.name||''))+'" aria-label="'+esc(FC_SITES[site])+'">'+
+  return '<button type="button" class="fc-site fc-site-'+site+'" data-fc-open="'+site+'" data-steam64="'+esc(p.steam64||'')+'" data-nick="'+esc(p.faceit||'')+'" data-tip="'+esc(FC_SITE_TIPS[site])+'" aria-label="'+esc(FC_SITES[site])+'">'+
     (site==='steam'?FC_ICON.steam:site==='faceit'?fcSourceIcon('faceit'):FC_ICON.check)+(label?'<span>'+FC_SITES[site]+'</span>':'')+'</button>';
 }
 function fcQuickLinks(p){
@@ -333,18 +342,18 @@ function fcClosePlayer(){
 }
 function fcPlayerHtml(r){
   const p={...r};
-  const tile=(icon,label,value,cls='')=>'<div class="fc-mine-tile '+cls+'"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
+  const tile=(icon,label,value,tip)=>'<div class="fc-mine-tile" data-tip="'+esc(tip)+'"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
   const date=t=>t?new Date(t*1000).toLocaleDateString():'—';
   const streak=r.streak?.count?(r.streak.kind==='won'?'Won ':'Lost ')+r.streak.count:'—';
   const maps=(r.maps||[]).map(m=>'<div class="fc-pmap"><img class="fc-pmap-art" src="'+fcMapAsset(m.map)+'" data-map="'+esc(fcMapId(m.map))+'" alt="" loading="lazy" onerror="fcMapFallback(this)"><div class="fc-pmap-body"><b>'+fcMapLogo(m.map)+esc(fcMapName(m.map))+'</b><span>'+m.games+'× · <i class="up">'+m.wins+'</i>–<i class="down">'+m.losses+'</i></span></div></div>').join('');
   const games=(r.matches||[]).map(g=>'<li class="'+(g.tied?'tied':g.won?'won':g.won===false?'lost':'')+'"><img class="fc-pgame-art" src="'+fcMapAsset(g.map)+'" data-map="'+esc(fcMapId(g.map))+'" alt="" loading="lazy" onerror="fcMapFallback(this)"><span class="fc-pgame-map">'+fcMapLogo(g.map)+'<b>'+esc(fcMapName(g.map))+'</b><small>'+esc(date(g.played_at))+'</small></span>'+
-    '<span title="'+(g.teammate?'Teammate':'Opponent')+'">'+(g.teammate?FC_ICON.team:FC_ICON.versus)+'</span><span class="fc-result '+fcOutcomeClass(g)+'">'+fcOutcome(g)+'</span><span class="fc-pgame-score">'+esc(g.score||'')+'</span>'+
+    '<span data-tip="'+(g.teammate?'They were your teammate':'They played against you')+'">'+(g.teammate?FC_ICON.team:FC_ICON.versus)+'</span><span class="fc-result '+fcOutcomeClass(g)+'" data-tip="'+fcOutcomeTip(g)+'">'+fcOutcome(g)+'</span><span class="fc-pgame-score">'+esc(g.score||'')+'</span>'+
     '<span title="Their K/D">'+fcValue(g.their_kd,2)+'</span>'+(g.i_killed!==null&&g.i_killed!==undefined&&!g.teammate?fcChip(FC_ICON.target,g.i_killed+':'+g.killed_me,'You killed them : they killed you',g.killed_me>g.i_killed?'bad':'good'):'<span></span>')+'</li>').join('');
   return '<header class="fc-phead">'+fcFace({...p,avatar:r.avatar},'big')+'<div><h3>'+esc(r.name||'Player')+'</h3><p class="fc-caption">'+FC_ICON.clock+' '+esc(date(r.first))+' → '+esc(date(r.last))+'</p></div></header>'+
     '<div class="fc-psites">'+(r.sites||[]).map(s=>fcSiteButton(s.site,p,true)).join('')+'</div>'+
-    '<div class="fc-mine">'+tile(FC_ICON.met,'Games',r.games+'×')+tile(FC_ICON.team,'Together',r.with_wins+'–'+(r.with-r.with_wins))+tile(FC_ICON.versus,'Against',r.against_wins+'–'+r.against_losses)+
-      tile(FC_ICON.flame,'Tough',fcNumber(r.tough)===null?'—':r.tough+'%')+tile(FC_ICON.target,'Kills',r.duel_games?r.i_killed+' : '+r.killed_me:'—')+tile(FC_ICON.bolt,'K/D',fcValue(r.my_kd,2)+' / '+fcValue(r.their_kd,2))+
-      tile(FC_ICON.swap,'Damage',r.duel_games?r.dmg+' : '+r.dmg_by:'—')+tile(FC_ICON.crown,'Streak',streak)+'</div>'+
+    '<div class="fc-mine">'+tile(FC_ICON.met,'Games',r.games+'×','Games you played in the same match')+tile(FC_ICON.team,'Together',r.with_wins+'–'+(r.with-r.with_wins),'As your teammate: wins – losses')+tile(FC_ICON.versus,'Against',r.against_wins+'–'+r.against_losses,'Against you: your wins – your losses')+
+      tile(FC_ICON.flame,'Tough',fcNumber(r.tough)===null?'—':r.tough+'%','How hard they are to beat: mostly how often you lost against them')+tile(FC_ICON.target,'Kills',r.duel_games?r.i_killed+' : '+r.killed_me:'—','From replays on this PC: you killed them : they killed you')+tile(FC_ICON.bolt,'K/D',fcValue(r.my_kd,2)+' / '+fcValue(r.their_kd,2),'Average K/D in your shared games: yours / theirs')+
+      tile(FC_ICON.swap,'Damage',r.duel_games?r.dmg+' : '+r.dmg_by:'—','From replays: damage you did to them : they did to you')+tile(FC_ICON.crown,'Streak',streak,'Your current run of wins or losses against them')+'</div>'+
     (maps?'<h4 class="fc-ph">Maps</h4><div class="fc-pmaps">'+maps+'</div>':'')+
     (games?'<h4 class="fc-ph">Games</h4><ol class="fc-pgames">'+games+'</ol>':'');
 }
@@ -356,6 +365,25 @@ document.addEventListener('click',e=>{
   if(site){api('/api/stats/open',{site:site.dataset.fcOpen,steam64:site.dataset.steam64,nickname:site.dataset.nick}).then(r=>{if(r&&r.ok===false)status(r.error,{kind:'error'});});}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fcPlayerOpen!==null)fcClosePlayer();});
+/* Hover or focus any icon in Stats: a short plain explanation (Edy's rule).
+   title attributes are turned into the same bubble, so nothing is missed. */
+let fcTipEl=null, fcTipFor=null;
+function fcTipShow(el){
+  if(el.hasAttribute('title')){el.dataset.tip=el.dataset.tip||el.getAttribute('title');el.removeAttribute('title');}
+  const text=el.dataset.tip; if(!text) return;
+  if(!fcTipEl){fcTipEl=document.createElement('div');fcTipEl.className='fc-tip';fcTipEl.setAttribute('role','tooltip');document.body.appendChild(fcTipEl);}
+  fcTipFor=el;fcTipEl.textContent=text;fcTipEl.classList.add('show');
+  const r=el.getBoundingClientRect(), t=fcTipEl.getBoundingClientRect();
+  let top=r.top-t.height-8, left=r.left+r.width/2-t.width/2;
+  if(top<6) top=r.bottom+8;
+  fcTipEl.style.top=Math.round(top)+'px';fcTipEl.style.left=Math.round(Math.max(6,Math.min(innerWidth-t.width-6,left)))+'px';
+}
+function fcTipHide(){fcTipFor=null;if(fcTipEl)fcTipEl.classList.remove('show');}
+const fcTipTarget=e=>e.target.closest&&e.target.closest('[data-panel="faceit"] [data-tip], [data-panel="faceit"] [title]');
+document.addEventListener('pointerover',e=>{const el=fcTipTarget(e);if(el&&el!==fcTipFor)fcTipShow(el);else if(!el&&fcTipFor)fcTipHide();});
+document.addEventListener('focusin',e=>{const el=fcTipTarget(e);if(el)fcTipShow(el);else fcTipHide();});
+document.addEventListener('scroll',fcTipHide,true);
+document.addEventListener('click',fcTipHide);
 function fcRenderDashboard() {
   const wrap=$('fc-wrap'); if(!wrap) return;
   const expanded=new Set([...wrap.querySelectorAll('[data-fc-expand][aria-expanded="true"]')].map(b=>b.dataset.fcExpand));
@@ -389,7 +417,7 @@ function fcRenderDashboard() {
     detail.unshift(['Rounds',fcValue(m.rounds)],['K/D',fcValue(m.kd,2)]);
     detail.push(['Played',fcWhen(m,true)]);
     const toggleAttrs=' data-fc-expand="'+esc(key)+'" aria-expanded="'+open+'" aria-controls="'+id+'"';
-    return '<article class="fc-match fc-surface'+(open?' open':'')+' '+(m.tied?'tied':m.won===true?'won':m.won===false?'lost':'unknown')+'"><div class="fc-match-row"><button class="fc-match-toggle"'+toggleAttrs+'><img class="fc-map-art" src="'+fcMapAsset(m.map)+'" data-map="'+esc(fcMapId(m.map))+'" alt="" loading="lazy" decoding="async" onerror="fcMapFallback(this)"><span class="fc-match-map"><b>'+fcMapLogo(m.map)+esc(fcMapName(m.map))+'</b><span class="fc-match-source">'+fcSourceIcon(m.source)+fcSourceName(m.source)+'</span><small>'+esc(fcWhen(m))+(!local&&have.has(demoNameFor(m))?' · Downloaded':'')+'</small></span><span class="fc-result '+fcOutcomeClass(m)+'">'+fcOutcome(m)+'</span><span class="fc-match-value"><small>Score</small>'+esc(m.score||'—')+'</span><span class="fc-match-value"><small>K / D / A</small>'+[m.kills,m.deaths,m.assists].map(v=>fcValue(v)).join(' / ')+'</span><span class="fc-match-value"><small>ADR</small>'+fcValue(m.adr,1)+'</span><span class="fc-match-value fc-mode '+(!local?(m.elo_delta>0?'up':m.elo_delta<0?'down':''):'')+'"><small>'+ (local?'Mode':'ELO')+'</small>'+(local?fcModeLabel(m.mode):fcFaceitBadge()+'<span class="fc-elo-delta">'+fcDelta(m.elo_delta)+'</span>')+'</span></button><div class="fc-match-actions"><button type="button" class="fc-arrow"'+toggleAttrs+' aria-label="Match stats for '+esc(fcMapName(m.map)+' '+fcWhen(m,true))+'" title="Match stats">'+FC_ICON.arrow+'</button></div></div><div class="fc-match-detail" id="'+id+'"'+(open?'':' hidden')+'><div class="fc-detail-inner"><div class="fc-detail-tiles">'+(local?'<p class="fc-own-line">Your match stats <span>CS2 records your own line on this PC.</span></p>':'')+detail.map(([k,v])=>'<div><small>'+k+'</small><b>'+esc(v)+'</b></div>').join('')+'</div><div class="fc-live" data-fc-live="'+esc(key)+'">'+fcPanel(m)+'</div></div></div></article>';
+    return '<article class="fc-match fc-surface'+(open?' open':'')+' '+(m.tied?'tied':m.won===true?'won':m.won===false?'lost':'unknown')+'"><div class="fc-match-row"><button class="fc-match-toggle"'+toggleAttrs+'><img class="fc-map-art" src="'+fcMapAsset(m.map)+'" data-map="'+esc(fcMapId(m.map))+'" alt="" loading="lazy" decoding="async" onerror="fcMapFallback(this)"><span class="fc-match-map"><b>'+fcMapLogo(m.map)+esc(fcMapName(m.map))+'</b><span class="fc-match-source">'+fcSourceIcon(m.source)+fcSourceName(m.source)+'</span><small>'+esc(fcWhen(m))+(!local&&have.has(demoNameFor(m))?' · Downloaded':'')+'</small></span><span class="fc-result '+fcOutcomeClass(m)+'" data-tip="'+fcOutcomeTip(m)+'">'+fcOutcome(m)+'</span><span class="fc-match-value"><small>Score</small>'+esc(m.score||'—')+'</span><span class="fc-match-value"><small>K / D / A</small>'+[m.kills,m.deaths,m.assists].map(v=>fcValue(v)).join(' / ')+'</span><span class="fc-match-value"><small>ADR</small>'+fcValue(m.adr,1)+'</span><span class="fc-match-value fc-mode '+(!local?(m.elo_delta>0?'up':m.elo_delta<0?'down':''):'')+'"><small>'+ (local?'Mode':'ELO')+'</small>'+(local?fcModeLabel(m.mode):fcFaceitBadge()+'<span class="fc-elo-delta">'+fcDelta(m.elo_delta)+'</span>')+'</span></button><div class="fc-match-actions"><button type="button" class="fc-arrow"'+toggleAttrs+' aria-label="Match stats for '+esc(fcMapName(m.map)+' '+fcWhen(m,true))+'" data-tip="Open all stats of this match">'+FC_ICON.arrow+'</button></div></div><div class="fc-match-detail" id="'+id+'"'+(open?'':' hidden')+'><div class="fc-detail-inner"><div class="fc-detail-tiles">'+(local?'<p class="fc-own-line">Your match stats <span>CS2 records your own line on this PC.</span></p>':'')+detail.map(([k,v])=>'<div><small>'+k+'</small><b>'+esc(v)+'</b></div>').join('')+'</div><div class="fc-live" data-fc-live="'+esc(key)+'">'+fcPanel(m)+'</div></div></div></article>';
   }).join('');
   const empty=fcSource==='faceit'?'<h3>No FACEIT matches yet</h3><p>'+(faceit.linked===true?'Your recent FACEIT matches will appear here when available.':'Follow a nickname above to see FACEIT matches. Your local CS2 history is available under All or CS2.')+'</p>':
     '<h3>Your next match starts the story</h3><p>CS2 matches appear here after your next Competitive, Premier or Wingman game. Connect Steam in Settings to bring in older games.</p>'+(data.cs2?.recording&&!data.cs2?.heard?'<p class="fc-restart">Not hearing from CS2 yet. If CS2 is open, restart it once to turn on match recording.</p>':'');
