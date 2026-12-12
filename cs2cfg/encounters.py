@@ -96,8 +96,11 @@ def faceit_roster(board: Dict[str, Any], me: str) -> Tuple[List[Dict[str, Any]],
             pid = str(p.get("player_id") or "")
             if not pid or pid == me:
                 continue
-            out.append({"key": "f:" + pid, "name": str(p.get("nickname") or ""), "avatar": "",
-                        "steam64": "", "teammate": i == my_team,
+            steam = str(p.get("steam64") or "")
+            out.append({"key": "f:" + pid, "name": str(p.get("nickname") or ""),
+                        "avatar": str(p.get("avatar") or ""),
+                        "steam64": steam if len(steam) == 17 and steam.isdigit() else "",
+                        "faceit": str(p.get("nickname") or ""), "teammate": i == my_team,
                         "kd": _kd(p.get("kills"), p.get("deaths"))})
     return out, bool(teams[my_team].get("won"))
 
@@ -127,7 +130,8 @@ def rosters(matches: Iterable[Dict[str, Any]], boards: Dict[str, Dict[str, Any]]
                 won = m.get("won")
         if not players:
             continue
-        out.append({"id": f"{src}:{found}", "won": won, "tied": bool(m.get("tied")),
+        out.append({"id": f"{src}:{found}", "source": src, "match_id": found,
+                    "won": won, "tied": bool(m.get("tied")), "score": m.get("score") or "",
                     "played_at": m.get("played_at") or 0, "my_kd": _my_kd(m),
                     "map": m.get("map") or "", "players": players})
     return out
@@ -237,12 +241,16 @@ def rivals(rows: List[Dict[str, Any]], duels: Dict[str, Dict[str, Any]], limit: 
     """Across all games: who you meet most, who beats you, your best partners."""
     index = build(rows, duels)
     names: Dict[str, str] = {}
+    faces: Dict[str, str] = {}
     for r in rows:
         for p in r["players"]:
             names[p["key"]] = p["name"] or names.get(p["key"], "")
+            if str(p.get("avatar") or "").startswith("https://"):
+                faces[p["key"]] = p["avatar"]
 
     def card(key: str, t: Dict[str, Any]) -> Dict[str, Any]:
-        return {"key": key, "name": names.get(key, ""), "games": t["games"],
+        return {"key": key, "name": names.get(key, ""), "avatar": faces.get(key, ""),
+                "games": t["games"],
                 "against": t["against"], "against_losses": t["against_losses"],
                 "with": t["with"], "with_wins": t["with_wins"], "tough": tough(t),
                 "killed_me": t["killed_me"], "i_killed": t["i_killed"]}
@@ -286,3 +294,91 @@ def replay_for(m: Dict[str, Any], demos_on_disk: List[Dict[str, Any]],
         if overlap > best_overlap:
             best, best_overlap = path, overlap
     return best if best_overlap >= max(4, len(accounts) - 2) else None
+
+
+# ---------------------------------------------------------------------------
+# One player, in full: the page that slides open from their avatar.
+
+# Where to check a Steam account for cheating, smurfing or bans. Built here
+# from a fixed list and the player's SteamID64 only, so a page can never ask
+# the app to open anything else.
+CHECK_SITES = {
+    "steam": ("Steam", "https://steamcommunity.com/profiles/{steam64}"),
+    "leetify": ("Leetify", "https://leetify.com/app/profile/{steam64}"),
+    "csstats": ("csstats.gg", "https://csstats.gg/player/{steam64}"),
+    "csdb": ("csdb.gg", "https://csdb.gg/stats/{steam64}/"),
+    "faceitfinder": ("FACEIT finder", "https://steamdb.com/en/tools/faceit-finder/{steam64}"),
+    "steamiduk": ("SteamID.uk", "https://steamid.uk/profile/{steam64}"),
+}
+FACEIT_PAGE = "https://www.faceit.com/en/players/{nickname}"
+_NICK = re.compile(r"^[A-Za-z0-9_.\-]{2,32}$")
+
+
+def link(site: str, steam64: str = "", nickname: str = "") -> str:
+    """The address of one check site for this player, or "" if not allowed."""
+    if site == "faceit":
+        return FACEIT_PAGE.format(nickname=nickname) if _NICK.match(nickname or "") else ""
+    entry = CHECK_SITES.get(site)
+    if not entry or not (len(steam64 or "") == 17 and steam64.isdigit()):
+        return ""
+    return entry[1].format(steam64=steam64)
+
+
+def profile(key: str, rows: List[Dict[str, Any]], duels: Dict[str, Dict[str, Any]]) -> Dict[str, Any]:
+    """Everything about one player across every shared game."""
+    games = []
+    name, avatar, steam64, faceit = "", "", "", ""
+    for r in sorted(rows, key=lambda r: r["played_at"] or 0, reverse=True):
+        p = next((p for p in r["players"] if p["key"] == key), None)
+        if p is None:
+            continue
+        name = name or p["name"]
+        avatar = avatar or p.get("avatar") or ""
+        steam64 = steam64 or p.get("steam64") or ""
+        faceit = faceit or p.get("faceit") or ""
+        vs = _vs_for(duels.get(r["id"]) or {}, p)
+        games.append({"id": r["id"], "source": r.get("source"), "map": r["map"],
+                      "played_at": r["played_at"], "score": r.get("score", ""),
+                      "teammate": p["teammate"], "won": r["won"], "tied": r["tied"],
+                      "their_kd": p["kd"], "my_kd": r["my_kd"],
+                      "i_killed": vs.get("kills") if vs else None,
+                      "killed_me": vs.get("deaths") if vs else None,
+                      "weapon_by": (vs or {}).get("weapon_by", "")})
+    if key.startswith("s:") and not steam64:
+        steam64 = key[2:]
+    t = build([r for r in rows if any(p["key"] == key for p in r["players"])], duels).get(key) \
+        or {**_blank(), "matches": []}
+    maps: Dict[str, Dict[str, int]] = {}
+    for g in games:
+        m = maps.setdefault(g["map"] or "", {"games": 0, "wins": 0, "losses": 0, "against": 0})
+        m["games"] += 1
+        m["wins"] += g["won"] is True
+        m["losses"] += g["won"] is False and not g["tied"]
+        m["against"] += not g["teammate"]
+    # Current run against them: how many games in a row you won or lost.
+    streak, kind = 0, ""
+    for g in games:
+        if g["teammate"] or g["tied"] or g["won"] is None:
+            continue
+        now = "won" if g["won"] else "lost"
+        if kind and now != kind:
+            break
+        kind, streak = now, streak + 1
+    sites = [{"site": k, "name": v[0]} for k, v in CHECK_SITES.items()] if steam64 else []
+    if faceit:
+        sites.append({"site": "faceit", "name": "FACEIT"})
+    return {
+        "key": key, "name": name, "avatar": avatar if avatar.startswith("https://") else "",
+        "steam64": steam64, "faceit": faceit, "sites": sites,
+        "games": t["games"], "with": t["with"], "with_wins": t["with_wins"],
+        "against": t["against"], "against_wins": t["against_wins"],
+        "against_losses": t["against_losses"], "tough": tough(t),
+        "their_kd": _avg(t["their_kd"]), "my_kd": _avg(t["my_kd"]),
+        "killed_me": t["killed_me"], "i_killed": t["i_killed"], "dmg": t["dmg"],
+        "dmg_by": t["dmg_by"], "duel_games": t["duel_games"],
+        "first": games[-1]["played_at"] if games else 0,
+        "last": games[0]["played_at"] if games else 0,
+        "streak": {"kind": kind, "count": streak},
+        "maps": [{"map": k, **v} for k, v in sorted(maps.items(), key=lambda kv: -kv[1]["games"])],
+        "matches": games[:50],
+    }

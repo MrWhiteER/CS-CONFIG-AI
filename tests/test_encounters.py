@@ -51,6 +51,23 @@ class Encounters(unittest.TestCase):
         self.assertEqual(rivals["met_most"][0]["games"], 3)
         self.assertEqual(rivals["best_partners"][0]["name"], "Bob")
 
+    def test_player_page(self):
+        d = {"cs2:m1": {"vs": {A: {"kills": 1, "deaths": 3, "weapon_by": "awp"}}}}
+        page = encounters.profile("s:" + A, self.rows, d)
+        self.assertEqual((page["name"], page["steam64"], page["games"]), ("Ann", A, 3))
+        self.assertEqual(page["maps"], [{"map": "de_mirage", "games": 3, "wins": 1, "losses": 2, "against": 3}])
+        self.assertEqual(page["streak"], {"kind": "lost", "count": 2})
+        self.assertEqual(page["matches"][-1]["weapon_by"], "awp")
+        self.assertIn("leetify", [s["site"] for s in page["sites"]])
+        self.assertEqual(encounters.profile("s:nobody", self.rows, {})["games"], 0)
+
+    def test_check_links_only_from_the_list(self):
+        self.assertEqual(encounters.link("leetify", A), "https://leetify.com/app/profile/" + A)
+        self.assertEqual(encounters.link("steam", A), "https://steamcommunity.com/profiles/" + A)
+        self.assertEqual(encounters.link("evil", A), "")
+        self.assertEqual(encounters.link("leetify", "../x"), "")
+        self.assertEqual(encounters.link("faceit", nickname="a/b?c"), "")
+
     def test_faceit_boards_kept_and_read(self):
         tmp = Path(tempfile.mkdtemp())
         board = {"match_id": "1-abcdef12-3456", "teams": [

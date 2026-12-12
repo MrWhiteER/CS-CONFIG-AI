@@ -211,7 +211,7 @@ function fcLobby(m,info){
   const players=info?.players||{};
   let teams;
   if(m.source==='cs2'){
-    const all=(m.players||[]).map(p=>({...p,key:p.account?'s:'+p.account:'n:'+String(p.name||'').trim().toLowerCase()}));
+    const all=(m.players||[]).map(p=>({...p,steam64:p.account||'',key:p.account?'s:'+p.account:'n:'+String(p.name||'').trim().toLowerCase()}));
     const me=all.find(p=>p.you);
     if(!me) return '';
     teams=[[...all.filter(p=>p.team===me.team)],[...all.filter(p=>p.team!==me.team)]];
@@ -219,15 +219,15 @@ function fcLobby(m,info){
     const board=info?.board;
     if(!board?.teams) return board?.error?'<p class="fc-caption">'+esc(board.error)+'</p>':'';
     const mine=board.teams.findIndex(t=>(t.players||[]).some(p=>!players['f:'+p.player_id]));
-    teams=board.teams.map(t=>(t.players||[]).map(p=>({...p,name:p.nickname,key:'f:'+p.player_id,you:!players['f:'+p.player_id]})));
+    teams=board.teams.map(t=>(t.players||[]).map(p=>({...p,name:p.nickname,faceit:p.nickname,key:'f:'+p.player_id,you:!players['f:'+p.player_id]})));
     if(mine===1) teams.reverse();
   }
   const row=p=>{
     const kd=fcNumber(p.kills)!==null&&fcNumber(p.deaths)!==null?(p.deaths?p.kills/p.deaths:p.kills):null;
     const e=players[p.key];
     return '<tr class="'+(p.you?'is-you':'')+(info?.nemesis&&e&&p.account===info.nemesis?' is-nemesis':'')+'"><th scope="row"><div class="fc-who">'+
-      (p.avatar&&/^https:\/\//.test(p.avatar)?'<img src="'+esc(p.avatar)+'" alt="" loading="lazy" onerror="this.remove()">':'<span class="fc-initial">'+esc(String(p.name||'?').slice(0,1).toUpperCase())+'</span>')+
-      '<span>'+esc(p.name||'Player')+'</span></div></th><td>'+fcValue(p.kills)+'</td><td>'+fcValue(p.deaths)+'</td><td>'+fcValue(p.assists)+'</td><td>'+fcValue(kd,2)+'</td>'+
+      (p.you?'<span class="fc-face"><span>'+esc(String(p.name||'?').slice(0,1).toUpperCase())+'</span>'+(/^https:\/\//.test(p.avatar||'')?'<img src="'+esc(p.avatar)+'" alt="" onerror="this.remove()">':'')+'</span>':fcFace(p))+
+      '<span class="fc-name">'+esc(p.name||'Player')+'</span>'+(p.you?'':'<span class="fc-links">'+fcQuickLinks(p)+'</span>')+'</div></th><td>'+fcValue(p.kills)+'</td><td>'+fcValue(p.deaths)+'</td><td>'+fcValue(p.assists)+'</td><td>'+fcValue(kd,2)+'</td>'+
       (p.you?'<td class="fc-met"></td><td class="fc-duel"></td>':fcMetCell(e)+fcDuelCell(e))+'</tr>';
   };
   const sorted=t=>[...t].sort((a,b)=>(b.kills||0)-(a.kills||0));
@@ -287,11 +287,75 @@ async function fcLoadRivals(){
 }
 function fcRivalsHtml(){
   const r=fcRivals||{};
-  const card=(icon,title,list,value)=>list&&list.length?'<section class="fc-rival fc-surface"><h4>'+icon+title+'</h4><ol>'+list.slice(0,3).map(p=>'<li><span>'+esc(p.name||'Player')+'</span><b>'+value(p)+'</b></li>').join('')+'</ol></section>':'';
+  const card=(icon,title,list,value)=>list&&list.length?'<section class="fc-rival fc-surface"><h4>'+icon+title+'</h4><ol>'+list.slice(0,3).map(p=>'<li>'+fcFace(p,'small')+'<button type="button" class="fc-rival-name" data-fc-player="'+esc(p.key)+'">'+esc(p.name||'Player')+'</button><b>'+value(p)+'</b></li>').join('')+'</ol></section>':'';
   const html=card(FC_ICON.met,'Met most',r.met_most,p=>p.games+'×')+card(FC_ICON.flame,'Toughest',r.toughest,p=>(p.tough??'—')+'%')+
     card(FC_ICON.team,'Best partners',r.best_partners,p=>p.with_wins+'–'+(p.with-p.with_wins))+card(FC_ICON.skull,'Nemesis',r.nemesis,p=>p.killed_me+' '+FC_ICON.skull);
   return '<div id="fc-rivals" class="fc-rivals fc-entry">'+html+'</div>';
 }
+/* Every player shown anywhere gets: Steam avatar, a Steam button, check-site
+   buttons (Leetify etc.), and the avatar opens their page (Edy's rule). */
+FC_ICON.steam=FC_SVG('<circle cx="15.5" cy="8.5" r="3.5"/><circle cx="8" cy="16" r="2.5"/><path d="M2 12.5 8 16M12.6 10.8 9.9 14.4"/><circle cx="12" cy="12" r="10"/>');
+FC_ICON.check=FC_SVG('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>');
+FC_ICON.close=FC_SVG('<path d="M18 6 6 18M6 6l12 12"/>');
+FC_ICON.clock=FC_SVG('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>');
+const FC_SITES={steam:'Steam',leetify:'Leetify',csstats:'csstats.gg',csdb:'csdb.gg',faceitfinder:'FACEIT finder',steamiduk:'SteamID.uk',faceit:'FACEIT'};
+function fcFace(p,size=''){
+  const url=String(p.avatar||'');
+  return '<button type="button" class="fc-face '+size+'" data-fc-player="'+esc(p.key)+'" title="'+esc((p.name||'Player')+' · player page')+'" aria-label="Open '+esc(p.name||'player')+' page">'+
+    (/^https:\/\//.test(url)?'<img src="'+esc(url)+'" alt="" loading="lazy" onerror="this.remove()">':'')+'<span>'+esc(String(p.name||'?').slice(0,1).toUpperCase())+'</span></button>';
+}
+function fcSiteButton(site,p,label=false){
+  return '<button type="button" class="fc-site fc-site-'+site+'" data-fc-open="'+site+'" data-steam64="'+esc(p.steam64||'')+'" data-nick="'+esc(p.faceit||'')+'" title="'+esc(FC_SITES[site]+' · '+(p.name||''))+'" aria-label="'+esc(FC_SITES[site])+'">'+
+    (site==='steam'?FC_ICON.steam:site==='faceit'?fcSourceIcon('faceit'):FC_ICON.check)+(label?'<span>'+FC_SITES[site]+'</span>':'')+'</button>';
+}
+function fcQuickLinks(p){
+  if(p.steam64) return fcSiteButton('steam',p)+fcSiteButton('leetify',p);
+  return p.faceit?fcSiteButton('faceit',p):'';
+}
+let fcPlayerOpen=null, fcPlayerFocus=null;
+async function fcOpenPlayer(key,from){
+  fcPlayerFocus=from||document.activeElement;fcPlayerOpen=key;
+  let page=$('fc-player-page');
+  if(!page){page=document.createElement('div');page.id='fc-player-page';page.className='fc-drawer-wrap';document.querySelector('[data-panel="faceit"]').appendChild(page);}
+  page.innerHTML='<div class="fc-drawer-back" data-fc-player-close></div><aside class="fc-drawer" role="dialog" aria-modal="true" aria-label="Player"><button type="button" class="fc-drawer-close" data-fc-player-close aria-label="Close">'+FC_ICON.close+'</button><p class="fc-loading"><span class="fc-spin"></span></p></aside>';
+  page.hidden=false;void page.offsetHeight;page.classList.add('open');
+  page.querySelector('.fc-drawer-close').focus();
+  let r;try{r=await api('/api/stats/player',{key});}catch(e){r={ok:false,error:String(e.message||e)};}
+  if(fcPlayerOpen!==key) return;
+  page.querySelector('.fc-drawer').innerHTML='<button type="button" class="fc-drawer-close" data-fc-player-close aria-label="Close">'+FC_ICON.close+'</button>'+(r&&r.ok!==false?fcPlayerHtml(r):'<p class="fc-caption">'+esc(r?.error||'No games with this player')+'</p>');
+  page.querySelector('.fc-drawer-close').focus();
+}
+function fcClosePlayer(){
+  const page=$('fc-player-page');if(!page||page.hidden)return;
+  fcPlayerOpen=null;page.classList.remove('open');
+  setTimeout(()=>{if(!page.classList.contains('open'))page.hidden=true;},matchMedia('(prefers-reduced-motion: reduce)').matches?0:300);
+  if(fcPlayerFocus&&fcPlayerFocus.isConnected)fcPlayerFocus.focus();
+}
+function fcPlayerHtml(r){
+  const p={...r};
+  const tile=(icon,label,value,cls='')=>'<div class="fc-mine-tile '+cls+'"><span>'+icon+'</span><small>'+label+'</small><b>'+value+'</b></div>';
+  const date=t=>t?new Date(t*1000).toLocaleDateString():'—';
+  const streak=r.streak?.count?(r.streak.kind==='won'?'Won ':'Lost ')+r.streak.count:'—';
+  const maps=(r.maps||[]).map(m=>'<div class="fc-pmap"><img class="fc-pmap-art" src="'+fcMapAsset(m.map)+'" data-map="'+esc(fcMapId(m.map))+'" alt="" loading="lazy" onerror="fcMapFallback(this)"><div class="fc-pmap-body"><b>'+fcMapLogo(m.map)+esc(fcMapName(m.map))+'</b><span>'+m.games+'× · <i class="up">'+m.wins+'</i>–<i class="down">'+m.losses+'</i></span></div></div>').join('');
+  const games=(r.matches||[]).map(g=>'<li class="'+(g.tied?'tied':g.won?'won':g.won===false?'lost':'')+'"><img class="fc-pgame-art" src="'+fcMapAsset(g.map)+'" data-map="'+esc(fcMapId(g.map))+'" alt="" loading="lazy" onerror="fcMapFallback(this)"><span class="fc-pgame-map">'+fcMapLogo(g.map)+'<b>'+esc(fcMapName(g.map))+'</b><small>'+esc(date(g.played_at))+'</small></span>'+
+    '<span title="'+(g.teammate?'Teammate':'Opponent')+'">'+(g.teammate?FC_ICON.team:FC_ICON.versus)+'</span><span class="fc-result '+fcOutcomeClass(g)+'">'+fcOutcome(g)+'</span><span class="fc-pgame-score">'+esc(g.score||'')+'</span>'+
+    '<span title="Their K/D">'+fcValue(g.their_kd,2)+'</span>'+(g.i_killed!==null&&g.i_killed!==undefined&&!g.teammate?fcChip(FC_ICON.target,g.i_killed+':'+g.killed_me,'You killed them : they killed you',g.killed_me>g.i_killed?'bad':'good'):'<span></span>')+'</li>').join('');
+  return '<header class="fc-phead">'+fcFace({...p,avatar:r.avatar},'big')+'<div><h3>'+esc(r.name||'Player')+'</h3><p class="fc-caption">'+FC_ICON.clock+' '+esc(date(r.first))+' → '+esc(date(r.last))+'</p></div></header>'+
+    '<div class="fc-psites">'+(r.sites||[]).map(s=>fcSiteButton(s.site,p,true)).join('')+'</div>'+
+    '<div class="fc-mine">'+tile(FC_ICON.met,'Games',r.games+'×')+tile(FC_ICON.team,'Together',r.with_wins+'–'+(r.with-r.with_wins))+tile(FC_ICON.versus,'Against',r.against_wins+'–'+r.against_losses)+
+      tile(FC_ICON.flame,'Tough',fcNumber(r.tough)===null?'—':r.tough+'%')+tile(FC_ICON.target,'Kills',r.duel_games?r.i_killed+' : '+r.killed_me:'—')+tile(FC_ICON.bolt,'K/D',fcValue(r.my_kd,2)+' / '+fcValue(r.their_kd,2))+
+      tile(FC_ICON.swap,'Damage',r.duel_games?r.dmg+' : '+r.dmg_by:'—')+tile(FC_ICON.crown,'Streak',streak)+'</div>'+
+    (maps?'<h4 class="fc-ph">Maps</h4><div class="fc-pmaps">'+maps+'</div>':'')+
+    (games?'<h4 class="fc-ph">Games</h4><ol class="fc-pgames">'+games+'</ol>':'');
+}
+document.addEventListener('click',e=>{
+  const face=e.target.closest('[data-fc-player]');
+  if(face){e.preventDefault();fcOpenPlayer(face.dataset.fcPlayer,face);return;}
+  if(e.target.closest('[data-fc-player-close]')){fcClosePlayer();return;}
+  const site=e.target.closest('[data-fc-open]');
+  if(site){api('/api/stats/open',{site:site.dataset.fcOpen,steam64:site.dataset.steam64,nickname:site.dataset.nick}).then(r=>{if(r&&r.ok===false)status(r.error,{kind:'error'});});}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fcPlayerOpen!==null)fcClosePlayer();});
 function fcRenderDashboard() {
   const wrap=$('fc-wrap'); if(!wrap) return;
   const expanded=new Set([...wrap.querySelectorAll('[data-fc-expand][aria-expanded="true"]')].map(b=>b.dataset.fcExpand));

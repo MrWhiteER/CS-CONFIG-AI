@@ -547,6 +547,9 @@ def identities(reference: str, opener: Optional[Callable[[str], Any]] = None) ->
                     "nickname": str(p.get("nickname") or ""),
                     "avatar": str(p.get("avatar") or ""),
                     "level": level if 1 <= level <= 10 else 0,
+                    # The player's Steam account, when FACEIT lists it.
+                    "steam64": next((str(v) for v in (p.get("game_player_id"), p.get("gamePlayerId"))
+                                     if str(v or "").isdigit() and len(str(v)) == 17), ""),
                 })
             result["teams"].append({
                 "team_id": str(side.get("faction_id") or side.get("id") or key),

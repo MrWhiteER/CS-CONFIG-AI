@@ -5807,9 +5807,22 @@ def _stats_match(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         if board is None:
             try:
                 board = demos.stats(found)
-                encounters.save_board(data, board)
             except demos.DemoError as exc:
                 board = {"error": str(exc)}
+        if board.get("teams") and not board.get("faces"):
+            # Avatars and Steam accounts come from FACEIT's match roster.
+            try:
+                faces = {p["player_id"]: p for t in demos.identities(found).get("teams") or []
+                         for p in t.get("players") or []}
+            except demos.DemoError:
+                faces = {}
+            for t in board["teams"]:
+                for p in t.get("players") or []:
+                    face = faces.get(p.get("player_id")) or {}
+                    p.setdefault("avatar", face.get("avatar") or "")
+                    p.setdefault("steam64", face.get("steam64") or "")
+            board["faces"] = bool(faces)
+            encounters.save_board(data, board)
     _duels_scan(state, steam64)
     _boards_warm(rows)
     boards = {str(m.get("match_id")): encounters.load_board(data, str(m.get("match_id")))
@@ -5837,6 +5850,34 @@ def _stats_rivals(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     _duels_scan(state, steam64)
     table = encounters.rosters(rows, {k: v for k, v in boards.items() if v}, me)
     return {"ok": True, **encounters.rivals(table, _match_duels(rows))}
+
+
+def _stats_player(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """One player's page: every game you shared, by map, duels, check sites."""
+    from . import encounters
+    from .paths import user_data_dir
+
+    key = str(body.get("key") or "")
+    rows, steam64, me = _all_matches(state)
+    data = user_data_dir()
+    boards = {str(m.get("match_id")): encounters.load_board(data, str(m.get("match_id")))
+              for m in rows if m["source"] == "faceit"}
+    table = encounters.rosters(rows, {k: v for k, v in boards.items() if v}, me)
+    out = encounters.profile(key, table, _match_duels(rows))
+    if not out["games"]:
+        return {"ok": False, "error": "No games with this player"}
+    return {"ok": True, **out}
+
+
+def _stats_open(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Open a player's Steam or check-site page in the default browser."""
+    from . import encounters
+
+    url = encounters.link(str(body.get("site") or ""), str(body.get("steam64") or ""),
+                          str(body.get("nickname") or ""))
+    if not url:
+        return {"ok": False, "error": "No page for this player"}
+    return {"ok": _open_in_default_browser(url), "url": url}
 
 
 def _stats_replay(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -7546,6 +7587,8 @@ def make_handler(state: State):
         "/api/stats/match": _stats_match,
         "/api/stats/rivals": _stats_rivals,
         "/api/stats/replay": _stats_replay,
+        "/api/stats/player": _stats_player,
+        "/api/stats/open": _stats_open,
         "/api/steam/connect": _steam_connect,
         "/api/match/state": _match_state,
         "/api/match/accept": _match_accept,
