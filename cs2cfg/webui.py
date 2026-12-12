@@ -5480,6 +5480,8 @@ def _workshop(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                                 body.get("value"))
         elif action == "profile":
             workshop.set_profile(result, str(body.get("mode") or ""), str(body.get("file") or ""))
+        elif action == "star":
+            workshop.set_star(str(body.get("map") or ""), bool(body.get("on")))
         elif action == "upload":
             workshop.add_mode(str(body.get("name") or ""), str(body.get("text") or ""))
         elif action == "remove_mode":

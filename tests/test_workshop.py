@@ -236,6 +236,20 @@ class TestMapList(Case):
         workshop.start(self.result, "utility", "de_brewery", running=False)
 
 
+class TestStars(Case):
+    def test_starred_maps_go_on_top_in_star_order(self):
+        workshop.set_star("de_nuke", True)
+        workshop.set_star("cs_office", True)
+        maps = workshop.summary(self.result)["maps"]
+        self.assertEqual([m["id"] for m in maps[:3]], ["de_nuke", "cs_office", "de_mirage"])
+        self.assertTrue(maps[0]["star"])
+        self.assertEqual([m["id"] for m in maps].count("de_nuke"), 1)
+        workshop.set_star("de_nuke", False)
+        self.assertEqual(workshop.summary(self.result)["maps"][0]["id"], "cs_office")
+        with self.assertRaises(ValueError):
+            workshop.set_star("../x", True)
+
+
 class TestOwnModes(Case):
     TEXT = ('sv_cheats 1\nmp_roundtime 60\nbot_quota 2\n'
             'bind "mouse3" "noclip"\nalias "!heal" "ent_fire !self sethealth 999"\n'

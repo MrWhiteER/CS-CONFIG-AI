@@ -253,6 +253,8 @@ def load() -> Dict[str, Any]:
     data["binds"] = {m: _clean_binds(binds.get(m, DEFAULT_BINDS.get(m, [])), m) for m in every}
     data["last_map"] = data.get("last_map") if _MAP_ID.fullmatch(str(data.get("last_map"))) else "de_mirage"
     data.pop("map", None)
+    stars = data.get("stars") if isinstance(data.get("stars"), list) else []
+    data["stars"] = [m for m in dict.fromkeys(str(x) for x in stars) if _MAP_ID.fullmatch(m)][:60]
     options = data.get("options") if isinstance(data.get("options"), dict) else {}
     if "difficulty" in data and "difficulty" not in (options.get("5v5") or {}):
         options["5v5"] = {**(options.get("5v5") or {}), "difficulty": data.get("difficulty")}
@@ -853,12 +855,33 @@ def summary(result: Optional[cfgscan.ScanResult]) -> Dict[str, Any]:
         "profiles": profiles,
         "order": list(modes),
         "last_map": data["last_map"],
-        "maps": map_list(),
+        "maps": _starred_first(map_list(), data["stars"]),
+        "stars": data["stars"],
         "actions": [{"id": k, "name": v["name"], "icon": v["icon"], "modes": list(v["modes"])}
                     for k, v in ACTIONS.items()],
         "session": data["session"],
         "apply_key": keys.label(key) if key else None,
     }
+
+
+def _starred_first(found: List[Dict[str, str]], stars: List[str]) -> List[Dict[str, str]]:
+    """Starred maps on top, in the order they were starred; the rest as they were."""
+    by_id = {m["id"]: m for m in found}
+    top = [{**by_id[m], "star": True} for m in stars if m in by_id]
+    return top + [m for m in found if m["id"] not in stars]
+
+
+def set_star(map_id: str, on: bool) -> None:
+    map_id = str(map_id or "").lower()
+    if not _MAP_ID.fullmatch(map_id):
+        raise ValueError("Pick a map from the list.")
+    with _LOCK:
+        data = load()
+        stars = [m for m in data["stars"] if m != map_id]
+        if on:
+            stars.append(map_id)
+        data["stars"] = stars
+        save(data)
 
 
 def _no_session(data: Dict[str, Any]) -> None:

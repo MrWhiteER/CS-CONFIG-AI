@@ -3,7 +3,7 @@
    while on that map and go back on leaving. */
 (() => {
   const root = () => document.getElementById('workshop-root');
-  let data = null, listening = null, pickedMap = '', pickedMode = '';
+  let data = null, listening = null, pickedMap = '', pickedMode = '', search = '';
   const yes = v => v ? 'true' : 'false';
 
   async function call(body) {
@@ -42,11 +42,21 @@
       '<button class="btn small" type="button" data-ws="stop" title="Cancel">✕</button></div>';
   }
 
-  function mapGrid() {
-    return '<div class="ws-maps">' + data.maps.map(m =>
-      '<button type="button" class="ws-map' + (m.id === pickedMap ? ' on' : '') + '" data-ws-map="' + esc(m.id) +
+  function mapCards() {
+    const words = search.trim().toLowerCase();
+    const shown = data.maps.filter(m => !words || m.name.toLowerCase().includes(words) || m.id.includes(words));
+    if (!shown.length) return '<p class="sub">🔍 ∅</p>';
+    return shown.map(m =>
+      '<div class="ws-map-wrap"><button type="button" class="ws-map' + (m.id === pickedMap ? ' on' : '') + '" data-ws-map="' + esc(m.id) +
       '" aria-pressed="' + yes(m.id === pickedMap) + '">' + mapPicture(m.id) +
-      '<span class="ws-map-name">' + mapLogo(m.id) + esc(m.name) + '</span></button>').join('') + '</div>';
+      '<span class="ws-map-name">' + mapLogo(m.id) + esc(m.name) + '</span></button>' +
+      '<button type="button" class="ws-star' + (m.star ? ' on' : '') + '" data-ws-star="' + esc(m.id) + '" data-on="' + yes(!m.star) +
+      '" aria-pressed="' + yes(!!m.star) + '" title="' + (m.star ? 'Unstar' : 'Star: keep on top') + '">' + (m.star ? '★' : '☆') + '</button></div>').join('');
+  }
+
+  function mapGrid() {
+    return '<div class="ws-search"><span aria-hidden="true">🔍</span><input type="search" data-ws-search placeholder="Search maps" value="' +
+      esc(search) + '" aria-label="Search maps"></div><div class="ws-maps">' + mapCards() + '</div>';
   }
 
   function options(mode, list) {
@@ -175,6 +185,7 @@
     if (!b) return;
     const mode = b.dataset.mode;
     try {
+      if (b.dataset.wsStar) return await call({action: 'star', map: b.dataset.wsStar, on: b.dataset.on === 'true'});
       if (b.dataset.wsMap) { pickedMap = b.dataset.wsMap; return paint(); }
       if (b.dataset.ws === 'maps') { pickedMap = ''; pickedMode = ''; return paint(); }
       if (b.dataset.wsMode) { pickedMode = b.dataset.wsMode; return paint(); }
@@ -206,6 +217,15 @@
         await call({action: 'start', mode: b.dataset.wsGo, map: pickedMap});
       }
     } catch (err) { status(err.message || String(err), true); paint(); }
+  });
+
+  // Search filters the cards in place, so the box keeps focus while typing.
+  document.addEventListener('input', e => {
+    const box = e.target.closest('#workshop-root input[data-ws-search]');
+    if (!box) return;
+    search = box.value;
+    const grid = root().querySelector('.ws-maps');
+    if (grid) grid.innerHTML = mapCards();
   });
 
   document.addEventListener('change', async e => {
