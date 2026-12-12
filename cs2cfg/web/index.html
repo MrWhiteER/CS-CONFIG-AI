@@ -2743,6 +2743,7 @@
   body[data-hue="files"]     { --g1:#4a3560; --g2:#2a5a7a; --g3:#5a2f72; }
   body[data-hue="scripts"]   { --g1:#6b2a5a; --g2:#3a2f8c; --g3:#4d2f7a; }
   body[data-hue="builder"]   { --g1:#5a2a6b; --g2:#33308c; --g3:#4d2f7a; }
+  body[data-hue="workshop"]  { --g1:#6b3a1f; --g2:#3a2f8c; --g3:#2a1f55; }
   body[data-hue="keyboard"]  { --g1:#6a1f7a; --g2:#3a2f9c; --g3:#2a1f65; }
   body[data-hue="video"]     { --g1:#1f4f8a; --g2:#5b2a7a; --g3:#123049; }
 
@@ -5152,10 +5153,11 @@
   .rail .tabs:has([data-tab="keyboard"][aria-selected="true"]) { --nav-index: 5; --nav-break: 12px; }
   .rail .tabs:has([data-tab="scripts"][aria-selected="true"]) { --nav-index: 6; --nav-break: 12px; }
   .rail .tabs:has([data-tab="builder"][aria-selected="true"]) { --nav-index: 7; --nav-break: 12px; }
-  .rail .tabs:has([data-tab="files"][aria-selected="true"]) { --nav-index: 8; --nav-break: 12px; }
-  .rail .tabs:has([data-tab="gpu"][aria-selected="true"]) { --nav-index: 9; --nav-break: 12px; }
-  .rail .tabs:has([data-tab="fix"][aria-selected="true"]) { --nav-index: 10; --nav-break: 12px; }
-  .rail .tabs:has([data-tab="settings"][aria-selected="true"]) { --nav-index: 11; --nav-break: 24px; }
+  .rail .tabs:has([data-tab="workshop"][aria-selected="true"]) { --nav-index: 8; --nav-break: 12px; }
+  .rail .tabs:has([data-tab="files"][aria-selected="true"]) { --nav-index: 9; --nav-break: 12px; }
+  .rail .tabs:has([data-tab="gpu"][aria-selected="true"]) { --nav-index: 10; --nav-break: 12px; }
+  .rail .tabs:has([data-tab="fix"][aria-selected="true"]) { --nav-index: 11; --nav-break: 12px; }
+  .rail .tabs:has([data-tab="settings"][aria-selected="true"]) { --nav-index: 12; --nav-break: 24px; }
   .rail .tabs .tab {
     flex: 0 0 var(--nav-row); height: var(--nav-row); min-height: var(--nav-row);
     box-sizing: border-box; width: 100%; position: relative;
@@ -6016,6 +6018,41 @@
 @media (max-width: 1250px) { .sb-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sb-styles { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .sb-keys { display: flex; flex-direction: column; gap: 10px; }
+#workshop-root { display: grid; gap: 16px; min-width: 0; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.ws-card { display: flex; flex-direction: column; gap: 12px; }
+.ws-row, .ws-bind { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ws-binds { display: flex; flex-direction: column; gap: 8px; }
+.ws-key { min-width: 96px; }
+.ws-note { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: var(--accent-dim); color: var(--accent); }
+.ws-warn { color: var(--warn, #f0b44c); margin: 0; font-size: 12.5px; }
+.ws-options { display: flex; flex-direction: column; gap: 8px; }
+.ws-options > .ws-toggle { align-self: flex-start; }
+.ws-icon { width: 22px; text-align: center; }
+.ws-profile select { min-width: 180px; }
+.ws-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.ws-map { position: relative; padding: 0; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 14px; overflow: hidden; background: #111; cursor: pointer; aspect-ratio: 16 / 9; color: #fff; }
+.ws-map:hover, .ws-map.on { border-color: var(--accent); transform: translateY(-2px); transition: transform .15s, border-color .15s; }
+.ws-map-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ws-map-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 22px 12px 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: linear-gradient(transparent, rgba(0,0,0,.8)); }
+.ws-map-logo { width: 26px; height: 26px; object-fit: contain; }
+.ws-map-wrap { position: relative; }
+.ws-map-wrap .ws-map { width: 100%; }
+.ws-star { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.ws-star.on { color: #ffcc33; }
+.ws-star:hover { transform: scale(1.12); }
+.ws-search { display: flex; align-items: center; gap: 8px; max-width: 360px; }
+.ws-search input { flex: 1; }
+.ws-head { display: flex; align-items: center; gap: 12px; }
+.ws-picked { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; text-transform: uppercase; }
+.ws-modes { display: flex; flex-wrap: wrap; gap: 12px; }
+.ws-mode-wrap { position: relative; display: inline-flex; }
+.ws-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 150px; min-height: 96px; padding: 12px; border-radius: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: var(--panel, rgba(255,255,255,.04)); color: inherit; cursor: pointer; font-weight: 600; }
+.ws-mode.on, .ws-mode:hover { border-color: var(--accent); background: var(--accent-dim); }
+.ws-mode-icon { font-size: 30px; }
+.ws-mode-del { position: absolute; top: 4px; right: 4px; padding: 2px 6px; }
+.ws-go { align-self: flex-start; font-size: 15px; padding: 10px 26px; }
+.ws-live { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--accent-dim); }
 .sb-mode { text-align: left; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; background: var(--panel-2); color: var(--ink); font: inherit; cursor: pointer; }
 .sb-mode b { display: block; margin-bottom: 2px; }
 .sb-mode small { color: var(--muted); font-size: 12px; line-height: 1.35; display: block; }
@@ -6455,6 +6492,9 @@ const startup = (() => {
         <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i><span class="tx">Scripts</span></button>
       <button class="tab" data-tab="builder" role="tab" aria-selected="false" title="Script Builder">
         <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l9.5-9.5M14.5 4.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM19 13l.6 1.4 1.4.6-1.4.6L19 17l-.6-1.4-1.4-.6 1.4-.6z"/></svg></i><span class="tx">Script Builder</span></button>
+      <!-- A target: practice maps set up with one button. -->
+      <button class="tab" data-tab="workshop" role="tab" aria-selected="false" title="Workshop">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></i><span class="tx">Workshop</span></button>
       <button class="tab" data-tab="files" role="tab" aria-selected="false" title="Files">
         <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V18a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></i><span class="tx">Files</span></button>
       <button class="tab" data-tab="gpu" role="tab" aria-selected="false" title="Graphics">
@@ -6892,6 +6932,17 @@ const startup = (() => {
         <div class="subtabs" id="plug-tabs"></div>
         <div id="plug-out"><span class="sub">Scan a configuration folder first.</span></div>
       </section>
+    </div>
+
+    <div class="tab-panel hidden" data-panel="workshop">
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow">Practice</div>
+          <h2>Workshop</h2>
+          <p>One button: a practice map, set up. Your keys come back when you leave.</p>
+        </div>
+      </div>
+      <div id="workshop-root"><span class="sub">Loading…</span></div>
     </div>
 
     <div class="tab-panel hidden" data-panel="builder">
@@ -19345,6 +19396,7 @@ $("rescan").addEventListener("click", () => scan(true));
     if (which === "files") return "files";
     if (which === "scripts") return "scripts";
     if (which === "builder") return "builder";
+    if (which === "workshop") return "workshop";
     if (which === "keyboard") return "keyboard";
     if (which !== "cs2") return which === "settings" ? "tools" : "launcher";
     const open = document.querySelector('#cs2-sections .seg-item[aria-selected="true"]');
@@ -19384,7 +19436,9 @@ $("rescan").addEventListener("click", () => scan(true));
   paint();
 })();
 </script>
-<script src="/workbench.js">
+<script src="/workbench.js"></script>
+<script src="/workshop.js"></script>
+<script>
 // The screen CS2 opens on. Picked by the player, kept per PC.
 function paintScreenPick(pc) {
   const box = $("screen-pick");
