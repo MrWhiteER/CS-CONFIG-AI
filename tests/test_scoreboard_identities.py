@@ -36,7 +36,7 @@ class ScoreboardIdentities(unittest.TestCase):
                 self.assertEqual(team["avatar"], "https://cdn/team.png")
                 self.assertEqual(team["players"][0], {
                     "player_id": "p1", "nickname": "owner",
-                    "avatar": "https://cdn/p.png", "level": 10})
+                    "avatar": "https://cdn/p.png", "level": 10, "steam64": ""})
                 self.assertEqual(team["players"][1]["level"], 7)
                 self.assertEqual(team["players"][1]["avatar"], "")
 

@@ -6031,7 +6031,7 @@
 .ws-icon { width: 22px; text-align: center; }
 .ws-profile select { min-width: 180px; }
 .ws-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-.ws-map { position: relative; padding: 0; border: 1px solid var(--line, rgba(255,255,255,.12)); border-radius: 14px; overflow: hidden; background: #111; cursor: pointer; aspect-ratio: 16 / 9; color: #fff; }
+.ws-map { position: relative; padding: 0; border: 1px solid var(--line, rgba(var(--lift),.12)); border-radius: 14px; overflow: hidden; background: #111; cursor: pointer; aspect-ratio: 16 / 9; color: #fff; }
 .ws-map:hover, .ws-map.on { border-color: var(--accent); transform: translateY(-2px); transition: transform .15s, border-color .15s; }
 .ws-map-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .ws-map-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 22px 12px 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: linear-gradient(transparent, rgba(0,0,0,.8)); }
@@ -6047,7 +6047,7 @@
 .ws-picked { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; text-transform: uppercase; }
 .ws-modes { display: flex; flex-wrap: wrap; gap: 12px; }
 .ws-mode-wrap { position: relative; display: inline-flex; }
-.ws-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 150px; min-height: 96px; padding: 12px; border-radius: 14px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: var(--panel, rgba(255,255,255,.04)); color: inherit; cursor: pointer; font-weight: 600; }
+.ws-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 150px; min-height: 96px; padding: 12px; border-radius: 14px; border: 1px solid var(--line, rgba(var(--lift),.12)); background: var(--panel, rgba(var(--lift),.04)); color: inherit; cursor: pointer; font-weight: 600; }
 .ws-mode.on, .ws-mode:hover { border-color: var(--accent); background: var(--accent-dim); }
 .ws-mode-icon { font-size: 30px; }
 .ws-mode-del { position: absolute; top: 4px; right: 4px; padding: 2px 6px; }
