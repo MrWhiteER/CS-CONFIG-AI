@@ -372,3 +372,16 @@
 
 - Owner: one app-wide FACEIT key on the Cloudflare Worker for all users; hidden profiles told to unhide or add own key. Branch `claude/project-thread-ngrg26` (base 9ddc7d0). Files: worker/src/index.js (`/faceit/` proxy, cache, rate limit), worker/wrangler.toml (FACEIT_LIMIT), worker/README.md, worker/test/logic.html, cs2cfg/demos.py (app_history, Hidden), cs2cfg/webui.py (`hidden` flag), tests/test_demos.py.
 - Checks: test_demos pass (old DNS-only failure). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to demos.py history code.
+## 2026-12-11 | MAP-BANNERS-001 | Claude -> Codex
+
+- Owner: Stats map pictures should be proper banners like CS2's loading screen. Branch `claude/project-thread-ngpphw` (base 9ddc7d0). Files: cs2cfg/mapart.py (720p loading-screen picture first, new cache folder `map-banners`), faceit/dashboard.js (`fcMapAsset` -> /map-art/, fallback to drawn webp then plain), faceit/dashboard.css (banner block at end), index.html (scoreboard data-map), tests (test_mapart, test_scoreboard_web, stats_merge_browser.js).
+- Checks pass (see STATUS). Local only; push waits for GUPDATE. Delivery to Codex pending. Avoid overlapping edits to the match-card CSS/JS.
+- MAP-BANNERS-002 (Dec 12): owner pointed to github.com/ghostcap-gaming/cs2-map-images. Added mapart.online_picture (fetch on first use, cached in map-banners/online, 404 remembered a day) as the no-CS2 fallback; webui /map-art sends the real image type. test_mapart 10 pass. Local only; waits GUPDATE.
+- MAP-BANNERS-003 (Dec 12): owner asked for map logos (github.com/MurkyYT/cs2-map-icons). Added mapart.logo (CS2 map_icon_<id>.vsvg_c) + online_logo, /map-logo/ route, fcMapLogo badge in cards; MurkyYT loading shots as 2nd picture fallback. Downloaded SVG refused. test_mapart 12, stats browser 82 pass. Local only; waits GUPDATE.
+
+## 2026-12-12 | MATCH-INSIGHTS-001 | Claude -> Codex
+
+- Owner: arrow instead of Stats button, card slides open with all stats; players met before (games, W/L, how hard, kills each way); more ideas. Same branch `claude/project-thread-ngpphw`. New: cs2cfg/encounters.py, cs2cfg/duels.py, /api/stats/match|rivals|replay (webui.py), steamhistory account + replay_url, dashboard.js panel/rivals, dashboard.css block at end, tests/test_encounters.py, stats_merge_browser.js. Codex liquid-glass rebuild: reuse fcPanel/fcRivalsHtml data, don't drop these endpoints. Local only; waits GUPDATE. Delivery pending.
+- MATCH-INSIGHTS-002 (Dec 12): owner rule for ANY place a player appears: Steam avatar, Steam button, cheat-check site buttons (Leetify, csstats.gg, csdb.gg, FACEIT finder, SteamID.uk), avatar opens player page. Built in Stats: fcFace/fcQuickLinks/fcOpenPlayer (dashboard.js), encounters.profile/link, /api/stats/player, /api/stats/open, demos.identities steam64. Codex: follow this rule in the liquid-glass rebuild. Local only; waits GUPDATE.
+- MATCH-INSIGHTS-003 (Dec 12): owner rule: every icon explains itself on hover. Stats: themed bubble (.fc-tip, fcTipShow) for any [data-tip] or [title] inside the Stats panel; tips on all tiles, site buttons, avatars, results, headers, logos. Codex: keep this rule in the rebuild. Local only; waits GUPDATE.
+- MATCH-INSIGHTS-004 (Dec 12): owner GUPDATE. Branch claude/project-thread-ngpphw pushed, PR 88 open (not merged, no release).
