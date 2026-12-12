@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brightness</title>
+<!-- The brightness offer as its own small window, shown by desktop.py when CS2
+     loses focus. Same card and answers as the main window's. -->
+<link rel="stylesheet" href="assets/brightness/offer.css">
+<style>
+  :root { color-scheme: dark; --ink: #ece8f7; --muted: rgba(236, 232, 247, .66);
+    --line: rgba(167, 139, 250, .22); --accent: #8b5cf6; --good: #35d07f; --panel-2: #141b26; }
+  html, body { margin: 0; height: 100%; background: var(--panel-2); color: var(--ink);
+    font: 13px/1.45 "Segoe UI", system-ui, sans-serif; overflow: hidden; -webkit-app-region: drag; }
+  .bright-offer { position: static; width: auto; height: 100%; box-sizing: border-box;
+    border-radius: 0; box-shadow: none; border: 1px solid var(--line); }
+  .bright-offer button { -webkit-app-region: no-drag; }
+</style>
+</head>
+<body>
+<script>
+const TOKEN = "__CS2CFG_TOKEN__";
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g,
+    c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function status() { /* the window closes itself once answered */ }
+async function api(path, body) {
+  const res = await fetch(path, { method: "POST",
+    headers: { "Content-Type": "application/json", "X-CS2CFG-Token": TOKEN },
+    body: JSON.stringify(body || {}) });
+  const data = await res.json();
+  if (!res.ok || data.ok === false) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
+}
+</script>
+<script src="assets/brightness/offer.js"></script>
+<script>cs2Brightness.check("popup");</script>
+</body>
+</html>
