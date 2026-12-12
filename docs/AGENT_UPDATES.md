@@ -364,3 +364,7 @@
 - Owner: script binds show as "script loaded" on Keyboard/Mouse, clean Hold / Press-again shift modes, bomb chat key reset on other weapon keys. Branch `claude/project-thread-gyokwi` (base 9ddc7d0). Files: cs2cfg/scriptgen.py (styles hold/toggle/next, spec field `cancel`, all_specs), webui.py (_cfg_bind_user on /api/cfg/bind, _mark_script_keys, _scriptgen_weapon_keys, _app_bind_sets), applynow.py (stop keys reset), web/index.html (builder style row + Stop with, keyboard "linked" keys), tests/test_scriptgen.py.
 - Checks: test_scriptgen, test_applynow, test_history, keyboard tests, test_mapconfig pass (WinDLL shim). Not run in CS2. Local only; push/PR waits for owner OK. Delivery to Codex pending.
 
+## 2026-12-11 | STEAM-CONNECT-001 | Claude -> Codex
+
+- Owner: Connect Steam stuck on Steam profile page when already signed in to Steam's site; window must close itself and Connect must not be pressable once connected. Branch `claude/project-thread-xbdjc0` (base 9ddc7d0). Files: cs2cfg/steamweb.py (sign-in window starts hidden, reads `g_steamID` to see who is signed in, presses OpenID "Sign in" when already signed in, closes itself, `signing_in` flag, stops when closed), webui.py (`signing_in` in steam state; Connect after a closed window opens a new one), accounts/dock.js (stop waiting once the window is closed), tests/test_steam_connect.py.
+- Checks: test_steam_connect + test_steamhistory 26 pass (Linux WinDLL shim). Not run on Windows yet. Local only; push waits for GUPDATE. Delivery to Codex pending.
