@@ -6421,7 +6421,9 @@ const startup = (() => {
   </div>
 </div>
 
-<div class="app">
+<div class="app" id="prism-app" data-workspace="play" data-ui-mode="simple">
+  <div class="prism-atmosphere" aria-hidden="true"></div>
+  <footer class="prism-footer"><span>CS CONFIG AI</span><span>YOUR SETUP. YOUR WAY.</span></footer>
 
   <div class="rail-grip" id="rail-grip" role="separator" aria-orientation="vertical"
        title="Drag to resize \u00b7 double-click to fold"></div>
@@ -6432,34 +6434,35 @@ const startup = (() => {
       <div class="rail-label">Workspace</div>
     </div>
 
-    <div class="tabs" role="tablist" aria-label="Main navigation" aria-orientation="vertical">
-      <button class="tab" data-tab="launcher" role="tab" aria-selected="true" title="Launcher">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></i><span class="tx">Launcher</span></button>
-      <!-- Combined FACEIT and local CS2 stats retain the original tab position. -->
-      <button class="tab" data-tab="faceit" role="tab" aria-selected="false" title="Stats">
-        <i class="ic"><span class="fc-stats-logo" aria-hidden="true"></span></i><span class="tx">Stats</span></button>
-      <!-- A crate, for what is in it. -->
-      <button class="tab" data-tab="inventory" role="tab" aria-selected="false" title="Inventory">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8M12 12.5V21"/></svg></i><span class="tx">Inventory</span></button>
-      <!-- A finish tag, independent of weapon or brand. -->
-      <button class="tab" data-tab="skins" role="tab" aria-selected="false" title="All Skins">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13l-7 7a2 2 0 01-3 0l-7-7V4h9l8 6a2 2 0 010 3z"/><circle cx="7.5" cy="8" r="1"/></svg></i><span class="tx">All Skins</span></button>
-      <button class="tab" data-tab="cs2" role="tab" aria-selected="false" title="CS2 Settings">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></i><span class="tx">CS2 Settings</span></button>
-      <button class="tab" data-tab="keyboard" role="tab" aria-selected="false" title="Controls">
-        <i class="ic"><span data-hardware-icon="keyboard"></span></i><span class="tx">Controls</span></button>
-      <button class="tab" data-tab="scripts" role="tab" aria-selected="false" title="Scripts">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i><span class="tx">Scripts</span></button>
-      <button class="tab" data-tab="builder" role="tab" aria-selected="false" title="Script Builder">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l9.5-9.5M14.5 4.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM19 13l.6 1.4 1.4.6-1.4.6L19 17l-.6-1.4-1.4-.6 1.4-.6z"/></svg></i><span class="tx">Script Builder</span></button>
-      <button class="tab" data-tab="files" role="tab" aria-selected="false" title="Files">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V18a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></i><span class="tx">Files</span></button>
-      <button class="tab" data-tab="gpu" role="tab" aria-selected="false" title="Graphics">
-        <i class="ic"><span data-hardware-icon="gpu"></span></i><span class="tx">Graphics</span></button>
-      <button class="tab" data-tab="fix" role="tab" aria-selected="false" title="Fix It">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></i><span class="tx">Fix It</span></button>
-      <button class="tab" data-tab="settings" role="tab" aria-selected="false" title="Settings">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/><circle cx="12" cy="12" r="3"/></svg></i><span class="tx">Settings</span></button>
+    <div class="tabs prism-nav-host">
+      <nav class="prism-main prism-segments" id="prism-main-tabs" role="tablist" aria-label="Main navigation">
+        <span class="prism-bubble" aria-hidden="true"></span><button class="tab" data-tab="launcher" role="tab" aria-selected="true" title="Play" aria-controls="panel-launcher">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></i><span class="tx">Play</span></button>
+        <button type="button" role="tab" data-workspace="stats" aria-selected="false" aria-controls="prism-stats-context"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10h3v10M11 20V4h3v16M17 20v-7h3v7"/></svg><span>Stats</span></button>
+        <button type="button" role="tab" data-workspace="advanced" id="prism-advanced-button" aria-selected="false" aria-controls="prism-advanced-context" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg><span>Advanced</span></button>
+      </nav>
+      <div class="prism-context" id="prism-stats-context" hidden>
+        <h1>Stats <small>YOUR COMPETITIVE RECORD</small></h1>
+        <nav class="prism-segments" id="prism-stats-tabs" role="tablist" aria-label="Stats sections"><span class="prism-bubble" aria-hidden="true"></span><button class="tab" data-tab="faceit" role="tab" aria-selected="false" title="Stats">
+        <i class="ic"><span class="fc-stats-logo" aria-hidden="true"></span></i><span class="tx">Stats</span></button><button class="tab" data-tab="inventory" role="tab" aria-selected="false" title="Inventory">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8M12 12.5V21"/></svg></i><span class="tx">Inventory</span></button><button class="tab" data-tab="skins" role="tab" aria-selected="false" title="All Skins">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13l-7 7a2 2 0 01-3 0l-7-7V4h9l8 6a2 2 0 010 3z"/><circle cx="7.5" cy="8" r="1"/></svg></i><span class="tx">All Skins</span></button></nav>
+      </div>
+      <div class="prism-context" id="prism-advanced-context" hidden>
+        <h1>Advanced <small>CONTROL EVERY DETAIL</small></h1>
+        <nav class="prism-segments" id="prism-advanced-tabs" role="tablist" aria-label="Advanced tools"><span class="prism-bubble" aria-hidden="true"></span><button class="tab" data-tab="cs2" role="tab" aria-selected="false" title="CS2 Settings">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></i><span class="tx">CS2 Settings</span></button><button class="tab" data-tab="gpu" role="tab" aria-selected="false" title="Graphics">
+        <i class="ic"><span data-hardware-icon="gpu"></span></i><span class="tx">Graphics</span></button><button class="tab" data-tab="keyboard" role="tab" aria-selected="false" title="Controls">
+        <i class="ic"><span data-hardware-icon="keyboard"></span></i><span class="tx">Controls</span></button><button class="tab" id="prism-scripts-button" data-tab="scripts" role="tab" aria-selected="false" title="Scripts">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i><span class="tx">Scripts</span></button><button class="tab" data-tab="files" role="tab" aria-selected="false" title="Files">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V18a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></i><span class="tx">Files</span></button><button class="tab" data-tab="fix" role="tab" aria-selected="false" title="Fix It">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></i><span class="tx">Fix It</span></button></nav>
+        <nav class="prism-segments prism-script-tools" id="prism-script-tabs" role="tablist" aria-label="Script tools" hidden><span class="prism-bubble" aria-hidden="true"></span><button id="prism-saved-scripts" type="button" role="tab" data-shell-tab="scripts" aria-selected="false">Saved scripts</button><button class="tab" data-tab="builder" role="tab" aria-selected="false" title="Script Builder">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l9.5-9.5M14.5 4.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM19 13l.6 1.4 1.4.6-1.4.6L19 17l-.6-1.4-1.4-.6 1.4-.6z"/></svg></i><span class="tx">Script Builder</span></button></nav>
+        <nav class="prism-segments prism-graphics-tools" id="prism-graphics-tabs" role="tablist" aria-label="Graphics tools" hidden><span class="prism-bubble" aria-hidden="true"></span><button type="button" role="tab" data-shell-tab="gpu" aria-selected="true">Display &amp; driver</button><button type="button" role="tab" data-shell-tab="settings" data-settings-sub="nvidia" aria-selected="false">NVIDIA</button></nav>
+      </div>
+      <nav class="prism-gear-group" role="tablist" aria-label="App settings"><button class="tab prism-gear" data-tab="settings" role="tab" aria-selected="false" title="App settings" aria-label="App settings">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/><circle cx="12" cy="12" r="3"/></svg></i><span class="tx">Settings</span></button></nav>
     </div>
 
     <!-- Main identity expands into connected accounts and Steam switching. -->
@@ -6526,7 +6529,7 @@ const startup = (() => {
 
     <div class="scroll">
 
-    <div class="tab-panel" data-panel="launcher">
+    <div class="tab-panel" id="panel-launcher" data-panel="launcher">
       <div class="hero home-hero scene-paused" id="home-hero">
         <button type="button" class="sp-chip" id="sp-toggle" aria-expanded="false" aria-controls="sp-panel" aria-haspopup="dialog" title="Ping to Valve's relay in this city. In-game ping is usually within a few ms."><span id="sp-chip-icon" class="sp-tone"></span><span id="sp-summary">Server regions</span><span class="sp-led sp-tone" aria-hidden="true"></span><span aria-hidden="true">⌃</span></button>
         <div class="hero-art" aria-hidden="true"><div class="hero-scene" data-side="ct">
@@ -6980,6 +6983,8 @@ const startup = (() => {
     </div>
 
     <div class="tab-panel hidden" data-panel="settings">
+      <section class="prism-appearance" aria-label="Workspace mode"><div><h2>Your workspace</h2><p>Start simple. Open Advanced for every tool.</p><p class="prism-mode-status" id="prism-mode-status" role="status"></p></div><div class="prism-mode prism-segments" role="tablist" aria-label="Workspace mode"><span class="prism-bubble" aria-hidden="true"></span><button type="button" role="tab" data-ui-mode="simple" aria-selected="true">Simple</button><button type="button" role="tab" data-ui-mode="advanced" aria-selected="false">Advanced</button></div></section>
+
       <div class="hero">
         <div class="hero-copy">
           <div class="eyebrow">Tuning &amp; tools</div>
@@ -7444,6 +7449,7 @@ const startup = (() => {
 <script src="assets/config/files.js"></script>
 <script src="assets/aimmatch/aimmatch.js"></script>
 <link rel="stylesheet" href="assets/home/server-lock.css">
+<link rel="stylesheet" href="assets/prism/shell.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -17205,6 +17211,11 @@ function railTextAt(width) {
 function railPaint(width, animate) {
   const app = document.querySelector(".app");
   if (!app) return;
+  if (document.getElementById("prism-main-tabs")) {
+    app.classList.remove("rail-tight", "rail-eased");
+    app.style.setProperty("--rail-text", "1");
+    return;
+  }
   const shown = railNarrowWindow ? RAIL_MIN : width;
   const text = railTextAt(shown);
   app.classList.toggle("rail-eased", !!animate);
@@ -18226,7 +18237,7 @@ document.addEventListener("input", e => {
 
 let activeTab = "launcher";
 
-function setTab(name) {
+function setTab(name, shellRoute) {
   // A name with no panel would hide every panel and leave a blank window. It
   // happens for real: "updates" was a tab until 1.8.4 and is still sitting in
   // the saved preferences of anyone who was last looking at it.
@@ -18268,6 +18279,8 @@ function setTab(name) {
   // Now that the panel is on screen there is something to measure.
   if (name === "settings") moveSegThumb("settings-subtabs");
   if (name === "cs2") requestAnimationFrame(() => moveSegThumb("cs2-sections"));
+  window.PrismShell?.sync(name, false, shellRoute);
+  document.dispatchEvent(new CustomEvent('cs2cfg:tabchange', {detail:{tab:name}}));
   window.scrollTo({ top: 0 });
 }
 
@@ -18329,7 +18342,9 @@ async function leaveTab(current) {
 
 // Manual activation keeps Enter/Space on the guarded button click path.
 document.querySelector(".tabs").addEventListener("keydown", e => {
-  const tabs = Array.from(e.currentTarget.querySelectorAll('[role="tab"]'));
+  const strip = e.target.closest('[role="tablist"]');
+  if (!strip) return;
+  const tabs = Array.from(strip.querySelectorAll(':scope > [role="tab"]')).filter(b => b.getClientRects().length);
   const at = tabs.indexOf(e.target.closest('[role="tab"]'));
   if (at < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
   let next;
@@ -18342,12 +18357,16 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
   tabs[next].focus();
 });
 
+async function selectTab(name, shellRoute) {
+  if (name === activeTab) { window.PrismShell?.sync(name, false, shellRoute); return true; }
+  if (!(await leaveTab(activeTab))) return false;
+  setTab(name, shellRoute);
+  rememberPrefs();
+  return true;
+}
 document.querySelector(".tabs").addEventListener("click", async e => {
   const button = e.target.closest("button[data-tab]");
-  if (!button || button.dataset.tab === activeTab) return;
-  if (!(await leaveTab(activeTab))) return;
-  setTab(button.dataset.tab);
-  rememberPrefs();
+  if (button) await selectTab(button.dataset.tab);
 });
 
 function markPending(count) {
@@ -18376,6 +18395,7 @@ const PREF_FIELDS = {
   cfg_folder: () => $("cfg-folder").value.trim(),
   settings_sub: () => settingsSub,
   tab: () => activeTab,
+  ui_mode: () => window.PrismShell?.mode || "simple",
 };
 let prefsReady = false;
 /* The preferences as the server last had them.
@@ -18392,6 +18412,7 @@ let prefsCs2Mode = "";
 function applyPrefs(ui) {
   if (!ui) return;
   prefsNow = Object.assign({}, ui);
+  window.PrismShell?.applyPrefs(ui);
   if (ui.intent) {
     intent = ui.intent;
     paintIntent(intent);
@@ -18440,8 +18461,8 @@ function applyPrefs(ui) {
     settingsSub = 'overlay';
     setTab('settings');
     loadOverlay();
-  } else if (requestedTab === 'keyboard' || requestedTab === 'settings') setTab(requestedTab);
-  else if (ui.tab) setTab(ui.tab);
+  } else if (requestedTab && document.querySelector('.tab-panel[data-panel="' + CSS.escape(requestedTab) + '"]')) setTab(requestedTab);
+  else if (ui.tab) setTab(ui.ui_mode !== 'advanced' && ['cs2','gpu','keyboard','scripts','builder','files','fix'].includes(ui.tab) ? 'launcher' : ui.tab);
   if (ui.account) {
 
   }
@@ -19329,6 +19350,8 @@ $("rescan").addEventListener("click", () => scan(true));
   paint();
 })();
 </script>
+<script src="assets/prism/shell.js"></script>
+<script src="assets/prism/tooltips.js"></script>
 <script src="/workbench.js">
 // The screen CS2 opens on. Picked by the player, kept per PC.
 function paintScreenPick(pc) {

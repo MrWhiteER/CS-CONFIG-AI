@@ -107,6 +107,15 @@ function renderAccountsDock() {
 
 function dockPosition() {
   const anchor = $('dock-main').getBoundingClientRect(), panel = $('dock-panel');
+  if (document.getElementById('prism-main-tabs')) {
+    const top = anchor.bottom + 10;
+    panel.style.width = Math.min(320, window.innerWidth - 24) + 'px';
+    panel.style.left = Math.max(12, Math.min(anchor.right - parseFloat(panel.style.width), window.innerWidth - parseFloat(panel.style.width) - 12)) + 'px';
+    panel.style.top = top + 'px';
+    panel.style.bottom = 'auto';
+    panel.style.maxHeight = Math.max(120, window.innerHeight - top - 12) + 'px';
+    return;
+  }
   const tight = !!document.querySelector('.app.rail-tight');
   panel.style.width = Math.min(tight?304:320,window.innerWidth-24)+'px';
   panel.style.left = Math.max(12,Math.min(tight?anchor.right+12:anchor.left,window.innerWidth-parseFloat(panel.style.width)-12))+'px';
@@ -127,7 +136,7 @@ function dockToggle(open, returnFocus = true) {
   } else {
     panel.classList.remove('is-open'); panel.inert = true;
     if (returnFocus) main.focus({preventScroll:true});
-    dockCloseTimer = setTimeout(()=>{if (!dockExpanded) panel.hidePopover();},matchMedia('(prefers-reduced-motion: reduce)').matches?0:760);
+    dockCloseTimer = setTimeout(()=>{if (!dockExpanded) panel.hidePopover();},matchMedia('(prefers-reduced-motion: reduce)').matches?0:document.getElementById('prism-main-tabs')?220:760);
   }
 }
 window.addEventListener('resize',()=>{if (dockExpanded) dockPosition();});

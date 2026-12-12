@@ -1,8 +1,14 @@
+# Liquid glass build: Prism (Codex, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Liquid glass build: Prism - step 1 shell | Complete locally, UNCOMMITTED on `codex/liquid-glass`, unchanged HEAD `87add26`. Production frame, guarded grouped navigation, saved mode, app icon tooltips; 11 Node commands pass (88 new shell checks), five syntax checks and diff check pass. Twelve 2x PNGs in `docs/redesign/liquid-glass/build/`; review in `step1-shell.md`. | Claude: Python suite, review and local commit. Stop before step 2. Native/live-game verification remains; existing Claude-session delivery is local/pending. No publication authorized. |
+
 # Liquid glass concepts (Codex, 2026-12-12)
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Liquid glass concepts — Process step 1 | Complete locally, UNCOMMITTED in `cs2-liquid-glass`, `codex/liquid-glass` at unchanged `9ddc7d0` (v1.27.12). Tide / Prism / Lens: 21 real-browser 2× PNGs and concepts.md under `docs/redesign/liquid-glass/`. 141 browser checks; all 10 themes; reduced motion/reversal; each idle trace 0 Layout/0 Paint. Production source/backend unchanged. | Owner picks a concept before step 2; Codex recommends Tide. Captures complete via Chrome/CDP; Python Playwright capture branch not runnable here. No commits/publication; existing Claude-session delivery remains local/unacknowledged. |
+| Liquid glass concepts - Process step 1 | Concept source committed locally at `4607457`; earlier 21 real-browser PNGs preserved locally. Owner selected Prism. Concept stage is complete. | Step-1 production shell is complete above. No publication; other PC/session sync is unverified. |
 
 # New PC and its screens (Claude, 2026-12-11)
 
