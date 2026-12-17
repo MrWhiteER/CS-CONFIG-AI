@@ -6081,6 +6081,7 @@
 <link rel="stylesheet" href="assets/changes/changes.css">
 <script src="assets/hardware/icons.js"></script>
 <script src="assets/fixit/icons.js"></script>
+<script src="assets/prism/icons.js"></script>
 <style>
 /* First run: one decision on a full-window stage. Motion stays on compositor
    properties; even theme previews fade a frozen copy rather than tween colours. */
@@ -6819,7 +6820,7 @@ const startup = (() => {
           <span class="etitle" id="cs2-etitle">Settings</span>
           <button class="kb-open small" data-goto-keyboard title="Open Controls">
             <span class="kb-open-ring"></span>
-            <span class="kb-open-glyph">&#9000;</span>
+            <span class="kb-open-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10"/></svg></span>
           </button>
           <label class="opt" style="margin:0">
             <input type="checkbox" id="cs2-only-set"> Only what my config sets
@@ -6886,7 +6887,7 @@ const startup = (() => {
         </div>
         <button class="kb-open" data-goto-keyboard title="Open Controls">
           <span class="kb-open-ring"></span>
-          <span class="kb-open-glyph">&#9000;</span>
+          <span class="kb-open-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10"/></svg></span>
           <span class="kb-open-text">Controls<small>see your binds</small></span>
         </button>
         <div class="subtabs" id="plug-tabs"></div>
@@ -7450,6 +7451,7 @@ const startup = (() => {
 <script src="assets/aimmatch/aimmatch.js"></script>
 <link rel="stylesheet" href="assets/home/server-lock.css">
 <link rel="stylesheet" href="assets/prism/shell.css">
+<link rel="stylesheet" href="assets/prism/components.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -7920,6 +7922,9 @@ function homeTween(el, key, target, paint, duration = 850) {
   if (!el || !Number.isFinite(Number(target))) return;
   target = Number(target);
   const from = Number(el.dataset['home' + key]) || 0;
+  // Unchanged samples need no frames or DOM writes. Polling the same number
+  // used to restart its 850 ms tween even when the reading had not changed.
+  if (el.dataset['home' + key] !== undefined && from === target) { homeCancel(el); return; }
   const draw = v => { el.dataset['home' + key] = v; paint(v); };
   if (homeMotion.reduced.matches || !homeVisible()) { homeCancel(el); draw(target); return; }
   homeMotion.jobs.set(el, { from, target, draw, start: performance.now(), duration });
@@ -7959,15 +7964,16 @@ function homePatchReadouts(host, markup) {
   if (host.children.length !== template.content.children.length) host.replaceChildren(template.content);
   else [...host.children].forEach((el, i) => {
     const fresh = template.content.children[i];
-    el.title = fresh.title;
-    el.style.setProperty("--hw-speed", fresh.style.getPropertyValue("--hw-speed"));
+    if (el.title !== fresh.title) el.title = fresh.title;
+    const speed = fresh.style.getPropertyValue("--hw-speed");
+    if (el.style.getPropertyValue("--hw-speed") !== speed) el.style.setProperty("--hw-speed", speed);
     const oldSub = el.querySelector('.sub2'), nextSub = fresh.querySelector('.sub2');
-    if (oldSub && nextSub) oldSub.textContent = nextSub.textContent;
+    if (oldSub && nextSub) { if (oldSub.textContent !== nextSub.textContent) oldSub.textContent = nextSub.textContent; }
     else if (nextSub) el.append(nextSub.cloneNode(true));
     else if (oldSub) oldSub.remove();
     const oldArc = el.querySelector('.ring-fg, .score-fg'), newArc = fresh.querySelector('.ring-fg, .score-fg');
     if (oldArc && newArc) {
-      oldArc.setAttribute('stroke', newArc.getAttribute('stroke'));
+      if (oldArc.getAttribute('stroke') !== newArc.getAttribute('stroke')) oldArc.setAttribute('stroke', newArc.getAttribute('stroke'));
       for (const attr of ['stroke-dasharray', 'stroke-dashoffset']) if (newArc.hasAttribute(attr)) oldArc.dataset['target' + attr.replaceAll('-', '')] = newArc.getAttribute(attr);
     }
     const val = el.querySelector('.val, .score-text b'), newVal = fresh.querySelector('.val, .score-text b');
@@ -10548,7 +10554,7 @@ function paintTempGauge(el, part) {
 function renderTemps(data) {
   const box = document.getElementById("live-temps");
   if (!box) return;
-  if (!data || !data.parts || !data.parts.length) { box.innerHTML = ""; return; }
+  if (!data || !data.parts || !data.parts.length) { if (box.hasChildNodes()) box.replaceChildren(); return; }
 
   const signature = data.parts.map(p => p.label).join("|");
   if (box.dataset.signature !== signature) {
@@ -10623,7 +10629,8 @@ async function pollLive() {
       note.push("CS2 is running at " + d.game.width + "×" + d.game.height +
                 (d.game.focused ? ", focused." : ", in the background."));
     }
-    document.getElementById("live-note").innerHTML = note.length ? esc(note.join("  ")) : "&nbsp;";
+    const liveNote = document.getElementById("live-note"), message = note.length ? note.join("  ") : "\u00a0";
+    if (liveNote.textContent !== message) liveNote.textContent = message;
   } catch (e) {
     document.getElementById("live-note").textContent = "Live readings unavailable: " + e.message;
   }
@@ -15148,7 +15155,7 @@ function setupStepHTML(s) {
     }).join('') + '</div>';
   if (step === "screen") return heading("THIS PC / YOUR SCREENS", "Pick your game screen.", "CS2 opens here. Kept for this PC only.") +
     '<div class="setup-regions">' + (d.screens || []).map((x,i) =>
-      '<button type="button" class="setup-choice setup-region setup-scan" style="--scan-index:' + i + '" data-setup-screen="' + esc(x.main ? '' : x.device) + '" aria-pressed="' + (draft.screen === (x.main ? '' : x.device)) + '">' + setupIcon('display') + setupTick() + '<b>' + esc(x.size) + ' · ' + esc(x.hz) + ' Hz</b><p>' + (x.main ? '⭐ Main screen' : '🖥️ Second screen') + (x.fastest ? ' · ⚡ Fastest' : '') + '</p></button>').join('') + '</div><p class="setup-note">Change it any time under Play.</p>';
+      '<button type="button" class="setup-choice setup-region setup-scan" style="--scan-index:' + i + '" data-setup-screen="' + esc(x.main ? '' : x.device) + '" aria-pressed="' + (draft.screen === (x.main ? '' : x.device)) + '">' + setupIcon('display') + setupTick() + '<b>' + esc(x.size) + ' · ' + esc(x.hz) + ' Hz</b><p>' + (x.main ? 'Main screen' : 'Second screen') + (x.fastest ? ' · Fastest refresh' : '') + '</p></button>').join('') + '</div><p class="setup-note">Change it any time under Play.</p>';
   if (step === "region") return heading("OPTIONAL / YOUR SERVERS", "Lock to one server region.", "Choose one region to play in. Every other region is blocked for CS2 only. Change it any time in the overlay or the app.") +
     '<div class="setup-regions">' + [{id:null,label:'Keep all regions open',blurb:'No server region lock.'},...setupRegions(d)].map((r,i) =>
       '<button type="button" class="setup-choice setup-region setup-scan" style="--scan-index:' + i + '" data-setup-region="' + esc(r.id || '') + '" aria-pressed="' + (draft.region === r.id) + '">' + setupIcon(r.id ? 'globe' : 'shield') + setupTick() + '<b>' + esc(r.label || r.name) + '</b><p>' + esc(r.blurb || 'Play here. Block every other region for CS2.') + '</p></button>').join('') + '</div><p class="setup-note">Optional. Skip to leave your current region choice as it is.</p>';
@@ -15528,12 +15535,15 @@ function syncStatusText(data) {
 }
 function renderSyncStatus() {
   const state = syncStatusBusy ? {state:'busy',label:'Syncing…',detail:'Checking your latest settings…'} : syncStatusText(syncStatusData);
-  $('sync-label').textContent = state.label; $('sync-indicator').dataset.state = state.state;
-  $('sync-indicator').title = state.detail; $('sync-detail').textContent = state.detail;
-  $('sync-permission').hidden = state.state !== 'waiting';
-  $('sync-now').disabled = syncStatusBusy;
+  if ($('sync-label').textContent !== state.label) $('sync-label').textContent = state.label;
+  if ($('sync-indicator').dataset.state !== state.state) $('sync-indicator').dataset.state = state.state;
+  if ($('sync-indicator').title !== state.detail) $('sync-indicator').title = state.detail;
+  if ($('sync-detail').textContent !== state.detail) $('sync-detail').textContent = state.detail;
+  if ($('sync-permission').hidden !== (state.state !== 'waiting')) $('sync-permission').hidden = state.state !== 'waiting';
+  if ($('sync-now').disabled !== syncStatusBusy) $('sync-now').disabled = syncStatusBusy;
   // Do not replace an optimistic toggle while its own request is in flight.
-  if (!$('sync-auto').disabled) $('sync-auto').checked = !syncStatusData || syncStatusData.auto !== false;
+  const auto = !syncStatusData || syncStatusData.auto !== false;
+  if (!$('sync-auto').disabled && $('sync-auto').checked !== auto) $('sync-auto').checked = auto;
 }
 async function pollSyncStatus() {
   if (syncPollBusy || syncStatusBusy || document.hidden) return;
@@ -17619,7 +17629,9 @@ const serverPingWidget = (() => {
     const topbar = document.querySelector('.topbar').getBoundingClientRect();
     const top = Math.max(12, topbar.bottom + 14);
     const available = Math.max(0, window.innerHeight - 12 - top);
-    if(box.bottom > window.innerHeight || box.top < top || available < 180) { panel.hidePopover(); return; }
+    // A resize can move the trigger below the scroll viewport. The open panel
+    // still has usable viewport space; keep its search and controls reachable.
+    if(available < 180) { panel.hidePopover(); return; }
     const left = Math.max(12, hero.left + 8);
     const right = Math.min(window.innerWidth - 12, hero.right - 8, box.right);
     panel.style.width = Math.max(0, Math.min(380, right - left))+'px';
@@ -18991,13 +19003,14 @@ function paintRunning() {
   launcherScene.activity(launching || gameUp);
   const play = $("play");
   if (play) {
-    play.disabled = launching || gameUp;
+    if (play.disabled !== (launching || gameUp)) play.disabled = launching || gameUp;
     const sub = $("play-sub");
     if (sub) {
-      sub.textContent = launching
+      const message = launching
         ? (PHASE_TEXT[liveStatus.phase] || liveStatus.phase)
         : gameUp ? "CS2 is already running"
         : "through Steam";
+      if (sub.textContent !== message) sub.textContent = message;
     }
   }
   // The overlay's button, wherever it happens to be drawn. Kept in step from
@@ -19006,13 +19019,15 @@ function paintRunning() {
   if (xhairData) xhairData.running = overlayUp;
   const start = $("xhair-open");
   if (start && start.dataset.busy !== "1") {
-    start.textContent = overlayUp ? "Already running" : "Start it now";
+    const message = overlayUp ? "Already running" : "Start it now";
+    if (start.textContent !== message) start.textContent = message;
     start.disabled = overlayUp;
   }
   const badge = document.querySelector("#xhair-out .xh-live");
   if (badge) {
     badge.classList.toggle("up", overlayUp);
-    badge.innerHTML = "<i></i>" + (overlayUp ? "RUNNING" : "NOT RUNNING");
+    const message = "<i></i>" + (overlayUp ? "RUNNING" : "NOT RUNNING");
+    if (badge.innerHTML !== message) badge.innerHTML = message;
   }
 }
 
@@ -19099,6 +19114,7 @@ $("rescan").addEventListener("click", () => scan(true));
 // refresh rather than pretending nothing is happening.
 (async () => {
   await checkFirstRun();
+  setTimeout(() => window.loadGameScreens?.(), 2500);
   startSyncWatch();
   setStretchMode(stretchMode);
   // prefs also calls State.refresh(). Starting it alongside scan can run the
@@ -19351,8 +19367,10 @@ $("rescan").addEventListener("click", () => scan(true));
 })();
 </script>
 <script src="assets/prism/shell.js"></script>
+<script src="assets/prism/components.js"></script>
 <script src="assets/prism/tooltips.js"></script>
-<script src="/workbench.js">
+<script src="/workbench.js"></script>
+<script>
 // The screen CS2 opens on. Picked by the player, kept per PC.
 function paintScreenPick(pc) {
   const box = $("screen-pick");
@@ -19362,8 +19380,8 @@ function paintScreenPick(pc) {
   box.innerHTML = list.map(x =>
     '<button type="button" class="btn small' + (x.picked ? ' primary' : '') + '" data-screen="' +
     esc(x.main ? "" : x.device) + '" aria-pressed="' + (x.picked ? "true" : "false") +
-    '" title="' + (x.main ? "Main screen" : "Second screen") + '">🖥️ ' + esc(x.size) + " · " +
-    esc(x.hz) + " Hz" + (x.main ? " ⭐" : "") + (x.fastest && list.length > 1 ? " ⚡" : "") + "</button>").join("");
+    '" title="' + (x.main ? "Main screen" : "Second screen") + '">' + PrismIcons.icon('display','Game screen') + ' ' + esc(x.size) + " · " +
+    esc(x.hz) + " Hz" + (x.main ? ' ' + PrismIcons.icon('star','Main screen') : '') + (x.fastest && list.length > 1 ? ' ' + PrismIcons.icon('speed','Fastest refresh') : '') + "</button>").join("");
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("#screen-pick [data-screen]");
@@ -19373,15 +19391,15 @@ document.addEventListener("click", async e => {
 });
 
 // New PC or new screens: say once what the app found, then stay quiet.
-setTimeout(async () => {
+async function loadGameScreens() {
   try {
     const pc = await api("/api/thispc", {});
     paintScreenPick(pc);
     if (!pc || !pc.text) return;
-    const list = (pc.screens || []).map(x => (x.main ? "⭐ " : "") + x.size + " " + x.hz + " Hz").join(" · ");
-    status("🖥️ " + pc.text + (list ? " " + list : ""));
+    const list = (pc.screens || []).map(x => (x.main ? "Main screen: " : "") + x.size + " " + x.hz + " Hz").join(" · ");
+    status(pc.text + (list ? " " + list : ""));
     api("/api/thispc", { seen: true }).catch(() => {});
   } catch (e) { /* not worth a word */ }
-}, 2500);
+}
 </script>
 </html>

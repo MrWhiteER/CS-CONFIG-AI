@@ -7,6 +7,7 @@ Owner: Edy. Codex designs, animates and builds the UI. Claude supplies facts and
 - Animation everywhere: icons animate on hover/press/active, tools animate in, buttons squish. Interruptible, 60 fps, transform/opacity only, idle = zero paint, honour reduced motion.
 - No "are you sure" popups.
 - Icon tooltips (Edy, Dec 12): hovering ANY icon shows a short plain-words explanation of what it means: glass tooltip, appears after a short delay, animates in, also shows on keyboard focus, themed for all 10 themes. Applies app-wide, to every step.
+- No emojis (Edy, Dec 14): no emoji anywhere in the UI. Use proper drawn SVG icons, theme-colored for all 10 themes, each with its plain-words hover tooltip. Replace any emoji already in the app, step 1 work included.
 ## Structure: 12 tabs become 2 (+ gear)
 Today: Launcher, Stats, Inventory, All Skins, CS2 Settings, Controls, Scripts, Script Builder, Files, Graphics, Fix It, Settings.
 - Play (home): launch, profile rail, live gauges, Simple settings.

@@ -53,6 +53,8 @@ $('history-stats').textContent='Synthetic readings · capture fixture';
 dockSteam={linked:true,state:'linked',found:12};renderAccountsDock();
 `;
 runtime+=read('cs2cfg/web/assets/prism/shell.js')+'\n';
+runtime+=read('cs2cfg/web/assets/prism/icons.js')+'\n';
+runtime+=read('cs2cfg/web/assets/prism/components.js')+'\n';
 runtime+=read('cs2cfg/web/assets/prism/tooltips.js')+'\n';
 runtime+=`applyPrefs({ui_mode:'simple',theme:'violet',tab:'launcher'});loadDemos().then(loadFaceit).then(()=>{window.prismReady=true});`;
 new vm.Script(runtime);
@@ -62,7 +64,7 @@ const fixture=path.join(work,'fixture.html');fs.writeFileSync(fixture,html);
 const results=[],errors=[],audits=[];let browser,socket,command,traceComplete;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function evaluate(expression){const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
-async function check(name,expression){const ok=await evaluate(expression);results.push({name,ok:!!ok});assert(ok,name);}
+async function check(name,expression){const ok=await evaluate(expression);results.push({name,ok:!!ok});if(!ok)console.error(await evaluate(`JSON.stringify({tooltip:document.querySelector('#prism-tooltip').outerHTML,focus:document.activeElement.outerHTML.slice(0,400)})`));assert(ok,name);}
 async function shot(name){const r=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(out,name),Buffer.from(r.data,'base64'));}
 async function navigate(query=''){await command('Page.navigate',{url:pathToFileURL(fixture).href+query});const end=Date.now()+10000;while(Date.now()<end){if(await evaluate('window.prismReady===true'))return;await delay(60)}throw Error('Fixture bootstrap failed: '+errors.join('\n'));}
 (async()=>{
@@ -90,7 +92,7 @@ async function navigate(query=''){await command('Page.navigate',{url:pathToFileU
        await check(`CS2/${theme}: save footer reachable`, 'document.querySelector("#cs2-apply").getBoundingClientRect().bottom<=document.querySelector(".scroll").getBoundingClientRect().bottom');
        await evaluate('document.querySelector(".scroll").scrollTop=0');
      }
-     await shot(`step1-${screen}-${theme}.png`);
+     await shot(`step2-shell-${screen}-${theme}.png`);
    }
  }
  // The shared tooltip also reaches icons added by existing panel renderers.
@@ -99,7 +101,7 @@ async function navigate(query=''){await command('Page.navigate',{url:pathToFileU
  await command('Input.dispatchMouseEvent',{type:'mouseMoved',...gear});await delay(50);
  await check('icon tooltip waits before opening',`!document.querySelector('#prism-tooltip').matches(':popover-open')`);await delay(300);
  await check('hover icon explains meaning in a glass tooltip',`document.querySelector('#prism-tooltip').matches(':popover-open')&&document.querySelector('#prism-tooltip').textContent==='Change how the app works.'&&getComputedStyle(document.querySelector('#prism-tooltip')).backdropFilter.includes('blur')`);
- for(const theme of ['dark','day']) {await evaluate(`applyTheme('${theme==='dark'?'violet':'daylight'}')`);await delay(850);await shot(`step1-tooltip-${theme}.png`)}
+ for(const theme of ['dark','day']) {await evaluate(`applyTheme('${theme==='dark'?'violet':'daylight'}')`);await delay(850);await shot(`step2-shell-tooltip-${theme}.png`)}
  const tooltipBox=await evaluate(`(()=>{const r=document.querySelector('#prism-tooltip').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
  await command('Input.dispatchMouseEvent',{type:'mouseMoved',...tooltipBox});await delay(150);
  await check('tooltip remains open while hovered',`document.querySelector('#prism-tooltip').matches(':popover-open')`);
@@ -143,7 +145,7 @@ async function navigate(query=''){await command('Page.navigate',{url:pathToFileU
  await evaluate('applyTheme("violet");PrismShell.sync("launcher",true)');
  await evaluate(`document.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));selectTab('faceit')`);await delay(65);
  await check('main glass bubble is in flight',`document.querySelector('#prism-main-tabs .prism-bubble').getAnimations().some(a=>a.playState==='running')`);
- await shot('step1-bubble-inflight-dark.png');
+ await shot('step2-shell-bubble-inflight-dark.png');
  await evaluate(`selectTab('launcher')`);await delay(350);
  await check('rapid reversal settles on Play',`document.querySelector('#prism-main-tabs [aria-selected=true]').dataset.tab==='launcher'&&document.querySelector('#prism-main-tabs .prism-bubble').getAnimations().length===0`);
  await evaluate(`selectTab('faceit')`);
@@ -155,7 +157,7 @@ async function navigate(query=''){await command('Page.navigate',{url:pathToFileU
  }
  await check('spring has distinct real rendered frames',JSON.stringify(new Set(frames.map(f=>f.data)).size>=4));
  await evaluate(`(()=>{const strip=document.createElement('div');strip.id='prism-frame-review';strip.style.cssText='position:fixed;inset:0;z-index:99999;background:#18161c;color:#f5eee9;padding:25px;font:14px Segoe UI';strip.innerHTML='<h2 style="font-size:20px;margin:0 0 12px">Prism · Play → Stats</h2><p style="color:#bfb0b1;font-size:12px">Actual Chromium frames · 260 ms spring · 1440 × 900 / 2× capture</p><div style="display:grid;grid-template-columns:repeat(6,1fr);gap:12px">'+${JSON.stringify(frames)}.map(f=>'<figure style="margin:0;text-align:center"><img style="width:100%" src="data:image/png;base64,'+f.data+'"><figcaption>'+f.ms+' ms</figcaption></figure>').join('')+'</div>';document.body.append(strip)})()`);await delay(80);
- const stripShot=await command('Page.captureScreenshot',{format:'png',clip:{x:0,y:0,width:1440,height:330,scale:1}});fs.writeFileSync(path.join(out,'step1-bubble-strip-dark.png'),Buffer.from(stripShot.data,'base64'));
+ const stripShot=await command('Page.captureScreenshot',{format:'png',clip:{x:0,y:0,width:1440,height:330,scale:1}});fs.writeFileSync(path.join(out,'step2-shell-bubble-strip-dark.png'),Buffer.from(stripShot.data,'base64'));
  await evaluate(`document.querySelector('#prism-frame-review').remove();PrismShell.refresh(true)`);
  await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));selectTab('faceit')`);
  await check('keyboard navigation has no shell flight',`document.querySelector('#prism-main-tabs .prism-bubble').getAnimations().length===0`);
@@ -183,6 +185,6 @@ async function navigate(query=''){await command('Page.navigate',{url:pathToFileU
  assert(!errors.length,errors.join('\n'));
  console.log(JSON.stringify({checks:results.length,failures:results.filter(r=>!r.ok),audits,screenshots:out}));
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{
- fs.writeFileSync(path.join(out,'step1-checks.json'),JSON.stringify({source:'Production DOM, shell, tab guards, prefs, CS2 and Stats renderers; synthetic API data; live backend not invoked',viewport:[1440,900],deviceScaleFactor:2,checks:results,errors,audits},null,2)+'\n');
+ fs.writeFileSync(path.join(out,'step2-shell-checks.json'),JSON.stringify({source:'Production DOM, shell, tab guards, prefs, CS2 and Stats renderers; synthetic API data; live backend not invoked',viewport:[1440,900],deviceScaleFactor:2,checks:results,errors,audits},null,2)+'\n');
  socket?.close();browser?.kill();
 });

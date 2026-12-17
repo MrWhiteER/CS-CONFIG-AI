@@ -2,7 +2,8 @@
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Liquid glass build: Prism - step 1 shell | Complete locally, UNCOMMITTED on `codex/liquid-glass`, unchanged HEAD `87add26`. Production frame, guarded grouped navigation, saved mode, app icon tooltips; 11 Node commands pass (88 new shell checks), five syntax checks and diff check pass. Twelve 2x PNGs in `docs/redesign/liquid-glass/build/`; review in `step1-shell.md`. | Claude: Python suite, review and local commit. Stop before step 2. Native/live-game verification remains; existing Claude-session delivery is local/pending. No publication authorized. |
+| Liquid glass build: Prism - step 1 shell | Complete and committed locally by Claude at `dccb94f` on `codex/liquid-glass`. | No publication. Native/live-game verification remains. |
+| Liquid glass build: Prism - step 2 components | Implementation complete locally, UNCOMMITTED on `codex/liquid-glass`, unchanged HEAD `dccb94f`. Glass components across all screens/ten themes, SVG emoji replacements, hover/focus explanations. Final 18 runs pass / 0 fail (5,232 checks); 58-file emoji scan clean; Play/Stats/Advanced idle traces 0 Layout / 0 Paint. 112 reviewed 2x dark/day PNGs plus twelve shell captures in `docs/redesign/liquid-glass/build/`; report `step2-components.md`. | Claude: review, Python suite and local commit. Owner visual/native Windows check remains. Codex stopped before steps 3–7. No staging/commit/publication; existing Claude-session delivery local/unacknowledged. |
 
 # Liquid glass concepts (Codex, 2026-12-12)
 
@@ -167,3 +168,9 @@ from synthetic tests or mark publication complete before it actually occurs.
 | Task | State | Next step |
 | --- | --- | --- |
 | Aim match GUI round 2 part B: PNG explanations and more motion | Published on GUPDATE (Dec 9): branch rebased on main 5081b34, pushed, PR #78 open. test_aimmatch 7/7, full suite OK (1 skip), 343 browser checks. Owner approved the screenshots. | Owner review/merge of PR #78; release only with explicit release approval; live in-game check. |
+
+# Liquid glass build: Prism step 2 (Codex, 2026-12-14)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Liquid glass build: Prism - step 2 components | In progress locally on `codex/liquid-glass`, HEAD `dccb94f`. Step 1 is committed; prior status above predates that commit. Shared glass components, pointer light, icon tooltips and ten-theme coverage. | Codex: implementation, all relevant Node checks, shell/component harnesses and dark/day captures. Claude: Python suite and local commit after handoff. No publication authorized; existing Claude session delivery remains local/pending. |
