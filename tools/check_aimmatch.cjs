@@ -134,6 +134,9 @@ fs.writeFileSync(path.join(work, 'preview.html'), page);
     if (process.env.CS2CFG_CPU_THROTTLE) await cmd('Emulation.setCPUThrottlingRate',{rate:Number(process.env.CS2CFG_CPU_THROTTLE)});
     await cmd('Page.enable'); await cmd('Page.navigate',{url:pathToFileURL(path.join(work,'preview.html')).href});
     await wait(300);
+    // Gear now includes Sounds above its existing device sections. Bring the
+    // Mouse card into view before checking its visibility-gated entrance.
+    await evalJS(`$('aimmatch-card').scrollIntoView({block:'start',behavior:'instant'});void 0`);
     await cmd('Page.captureScreenshot',{format:'png'});
     // Slow CI runners can need longer than the fixed wait to render the first
     // read and run the entrance; wait for it to finish (up to 5 s) instead.

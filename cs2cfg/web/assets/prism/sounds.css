@@ -1,0 +1,32 @@
+/* Sound controls reuse Prism's material, switches and motion tokens. */
+.prism-sounds { margin:0 0 22px; padding:20px 22px; }
+.sound-heading { display:flex; align-items:center; justify-content:space-between; gap:20px; }
+.prism-sounds h2 { display:flex; align-items:center; gap:9px; margin:0 0 5px; font-size:16px; text-transform:none; letter-spacing:0; }
+.prism-sounds h2::after { display:none; }
+.sound-heading p,.sound-help { margin:0; color:var(--muted); font-size:12px; }
+.sound-help { margin-top:7px; }
+.sound-master { display:flex; align-items:center; gap:12px; font-size:12px; white-space:nowrap; }
+.sound-options { display:grid; grid-template-columns:1fr 1fr; gap:0 28px; margin-top:15px; }
+.sound-option { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:13px 0; border-top:1px solid var(--line); cursor:pointer; min-width:0; }
+.sound-option b { display:block; font-size:12px; font-weight:600; }
+.sound-option small { display:block; margin-top:4px; color:var(--muted); font-size:11px; }
+.sound-volume { padding-top:14px; border-top:1px solid var(--line); min-width:0; }
+.sound-volume label { display:flex; align-items:center; justify-content:space-between; font-size:12px; }
+.sound-volume output { color:var(--accent); font-variant-numeric:tabular-nums; }
+.sound-volume input { width:100%; height:26px; margin:8px 0 0; }
+.sound-preview { display:flex; align-items:flex-start; justify-content:center; flex-direction:column; gap:7px; padding-top:12px; border-top:1px solid var(--line); }
+.sound-preview .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+.sound-preview>span { font-size:11px; color:var(--muted); }
+.sound-save { display:flex; align-items:center; gap:12px; min-height:18px; margin-top:8px; color:var(--muted); font-size:11px; }
+.sound-save [hidden] { display:none !important; }
+.prism-sounds[data-save="error"] .sound-save { color:var(--bad); }
+.prism-sounds[data-enabled="false"] .sound-option { cursor:default; }
+.prism-sounds[data-enabled="false"] :is(.sound-option>span,.sound-volume label) { opacity:.55; }
+#prism-app[data-graphics-nvidia="true"] .prism-sounds { display:none; }
+html[data-prism-input="keyboard"] body .prism-sounds input[role="switch"]::after { transition:none !important; }
+@media (max-width:800px) {
+  .sound-options { grid-template-columns:1fr; }
+  .sound-heading { align-items:flex-start; gap:12px; }
+  .sound-master { gap:8px; }
+  .prism-sounds { padding:18px; }
+}

@@ -4,7 +4,8 @@
 | --- | --- | --- |
 | Liquid glass build: Prism - step 1 shell | Complete and committed locally by Claude at `dccb94f` on `codex/liquid-glass`. | No publication. Native/live-game verification remains. |
 | Liquid glass build: Prism - step 2 components | Complete and committed locally by Claude at `2f1c8f9` on `codex/liquid-glass`. See `step2-components.md` for checks/captures. | No publication. Owner visual/native Windows check remains. |
-| Liquid glass build: Prism - step 3 Auto setup | Complete locally, UNCOMMITTED on `codex/liquid-glass`, unchanged HEAD `2f1c8f9`. Simple Auto setup with three choices, single-flight request, ordered SVG outcomes and error/running recovery. Final 18 Node commands pass / 0 fail (5,379 checks + boot gate); emoji scan clean; 26 reviewed 2x dark/day PNGs. See `step3-quicksetup.md`. | Claude: review, Python suite and local commit. Native owner verification remains. Stopped before steps 4–7; no commit/publication or real settings applied. Existing-session delivery local/unacknowledged. |
+| Liquid glass build: Prism - step 3 Auto setup | Complete and committed locally by Claude at `2c83fdf` on `codex/liquid-glass`. See `step3-quicksetup.md`. | No publication. Native owner verification remains. |
+| Liquid glass build: Prism - step 4 UI sounds | Complete locally, UNCOMMITTED on `codex/liquid-glass`, unchanged HEAD `2c83fdf`. Gesture-only synth clicks/ticks/launch, saved master/typing/launch/volume and preview/retry in gear. 19 Node commands pass / 0 fail (5,601 checks + boot gate); emoji scan clean; 66 reviewed dark/day 2x PNGs. See `step4-sounds.md`. | Claude: review, Python suite and local commit. Native WebView listening/real-game feel remains owner verification. Stopped before steps 5–7; no commit/publication or live settings writes. Existing-session delivery local/unacknowledged. |
 
 # Liquid glass concepts (Codex, 2026-12-12)
 

@@ -7020,6 +7020,21 @@ const startup = (() => {
     <div class="tab-panel hidden" data-panel="settings">
       <section class="prism-appearance" aria-label="Workspace mode"><div><h2>Your workspace</h2><p>Start simple. Open Advanced for every tool.</p><p class="prism-mode-status" id="prism-mode-status" role="status"></p></div><div class="prism-mode prism-segments" role="tablist" aria-label="Workspace mode"><span class="prism-bubble" aria-hidden="true"></span><button type="button" role="tab" data-ui-mode="simple" aria-selected="true">Simple</button><button type="button" role="tab" data-ui-mode="advanced" aria-selected="false">Advanced</button></div></section>
 
+      <section class="panel prism-sounds" id="prism-sounds" aria-labelledby="ui-sounds-title">
+        <div class="sound-heading">
+          <div><h2 id="ui-sounds-title"><span class="prism-icon" data-tooltip="Short sounds for your actions in the app."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg></span> Sounds</h2><p>Electric clicks. Quiet ticks. A lift into your game.</p></div>
+          <label class="sound-master"><span>UI sounds</span><input type="checkbox" role="switch" id="ui-sounds" checked aria-describedby="ui-sounds-help"></label>
+        </div>
+        <p class="sound-help" id="ui-sounds-help">Made for the app. Set the level that feels right.</p>
+        <div class="sound-options">
+          <label class="sound-option" for="ui-sound-typing"><span><b>Typing ticks</b><small>A tiny tick as you type.</small></span><input type="checkbox" role="switch" id="ui-sound-typing" checked></label>
+          <label class="sound-option" for="ui-sound-launch"><span><b>Launch sound</b><small>A rising synth when you press Play.</small></span><input type="checkbox" role="switch" id="ui-sound-launch" checked></label>
+          <div class="sound-volume"><label for="ui-sound-volume">Volume <output id="ui-sound-level" for="ui-sound-volume">40%</output></label><input id="ui-sound-volume" type="range" min="0" max="100" step="1" value="40" aria-valuetext="40 percent"></div>
+          <div class="sound-preview"><button type="button" class="btn" id="ui-sound-preview" data-tooltip="Preview your enabled click, typing and launch sounds."><span class="prism-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></span> Preview sounds</button><span id="ui-sound-preview-note">Hear your current mix.</span></div>
+        </div>
+        <div class="sound-save"><span id="ui-sound-status" role="status" aria-live="polite"></span><button type="button" class="btn small" id="ui-sound-retry" hidden>Retry save</button></div>
+      </section>
+
       <div class="hero">
         <div class="hero-copy">
           <div class="eyebrow">Tuning &amp; tools</div>
@@ -7487,6 +7502,7 @@ const startup = (() => {
 <link rel="stylesheet" href="assets/prism/shell.css">
 <link rel="stylesheet" href="assets/prism/components.css">
 <link rel="stylesheet" href="assets/prism/quicksetup.css">
+<link rel="stylesheet" href="assets/prism/sounds.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -18461,6 +18477,7 @@ function applyPrefs(ui) {
   if (!ui) return;
   prefsNow = Object.assign({}, ui);
   window.PrismShell?.applyPrefs(ui);
+  window.PrismSounds?.applyPrefs(ui);
   if (ui.intent) {
     intent = ui.intent;
     paintIntent(intent);
@@ -19091,6 +19108,7 @@ function startGameWatch() {
 }
 
 $("play").addEventListener("click", async () => {
+  const soundLaunch = window.PrismSounds?.beginLaunch();
   launcherScene.launching(true);
   busy("Launching through Steam…");
   $("play").disabled = true;
@@ -19113,10 +19131,12 @@ $("play").addEventListener("click", async () => {
       watch_demo: watching,
     });
     sayCrosshair(launched && launched.crosshair);
+    window.PrismSounds?.launchAccepted(soundLaunch);
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(pollLaunch, 1000);
     pollLaunch();
   } catch (e) {
+    window.PrismSounds?.cancelLaunch(soundLaunch);
     launcherScene.launching(false);
     status("Could not launch: " + esc(e.message), true);
     $("play").disabled = false;
@@ -19404,6 +19424,7 @@ $("rescan").addEventListener("click", () => scan(true));
 </script>
 <script src="assets/prism/shell.js"></script>
 <script src="assets/prism/quicksetup.js"></script>
+<script src="assets/prism/sounds.js"></script>
 <script src="assets/prism/components.js"></script>
 <script src="assets/prism/tooltips.js"></script>
 <script src="/workbench.js"></script>
