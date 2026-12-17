@@ -9,11 +9,11 @@
   const flights = new WeakMap();
   let mode = 'simple', modeBusy = false, lastStats = 'faceit', lastAdvanced = 'cs2';
   let keyboard = false;
-  document.addEventListener('keydown', () => { keyboard = true; document.documentElement.dataset.prismInput = 'keyboard'; }, true);
+  document.addEventListener('keydown', () => { keyboard = true; document.documentElement.dataset.prismInput = 'keyboard'; refresh(true); }, true);
   document.addEventListener('pointerdown', () => { keyboard = false; document.documentElement.dataset.prismInput = 'pointer'; }, true);
 
   function bubble(strip, instant = false) {
-    const light = strip.querySelector(':scope > .prism-bubble');
+    const light = strip.querySelector(':scope > .prism-bubble,:scope > .seg-thumb');
     const selected = strip.querySelector(':scope > button[aria-selected="true"]');
     if (light) light.hidden = !selected;
     if (!light || !selected || !strip.getClientRects().length) return;
@@ -58,7 +58,7 @@
     const animation = light.animate(frames, { duration:260, easing:'linear' });
     flights.set(light, { animation, points });
   }
-  function refresh(instant = false) { all('.prism-segments').forEach(strip => bubble(strip, instant)); }
+  function refresh(instant = false) { all('.prism-segments,.segbar').forEach(strip => bubble(strip, instant)); }
   function paintMode() {
     app.dataset.uiMode = mode;
     document.getElementById('prism-advanced-button').hidden = mode !== 'advanced';
@@ -130,9 +130,9 @@
   });
   // Resizing only measures at the event boundary, never during the flight.
   new ResizeObserver(() => refresh(true)).observe(app);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) all('.prism-bubble').forEach(b => b.getAnimations().forEach(a => a.cancel())); else refresh(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) all('.prism-bubble,.seg-thumb').forEach(b => b.getAnimations().forEach(a => a.cancel())); else refresh(true); });
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => refresh(true));
-  window.PrismShell = { sync, applyPrefs:apply, refresh, get mode() { return mode; } };
+  window.PrismShell = { sync, applyPrefs:apply, refresh, moveSegment:bubble, get mode() { return mode; } };
   apply(typeof prefsNow === 'object' ? prefsNow : {});
   sync(typeof activeTab === 'string' ? activeTab : 'launcher', true);
 })();

@@ -56,6 +56,7 @@ runtime+=read('cs2cfg/web/assets/prism/shell.js')+'\n';
 runtime+=read('cs2cfg/web/assets/prism/icons.js')+'\n';
 runtime+=read('cs2cfg/web/assets/prism/components.js')+'\n';
 runtime+=read('cs2cfg/web/assets/prism/tooltips.js')+'\n';
+runtime+=read('cs2cfg/web/assets/prism/motion.js')+'\n';
 runtime+=`applyPrefs({ui_mode:'simple',theme:'violet',tab:'launcher'});loadDemos().then(loadFaceit).then(()=>{window.prismReady=true});`;
 new vm.Script(runtime);
 let html=source.replace(/<script\b[^>]*>[\s\S]*?<\/script>/g,'').replace('<head>','<head><base href="'+pathToFileURL(path.join(root,'cs2cfg/web/')).href+'">');

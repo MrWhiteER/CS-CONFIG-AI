@@ -4451,7 +4451,6 @@
     position: relative; flex: none;
     width: var(--ring); height: var(--ring); border-radius: 50%;
     background: conic-gradient(from 0deg, #ff2d95, #3d8bfd, #35d07f, #ff2d95);
-    animation: kbspin 7s linear infinite;
     box-shadow: 0 0 26px -4px rgba(255, 45, 149, .65);
   }
   /* An inner disc turns the gradient into a ring without needing a mask. */
@@ -7503,6 +7502,7 @@ const startup = (() => {
 <link rel="stylesheet" href="assets/prism/components.css">
 <link rel="stylesheet" href="assets/prism/quicksetup.css">
 <link rel="stylesheet" href="assets/prism/sounds.css">
+<link rel="stylesheet" href="assets/prism/motion.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -7959,8 +7959,11 @@ const homeMotion = { animations: new Set(), jobs: new Map(), raf: 0, reduced: ma
 // Finite control animations share the scheduler's preference and lifetime.
 function homeAnimate(el, frames, duration) {
   if (document.hidden || !el.getClientRects().length) return;
+  const prism = !!globalThis.PrismMotion;
+  if (prism && document.documentElement.dataset.prismInput === 'keyboard') return;
+  if (prism) frames = frames.map(frame => Object.fromEntries(Object.entries(frame).filter(([key]) => ['transform','opacity','offset','easing','composite'].includes(key))));
   const animation = el.animate(homeMotion.reduced.matches ? [{opacity:0}, {opacity:1}] : frames,
-    {duration:homeMotion.reduced.matches ? 80 : duration, easing:'cubic-bezier(.22,.82,.22,1)'});
+    {duration:homeMotion.reduced.matches ? 80 : prism ? Math.min(duration,260) : duration, easing:prism ? getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() : 'cubic-bezier(.22,.82,.22,1)'});
   homeMotion.animations.add(animation);
   const release = () => homeMotion.animations.delete(animation);
   animation.addEventListener('finish', release, {once:true});
@@ -7977,6 +7980,9 @@ function homeTween(el, key, target, paint, duration = 850) {
   // used to restart its 850 ms tween even when the reading had not changed.
   if (el.dataset['home' + key] !== undefined && from === target) { homeCancel(el); return; }
   const draw = v => { el.dataset['home' + key] = v; paint(v); };
+  // Real sensor values are data, not decorative counters. Prism paints each
+  // sample once; numeric text, SVG arc strokes and glow never tween per frame.
+  if (globalThis.PrismMotion) { homeCancel(el); draw(target); return; }
   if (homeMotion.reduced.matches || !homeVisible()) { homeCancel(el); draw(target); return; }
   homeMotion.jobs.set(el, { from, target, draw, start: performance.now(), duration });
   homeSchedule();
@@ -9532,6 +9538,7 @@ function moveSegThumb(which) {
   }
   const bar = typeof which === "string" ? $(which) : which;
   if (!bar) return;
+  if (window.PrismShell?.moveSegment) { window.PrismShell.moveSegment(bar); return; }
   const thumb = bar.querySelector(".seg-thumb");
   if (!thumb) return;
   const live = bar.querySelector('.seg-item[aria-selected="true"]');
@@ -19427,6 +19434,7 @@ $("rescan").addEventListener("click", () => scan(true));
 <script src="assets/prism/sounds.js"></script>
 <script src="assets/prism/components.js"></script>
 <script src="assets/prism/tooltips.js"></script>
+<script src="assets/prism/motion.js"></script>
 <script src="/workbench.js"></script>
 <script>
 // The screen CS2 opens on. Picked by the player, kept per PC.

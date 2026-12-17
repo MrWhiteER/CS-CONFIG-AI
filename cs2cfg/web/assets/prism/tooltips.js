@@ -102,7 +102,7 @@
     const anchor = icon.getBoundingClientRect(), bounds = tip.getBoundingClientRect();
     const above = anchor.top >= bounds.height + 18;
     tip.style.left = Math.max(8,Math.min(innerWidth-bounds.width-8,anchor.left+anchor.width/2-bounds.width/2))+'px';
-    tip.style.top = (above ? anchor.top-bounds.height-10 : Math.min(innerHeight-bounds.height-8,anchor.bottom+10))+'px';
+    tip.style.top = Math.max(8,Math.min(innerHeight-bounds.height-8,above ? anchor.top-bounds.height-10 : anchor.bottom+10))+'px';
     tip.style.transformOrigin = above ? '50% 100%' : '50% 0%';
     tip.getBoundingClientRect(); tip.classList.add('open'); recent = Date.now();
   }
@@ -128,7 +128,15 @@
   document.addEventListener('keydown', event => { if (event.key === 'Escape') hide(true); });
   document.addEventListener('click', () => hide(true));
   document.addEventListener('cs2cfg:tabchange', () => hide(true));
-  document.addEventListener('scroll', () => hide(true),true);
+  document.addEventListener('scroll', () => {
+    // Focusing a newly mounted control can scroll it into view after focusin.
+    // Keep its explanation and measure at the new anchor, rather than cancelling
+    // the pending focus tooltip in that native focus/scroll race.
+    const icon=target;
+    if(icon && icon.closest(interactive)===document.activeElement) {
+      clearTimeout(timer);timer=setTimeout(()=>show(icon,true),0);
+    } else hide(true);
+  },true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) hide(true); });
   window.addEventListener('resize', () => hide(true));
 })();

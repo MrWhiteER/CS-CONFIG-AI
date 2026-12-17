@@ -2,18 +2,21 @@
    node tools/prism_components_capture.cjs. Chrome/CDP, no npm dependencies. */
 'use strict';
 const fs=require('fs'),path=require('path'),cp=require('child_process'),http=require('http'),vm=require('vm'),assert=require('assert');
-const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP4?'tmp/prism-step4':process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
+const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP5?'tmp/prism-step5':process.env.PRISM_STEP4?'tmp/prism-step4':process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(work,{recursive:true});
 const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
 const source=read('cs2cfg/web/index.html');
 const part=(s,a,b)=>{const at=s.indexOf(a),end=s.indexOf(b,at);assert(at>=0&&end>at,a);return s.slice(at,end)};
 // Reuse the same server samples as the feature checks, with no test actions.
 const stats=vm.runInNewContext(read('tests/stats_merge_browser.js').split('async function choose(')[0]+'\n({fixture,summaries,scoreboard,disk,statsReply})',{structuredClone,document:{},window:{}});
+stats.scoreboard.teams.forEach((team,i)=>Object.assign(team,{first_half:i?4:8,second_half:5}));
 const graphicsText=read('tools/check_graphics_workspace.cjs');
 const gfx=vm.runInNewContext(part(graphicsText,'const setting=', 'let answer=')+'\nfixture');
 const keyboardText=read('tools/check_keyboard_workspace.cjs');
 const keyboard=vm.runInNewContext(part(keyboardText,'const groups=','async function api(')+'\n({groups,keys})');
 const aim=vm.runInNewContext("let missing=false,config=true,running=false,savedChoice='';"+part(read('tools/check_aimmatch.cjs'),'const normal =','async function api(')+'\nreply({})',{structuredClone});
+const overlay=vm.runInNewContext(part(source,'function overlaySettingsSample(mode) {','function renderOverlay(d) {')+'\noverlaySettingsSample("waiting")');
+overlay.frame_capture_hint='';
 const fixText=read('cs2cfg/quickfix.py').split('CATALOGUE: List[Fix] = [')[1].split('\n]\n')[0];
 const fixes=[...fixText.matchAll(/Fix\("([^"]+)", "([^"]+)", "([^"]+)"([\s\S]*?)(?=\n    Fix\(|$)/g)].map(m=>({id:m[1],family:m[2],title:m[3],blurb:'Inspect and repair '+m[3].toLowerCase()+'.',needs_admin:m[4].includes('needs_admin=True'),allowed_in_game:m[4].includes('allowed_in_game=True')}));
 const hardware={cpu:{name:'AMD Ryzen 7 7800X3D',cores:8,threads:16},gpu:{name:'GeForce RTX 4070',vram_gb:12,driver:'621.01'},ram_gb:32,ram_speed:6000,displays:[{width:2560,height:1440,refresh:240,primary:true,confident:true}],power_plan:'Balanced',steam_running:true,cs2_install:'C:/Games/Counter-Strike 2',steam_path:'C:/Steam/steam.exe'};
@@ -36,7 +39,9 @@ function reply(route,body={}) {
  if(route==='/api/apps')return {ok:true,apps:{discord:{installed:true,with_game:true},teamspeak:{installed:true,with_game:false}}};
  if(route==='/api/monitor')return {at:100,cpu:{name:'Ryzen 7 7800X3D',percent:24},gpu:{name:'RTX 4070',available:true,percent:38,temperature:58,vram_percent:20,vram_used_mb:2458,vram_total_mb:12288},ram:{percent:42,used_gb:13,total_gb:32},temps:{parts:[]}};
  if(route==='/api/aimmatch')return aim;
- if(route==='/api/cfg/plugins')return {ok:true,plugins:[{id:'duck',name:'Crouch and shoot',kind:'hold',group:'feature',enabled:true,file:'practice.cfg',line:1,states:[],touches:['Crouch','Fire weapon'],applies:[],notes:[],bound_labels:['Mouse 1'],keys:['Mouse 1']}],trash:[]};
+ if(route==='/api/overlay')return overlay;
+ if(route==='/api/configs/prepare')return {ok:true,root:'C:/App data/generated/account/cfg/custom',folder:'C:/App data/generated/account/cfg/custom',installed:false,state:'ready',reason:'Ready in the app. Allow config files to send them to CS2.'};
+ if(route==='/api/cfg/plugins')return {ok:true,features:1,broken:0,suspect:0,disabled:0,plugins:[{id:'duck',name:'Crouch and shoot',kind:'hold',group:'feature',enabled:true,file:'practice.cfg',line:1,states:[],touches:['Crouch','Fire weapon'],applies:[],notes:[],bound_labels:['Mouse 1'],keys:['Mouse 1']}],trash:[]};
  if(route==='/api/tools/sync')return {comparison:{local_hash:'local',remote_hash:'remote',this_pc:'Work PC',source:'Home PC',same_pc:false,per_pc:'Screen and driver choices stay on this PC.',files:[{label:'Practice config',path:'practice.cfg',status:'different',diff:'- sensitivity 1.1\n+ sensitivity 1.2'}],prefs:[{label:'Theme',local:'Violet',remote:'Daylight'}],failed:[],pending:false}};
  if(route==='/api/faceit/apps')return {ok:true,apps:{'faceit-client':{installed:true},'faceit-ac':{installed:true}}};
  if(route==='/api/cfg/starter')return {ok:true,complete:true,missing:[]};
@@ -133,6 +138,10 @@ async function idle(name){
  fs.writeFileSync(path.join(work,'boot.json'),JSON.stringify({errors,unknown:[...unknown],calls},null,2));
  console.log('Boot:',JSON.stringify({errors,unknown:[...unknown]}));
  await check('full production page boots',`typeof PrismGlass!=='undefined'&&startup.finished`);
+ if(process.env.PRISM_STEP5){
+   await require(process.env.PRISM_STEP5_REFRESH?'./prism_motion_refresh.cjs':'./prism_motion_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out});
+   console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
+ }
  if(process.env.PRISM_STEP4){
    await require('./prism_sounds_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out,configure:mock=>{soundMock=mock},saved:()=>soundPrefs});
    console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
@@ -228,6 +237,6 @@ async function idle(name){
  await check('no production browser errors',errors.length===0);
  console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,unknown:[...unknown],errors}));
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{
- fs.writeFileSync(process.env.PRISM_STEP4?path.join(out,'step4-checks.json'):process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
+ fs.writeFileSync(process.env.PRISM_STEP5_REFRESH?path.join(out,'step5-refresh-checks.json'):process.env.PRISM_STEP5?path.join(out,'step5-checks.json'):process.env.PRISM_STEP4?path.join(out,'step4-checks.json'):process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
  socket?.close();browser?.kill();server?.close();
 });
