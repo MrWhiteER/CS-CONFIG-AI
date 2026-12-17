@@ -6590,7 +6590,41 @@ const startup = (() => {
       </div>
 
 
-      <section class="panel">
+      <section class="panel prism-quicksetup" id="prism-quicksetup" aria-labelledby="quick-title" data-state="idle">
+        <div class="quick-heading">
+          <div><span class="quick-eyebrow">Simple setup</span><h2 id="quick-title">Your game. Your balance.</h2></div>
+          <div class="prism-segments quick-intents" id="quick-intents" role="tablist" aria-label="Auto setup preset">
+            <span class="prism-bubble" aria-hidden="true"></span>
+            <button type="button" role="tab" data-quick-intent="competitive" aria-selected="false" tabindex="-1">Competitive</button>
+            <button type="button" role="tab" data-quick-intent="balanced" aria-selected="true">Balanced</button>
+            <button type="button" role="tab" data-quick-intent="quality" aria-selected="false" tabindex="-1">Quality</button>
+          </div>
+        </div>
+        <div class="quick-work">
+          <button type="button" id="quick-setup" class="quick-action" aria-describedby="quick-choice quick-status" data-tooltip="Set up picture, NVIDIA and aim for your chosen preset.">
+            <span class="quick-action-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 3.6 9.4L29 16l-9.4 3.6L16 29l-3.6-9.4L3 16l9.4-3.6Z"/><path d="M25 3v6M22 6h6"/></svg></span>
+            <span><strong id="quick-button-label">Auto setup</strong><small id="quick-choice">Clarity meets atmosphere.</small></span>
+            <svg class="quick-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          </button>
+          <ol class="quick-parts" aria-label="Auto setup results">
+            <li class="quick-part" data-part="picture" data-state="idle">
+              <span class="quick-part-icon" tabindex="0" aria-label="Picture and resolution" data-tooltip="Your CS2 picture settings and screen resolution."><span class="quick-icon-fill" aria-hidden="true"></span><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="17" rx="3"/><path d="M11 27h10m-5-5v5M8 17l5-5 5 4 3-3 3 4"/></svg></span>
+              <div><h3>Picture <span class="quick-part-status">Ready</span></h3><p class="quick-part-text">Picture and resolution.</p></div>
+            </li>
+            <li class="quick-part" data-part="nvidia" data-state="idle">
+              <span class="quick-part-icon" tabindex="0" aria-label="NVIDIA settings" data-tooltip="NVIDIA graphics driver settings for CS2."><span class="quick-icon-fill" aria-hidden="true"></span><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="8" width="24" height="16" rx="3"/><circle cx="13" cy="16" r="4.5"/><path d="m13 12 1 4-4 1m3 3-1-4 4-1M22 12v8M7 5v3m5-3v3m5-3v3M7 24v3m5-3v3m5-3v3"/></svg></span>
+              <div><h3>NVIDIA <span class="quick-part-status">Ready</span></h3><p class="quick-part-text">CS2 driver settings.</p></div>
+            </li>
+            <li class="quick-part" data-part="aim" data-state="idle">
+              <span class="quick-part-icon" tabindex="0" aria-label="Aim feel" data-tooltip="Match horizontal and vertical aim for your picture."><span class="quick-icon-fill" aria-hidden="true"></span><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="3"/><path d="M16 2v7m0 14v7M2 16h7m14 0h7"/></svg></span>
+              <div><h3>Aim <span class="quick-part-status">Ready</span></h3><p class="quick-part-text">Same aim both ways.</p></div>
+            </li>
+          </ol>
+        </div>
+        <p id="quick-status" class="quick-status" role="status" aria-live="polite" aria-atomic="true">Choose a preset, then set up picture, NVIDIA and aim in one go.</p>
+      </section>
+
+      <section class="panel" id="prism-advanced-intents">
         <h2>Optimise for</h2>
         <span class="profile-apply-live" id="profile-apply-live" role="status" aria-live="polite" aria-atomic="true"></span>
         <div class="mode-cards" id="intents" role="group" aria-label="Optimise for">
@@ -7452,6 +7486,7 @@ const startup = (() => {
 <link rel="stylesheet" href="assets/home/server-lock.css">
 <link rel="stylesheet" href="assets/prism/shell.css">
 <link rel="stylesheet" href="assets/prism/components.css">
+<link rel="stylesheet" href="assets/prism/quicksetup.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -8815,6 +8850,7 @@ function paintIntent(name) {
     el.setAttribute("aria-pressed", String(selected));
     el.tabIndex = selected ? 0 : -1;
   });
+  window.PrismQuickSetup?.syncIntent(name);
 }
 
 function chooseIntent(name, quiet) {
@@ -19367,6 +19403,7 @@ $("rescan").addEventListener("click", () => scan(true));
 })();
 </script>
 <script src="assets/prism/shell.js"></script>
+<script src="assets/prism/quicksetup.js"></script>
 <script src="assets/prism/components.js"></script>
 <script src="assets/prism/tooltips.js"></script>
 <script src="/workbench.js"></script>

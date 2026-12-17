@@ -2,7 +2,7 @@
    node tools/prism_components_capture.cjs. Chrome/CDP, no npm dependencies. */
 'use strict';
 const fs=require('fs'),path=require('path'),cp=require('child_process'),http=require('http'),vm=require('vm'),assert=require('assert');
-const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,'tmp/prism-step2');
+const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(work,{recursive:true});
 const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
 const source=read('cs2cfg/web/index.html');
@@ -25,6 +25,7 @@ const items=[{asset_id:'101',name:'AK-47 | Copper study',display_name:'AK-47 | C
 items.forEach((item,i)=>Object.assign(item,{weapon_name:item.weapon,weapon_class:i?'weapon_m4a1_silencer':'weapon_ak47',rarity_color:'#a46a46',art:'original-fixture-'+i}));
 const setup={ok:true,needed:false,steps:['permission','import','sound','preset','screen','apps','theme'],cloud:{configured:false},sync:{},cfg:{path:'C:/Games/CS2/game/csgo/cfg',exists:true,writable:true},helper:{supported:true,installed:true,current:true},sound:{output:[{id:'headset',name:'Gaming headset',default:true}],input:[{id:'mic',name:'USB microphone',default:true}]},presets:[{id:'competitive',label:'Competitive',fps:410},{id:'balanced',label:'Balanced',fps:320},{id:'quality',label:'Visual',fps:225}],apps:[{id:'discord',name:'Discord',with_game:true}],screens:[{device:'one',size:'2560 × 1440',hz:240,main:true,fastest:true},{device:'two',size:'1920 × 1080',hz:144}],current:{intent:'balanced',theme:'violet',sync_auto:false,cfg_write_ok:true}};
 const calls=[],unknown=new Set();
+let quickMock={reply:{ok:true,intent:'balanced',running:false,parts:[{part:'picture',ok:true,text:'Picture and resolution set'},{part:'nvidia',ok:true,text:'NVIDIA set for CS2'},{part:'aim',ok:true,text:'Aim fixed for the stretched picture'}]}};
 const fallback={ok:true,available:false,supported:false,running:false,linked:false,configured:false,items:[],files:[],settings:[],scripts:[],plugins:[],groups:[],steps:[],profiles:[],setups:[],history:[],accounts:[],devices:[],adapters:[],output:[],input:[],changes:[],events:[],runs:[],demos:[],regions:[],fixes:[],data:{},ui:{},status:'off'};
 function reply(route,body={}) {
  calls.push({route,body});
@@ -77,7 +78,7 @@ let page=source.replace('src="/workbench.js"','src="workbench.js"');
 const errors=[],checks=[],audits=[],screenshots=[];let browser,socket,send,traceComplete,server;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
-async function check(name,expression){const ok=typeof expression==='string'?await evaluate(expression):expression;checks.push({name,ok:!!ok});if(!ok)throw Error(name);}
+async function check(name,expression){const ok=typeof expression==='string'?await evaluate(expression):expression;checks.push({name,ok:!!ok});if(!ok){if(process.env.PRISM_STEP3)audits.push({name:'failure diagnostic',detail:await evaluate(`({state:document.querySelector('#prism-quicksetup')?.dataset.state,parts:[...document.querySelectorAll('.quick-part')].map(r=>({part:r.dataset.part,state:r.dataset.state})),animations:document.getAnimations().map(a=>({target:a.effect?.target?.id||a.effect?.target?.className,playState:a.playState}))})`)});throw Error(name);}}
 async function shot(name){if(process.env.PRISM_NO_CAPTURE)return;await delay(180);const r=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(out,name),Buffer.from(r.data,'base64'));screenshots.push(name);}
 async function details(name,theme){if(await evaluate(`document.querySelector('.scroll').scrollHeight>document.querySelector('.scroll').clientHeight+80`)){await evaluate(`document.querySelector('.scroll').scrollTop=100000`);await shot(`step2-${name}-details-${theme}.png`);await evaluate(`document.querySelector('.scroll').scrollTop=0`);}}
 async function idle(name){
@@ -94,7 +95,14 @@ async function idle(name){
  server=http.createServer(async(req,res)=>{try{
    const route=new URL(req.url,'http://localhost').pathname;
    if(route.startsWith('/item-art/')){res.writeHead(200,{'Content-Type':'image/svg+xml'});res.end(decodeURIComponent(icon.split(',')[1]));return;}
-   if(route.startsWith('/api/')){let raw='';for await(const chunk of req)raw+=chunk;const result=reply(route,raw?JSON.parse(raw):{});res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(result));return;}
+   if(route.startsWith('/api/')){let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):{};
+     if(route==='/api/quicksetup'){
+       calls.push({route,body,method:req.method});const mock=structuredClone(quickMock);
+       if(mock.delay)await delay(mock.delay);
+       if(mock.disconnect){res.destroy();return;}
+       res.writeHead(mock.status||200,{'Content-Type':'application/json'});res.end(mock.raw??JSON.stringify(mock.reply));return;
+     }
+     const result=reply(route,body);res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(result));return;}
    if(route.startsWith('/mode-icon/')||route.startsWith('/companion-icon/')){res.writeHead(200,{'Content-Type':'image/svg+xml'});res.end('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M4 4h24v24H4z" fill="none" stroke="#efbc94"/></svg>');return;}
    const target=path.resolve(web,'.'+decodeURIComponent(route==='/'?'/index.html':route));if(!target.startsWith(web+path.sep))throw Error('Outside fixture');
    const data=route==='/'||route==='/index.html'?page:fs.readFileSync(target);const ext=path.extname(target);
@@ -115,6 +123,10 @@ async function idle(name){
  fs.writeFileSync(path.join(work,'boot.json'),JSON.stringify({errors,unknown:[...unknown],calls},null,2));
  console.log('Boot:',JSON.stringify({errors,unknown:[...unknown]}));
  await check('full production page boots',`typeof PrismGlass!=='undefined'&&startup.finished`);
+ if(process.env.PRISM_STEP3){
+   await require('./prism_quicksetup_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out,configure:mock=>{quickMock=mock}});
+   console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
+ }
  if(process.env.PRISM_PATCH_CAPTURE){
    for(const theme of ['dark','day']){
      await evaluate(`(async()=>{applyTheme('${theme==='dark'?'violet':'daylight'}');await selectTab('gpu');document.querySelector('[data-settings-sub=nvidia]').click()})()`);await delay(400);
@@ -202,6 +214,6 @@ async function idle(name){
  await check('no production browser errors',errors.length===0);
  console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,unknown:[...unknown],errors}));
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{
- fs.writeFileSync(process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
+ fs.writeFileSync(process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
  socket?.close();browser?.kill();server?.close();
 });

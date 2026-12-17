@@ -25,7 +25,7 @@ const side=process.env.HOME_AGENT_SIDE==='t'?'t':'ct';
 code+='const sceneRandom=Math.random;Math.random=()=>'+(side==='ct'?.25:.75)+';\n';
 code+=fs.readFileSync(path.join(root,'cs2cfg/web/assets/home/launcher-scene.js'),'utf8')+'\n';
 code+='Math.random=sceneRandom;\n';
-code+=`const prefsReady=false,startup={finished:false};function moveSegThumb(){};`;
+code+=`const prefsReady=false,startup={finished:false};function moveSegThumb(){};document.querySelector('.app').dataset.uiMode='advanced';`;
 code+=slice('let settingsSub = "nvidia";', '/* ---------------------------------------------------------------------------\n   Sound devices');
 code+='let cloudData=null, whoData={ok:true,accounts:[]}, activeTab="launcher"; function loadCloud(){} function loadFaceit(){} function paintFace(){}';
 code+=fs.readFileSync(path.join(root,'cs2cfg/web/assets/accounts/dock.js'),'utf8')+'\n';

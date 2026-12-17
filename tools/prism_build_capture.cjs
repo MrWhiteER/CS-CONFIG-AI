@@ -65,7 +65,7 @@ const results=[],errors=[],audits=[];let browser,socket,command,traceComplete;
 const delay=ms=>new Promise(r=>setTimeout(r,ms));
 async function evaluate(expression){const r=await command('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.exception?.description||r.exceptionDetails.text);return r.result.value;}
 async function check(name,expression){const ok=await evaluate(expression);results.push({name,ok:!!ok});if(!ok)console.error(await evaluate(`JSON.stringify({tooltip:document.querySelector('#prism-tooltip').outerHTML,focus:document.activeElement.outerHTML.slice(0,400)})`));assert(ok,name);}
-async function shot(name){const r=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(out,name),Buffer.from(r.data,'base64'));}
+async function shot(name){if(process.env.PRISM_NO_CAPTURE)return;const r=await command('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(out,name),Buffer.from(r.data,'base64'));}
 async function navigate(query=''){await command('Page.navigate',{url:pathToFileURL(fixture).href+query});const end=Date.now()+10000;while(Date.now()<end){if(await evaluate('window.prismReady===true'))return;await delay(60)}throw Error('Fixture bootstrap failed: '+errors.join('\n'));}
 (async()=>{
  const chrome=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe';
@@ -185,6 +185,6 @@ async function navigate(query=''){await command('Page.navigate',{url:pathToFileU
  assert(!errors.length,errors.join('\n'));
  console.log(JSON.stringify({checks:results.length,failures:results.filter(r=>!r.ok),audits,screenshots:out}));
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{
- fs.writeFileSync(path.join(out,'step2-shell-checks.json'),JSON.stringify({source:'Production DOM, shell, tab guards, prefs, CS2 and Stats renderers; synthetic API data; live backend not invoked',viewport:[1440,900],deviceScaleFactor:2,checks:results,errors,audits},null,2)+'\n');
+ fs.writeFileSync(path.join(process.env.PRISM_NO_CAPTURE?work:out,process.env.PRISM_NO_CAPTURE?'shell-checks.json':'step2-shell-checks.json'),JSON.stringify({source:'Production DOM, shell, tab guards, prefs, CS2 and Stats renderers; synthetic API data; live backend not invoked',viewport:[1440,900],deviceScaleFactor:2,checks:results,errors,audits},null,2)+'\n');
  socket?.close();browser?.kill();
 });
