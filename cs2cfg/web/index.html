@@ -2743,6 +2743,7 @@
   body[data-hue="files"]     { --g1:#4a3560; --g2:#2a5a7a; --g3:#5a2f72; }
   body[data-hue="scripts"]   { --g1:#6b2a5a; --g2:#3a2f8c; --g3:#4d2f7a; }
   body[data-hue="builder"]   { --g1:#5a2a6b; --g2:#33308c; --g3:#4d2f7a; }
+  body[data-hue="workshop"]  { --g1:#6b3a1f; --g2:#3a2f8c; --g3:#2a1f55; }
   body[data-hue="keyboard"]  { --g1:#6a1f7a; --g2:#3a2f9c; --g3:#2a1f65; }
   body[data-hue="video"]     { --g1:#1f4f8a; --g2:#5b2a7a; --g3:#123049; }
 
@@ -3818,6 +3819,9 @@
     text-shadow: 0 0 8px rgba(255, 120, 190, .8);
   }
   .kb-key.script.off { filter: grayscale(.75) brightness(.75); }
+  /* Keeps its normal job, and a shift script changes it while that is on. */
+  .kb-key.linked { outline: 2px dashed rgba(255, 45, 149, .85); outline-offset: -3px; }
+  .ms-zone.linked .ms-face { stroke: #ff2d95; stroke-width: 1.6; stroke-dasharray: 3 2; }
 
   .kb-key:hover { transform: translateY(calc(var(--u) * -0.06)); }
   .kb-key:active { transform: translateY(calc(var(--u) * 0.05)); }
@@ -5148,10 +5152,11 @@
   .rail .tabs:has([data-tab="keyboard"][aria-selected="true"]) { --nav-index: 5; --nav-break: 12px; }
   .rail .tabs:has([data-tab="scripts"][aria-selected="true"]) { --nav-index: 6; --nav-break: 12px; }
   .rail .tabs:has([data-tab="builder"][aria-selected="true"]) { --nav-index: 7; --nav-break: 12px; }
-  .rail .tabs:has([data-tab="files"][aria-selected="true"]) { --nav-index: 8; --nav-break: 12px; }
-  .rail .tabs:has([data-tab="gpu"][aria-selected="true"]) { --nav-index: 9; --nav-break: 12px; }
-  .rail .tabs:has([data-tab="fix"][aria-selected="true"]) { --nav-index: 10; --nav-break: 12px; }
-  .rail .tabs:has([data-tab="settings"][aria-selected="true"]) { --nav-index: 11; --nav-break: 24px; }
+  .rail .tabs:has([data-tab="workshop"][aria-selected="true"]) { --nav-index: 8; --nav-break: 12px; }
+  .rail .tabs:has([data-tab="files"][aria-selected="true"]) { --nav-index: 9; --nav-break: 12px; }
+  .rail .tabs:has([data-tab="gpu"][aria-selected="true"]) { --nav-index: 10; --nav-break: 12px; }
+  .rail .tabs:has([data-tab="fix"][aria-selected="true"]) { --nav-index: 11; --nav-break: 12px; }
+  .rail .tabs:has([data-tab="settings"][aria-selected="true"]) { --nav-index: 12; --nav-break: 24px; }
   .rail .tabs .tab {
     flex: 0 0 var(--nav-row); height: var(--nav-row); min-height: var(--nav-row);
     box-sizing: border-box; width: 100%; position: relative;
@@ -6012,6 +6017,41 @@
 @media (max-width: 1250px) { .sb-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sb-styles { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .sb-keys { display: flex; flex-direction: column; gap: 10px; }
+#workshop-root { display: grid; gap: 16px; min-width: 0; }
+.ws-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.ws-card { display: flex; flex-direction: column; gap: 12px; }
+.ws-row, .ws-bind { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ws-binds { display: flex; flex-direction: column; gap: 8px; }
+.ws-key { min-width: 96px; }
+.ws-note { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: var(--accent-dim); color: var(--accent); }
+.ws-warn { color: var(--warn, #f0b44c); margin: 0; font-size: 12.5px; }
+.ws-options { display: flex; flex-direction: column; gap: 8px; }
+.ws-options > .ws-toggle { align-self: flex-start; }
+.ws-icon { width: 22px; text-align: center; }
+.ws-profile select { min-width: 180px; }
+.ws-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.ws-map { position: relative; padding: 0; border: 1px solid var(--line, rgba(var(--lift),.12)); border-radius: 14px; overflow: hidden; background: #111; cursor: pointer; aspect-ratio: 16 / 9; color: #fff; }
+.ws-map:hover, .ws-map.on { border-color: var(--accent); transform: translateY(-2px); transition: transform .15s, border-color .15s; }
+.ws-map-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ws-map-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 22px 12px 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: linear-gradient(transparent, rgba(0,0,0,.8)); }
+.ws-map-logo { width: 26px; height: 26px; object-fit: contain; }
+.ws-map-wrap { position: relative; }
+.ws-map-wrap .ws-map { width: 100%; }
+.ws-star { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.ws-star.on { color: #ffcc33; }
+.ws-star:hover { transform: scale(1.12); }
+.ws-search { display: flex; align-items: center; gap: 8px; max-width: 360px; }
+.ws-search input { flex: 1; }
+.ws-head { display: flex; align-items: center; gap: 12px; }
+.ws-picked { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; text-transform: uppercase; }
+.ws-modes { display: flex; flex-wrap: wrap; gap: 12px; }
+.ws-mode-wrap { position: relative; display: inline-flex; }
+.ws-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 150px; min-height: 96px; padding: 12px; border-radius: 14px; border: 1px solid var(--line, rgba(var(--lift),.12)); background: var(--panel, rgba(var(--lift),.04)); color: inherit; cursor: pointer; font-weight: 600; }
+.ws-mode.on, .ws-mode:hover { border-color: var(--accent); background: var(--accent-dim); }
+.ws-mode-icon { font-size: 30px; }
+.ws-mode-del { position: absolute; top: 4px; right: 4px; padding: 2px 6px; }
+.ws-go { align-self: flex-start; font-size: 15px; padding: 10px 26px; }
+.ws-live { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--accent-dim); }
 .sb-mode { text-align: left; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; background: var(--panel-2); color: var(--ink); font: inherit; cursor: pointer; }
 .sb-mode b { display: block; margin-bottom: 2px; }
 .sb-mode small { color: var(--muted); font-size: 12px; line-height: 1.35; display: block; }
@@ -6078,6 +6118,7 @@
 <link rel="stylesheet" href="assets/fixit/toolbox.css">
 <link rel="stylesheet" href="assets/hardware/icons.css">
 <link rel="stylesheet" href="assets/changes/changes.css">
+<link rel="stylesheet" href="assets/brightness/offer.css">
 <script src="assets/hardware/icons.js"></script>
 <script src="assets/fixit/icons.js"></script>
 <script src="assets/prism/icons.js"></script>
@@ -6506,7 +6547,8 @@ const startup = (() => {
         <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></i><span class="tx">CS2 Settings</span></button><button class="tab" data-tab="gpu" role="tab" aria-selected="false" title="Graphics">
         <i class="ic"><span data-hardware-icon="gpu"></span></i><span class="tx">Graphics</span></button><button class="tab" data-tab="keyboard" role="tab" aria-selected="false" title="Controls">
         <i class="ic"><span data-hardware-icon="keyboard"></span></i><span class="tx">Controls</span></button><button class="tab" id="prism-scripts-button" data-tab="scripts" role="tab" aria-selected="false" title="Scripts">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i><span class="tx">Scripts</span></button><button class="tab" data-tab="files" role="tab" aria-selected="false" title="Files">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i><span class="tx">Scripts</span></button><button class="tab" data-tab="workshop" role="tab" aria-selected="false" title="Workshop">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></i><span class="tx">Workshop</span></button><button class="tab" data-tab="files" role="tab" aria-selected="false" title="Files">
         <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V18a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></i><span class="tx">Files</span></button><button class="tab" data-tab="fix" role="tab" aria-selected="false" title="Fix It">
         <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></i><span class="tx">Fix It</span></button></nav>
         <nav class="prism-segments prism-script-tools" id="prism-script-tabs" role="tablist" aria-label="Script tools" hidden><span class="prism-bubble" aria-hidden="true"></span><button id="prism-saved-scripts" type="button" role="tab" data-shell-tab="scripts" aria-selected="false">Saved scripts</button><button class="tab" data-tab="builder" role="tab" aria-selected="false" title="Script Builder">
@@ -6932,6 +6974,17 @@ const startup = (() => {
         <div class="subtabs" id="plug-tabs"></div>
         <div id="plug-out"><span class="sub">Scan a configuration folder first.</span></div>
       </section>
+    </div>
+
+    <div class="tab-panel hidden" data-panel="workshop">
+      <div class="hero">
+        <div class="hero-copy">
+          <div class="eyebrow">Practice</div>
+          <h2>Workshop</h2>
+          <p>One button: a practice map, set up. Your keys come back when you leave.</p>
+        </div>
+      </div>
+      <div id="workshop-root"><span class="sub">Loading…</span></div>
     </div>
 
     <div class="tab-panel hidden" data-panel="builder">
@@ -7513,6 +7566,7 @@ const startup = (() => {
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
+<script src="assets/brightness/offer.js"></script>
 <script>
 const TOKEN = "__CS2CFG_TOKEN__";
 const $ = (id) => document.getElementById(id);
@@ -12238,6 +12292,14 @@ function kbLookup(code, label) {
   return null;
 }
 
+// A key a Script Builder shift script changes (1 while Mouse 5 is held)
+// keeps its own job on the board and says a script is loaded on it.
+function kbLinked(hit) { return hit && hit.script_also && hit.script_also.length ? " linked" : ""; }
+function kbLinkedNote(hit) {
+  return hit && hit.script_also && hit.script_also.length
+    ? " \u2014 " + hit.script_also.map(x => x.text).join("; ") : "";
+}
+
 function kbCap(spec) {
   const [code, rawLabel, , width] = spec.split(":");
   const w = parseFloat(width || "1");
@@ -12250,7 +12312,7 @@ function kbCap(spec) {
     : hit.is_default === false ? "custom"
     : "bound";
   const picked = (pickedKey && pickedKey.code === code ? " picked" : "") +
-    (["NumpadAdd", "NumpadEnter"].includes(code) ? " kb-tall" : "");
+    (["NumpadAdd", "NumpadEnter"].includes(code) ? " kb-tall" : "") + kbLinked(hit);
   // The game and the config disagreeing about a key matters more than what
   // either of them says alone, so it is marked where the key is drawn.
   const odd = hit && hit.agrees === false ? " adrift" : "";
@@ -12258,7 +12320,7 @@ function kbCap(spec) {
   const missingCls = missing ? " kb-missing" : "";
   const note = cls === "custom" ? " \u2014 changed from CS2 default"
     : cls === "bound" && hit.is_default ? " \u2014 same as CS2 default" : "";
-  const title = (hit ? (hit.script || hit.command) : label + (keyData?.baseline_known === false ? " — assignment unknown; game defaults unavailable" : " — free")) + note;
+  const title = (hit ? (hit.script || hit.command) : label + (keyData?.baseline_known === false ? " — assignment unknown; game defaults unavailable" : " — free")) + note + kbLinkedNote(hit);
   const fullTitle = missing
     ? title + " \u2014 CS2 default here is \u201c" + missing.command +
       "\u201d, not set by this profile"
@@ -12280,10 +12342,10 @@ function msZone(code, label, shape, labelAt, extra) {
   const hit = kbLookup(code, label);
   const cls = !hit ? (keyData?.baseline_known === false ? "unknown" : "free") : hit.script ? (hit.enabled ? "script" : "script off")
     : hit.is_default === false ? "custom" : "bound";
-  const picked = pickedKey && pickedKey.code === code ? " picked" : "";
+  const picked = (pickedKey && pickedKey.code === code ? " picked" : "") + kbLinked(hit);
   const odd = hit && hit.agrees === false ? " adrift" : "";
   const missing = kbMissingMap.get(kbBindingFor(code));
-  const title = (hit ? (hit.script || hit.command) : keyData?.baseline_known === false ? "Assignment unknown — game defaults unavailable" : "Free — no assignment") +
+  const title = (hit ? (hit.script || hit.command) : keyData?.baseline_known === false ? "Assignment unknown — game defaults unavailable" : "Free — no assignment") + kbLinkedNote(hit) +
     (missing ? " — CS2 default: " + missing.command + ", not set by this profile" : "");
   return '<g role="button" tabindex="0" class="ms-zone ' + cls + picked + odd +
     (missing ? ' kb-missing' : '') + '" data-kbcode="' + esc(code) +
@@ -12992,6 +13054,10 @@ function kbDetail() {
         esc(hit.script) + ' <span class="plug-kind">' + esc(hit.kind || "") +
         "</span></span></div>"
       : "") +
+    (hit.script_also || []).map(x =>
+      '<div class="row"><span class="k">\u26A1 Script</span><span class="v">' +
+        esc(x.role === "changes" ? x.via + " + " + (hit.label || "") + " \u2192 " + x.name : "\u23F9 " + x.name) +
+        ' <span class="plug-kind">loaded</span></span></div>').join("") +
     (hit.comment
       ? '<div class="row"><span class="k">Note</span><span class="v sub">' +
         esc(hit.comment) + "</span></div>"
@@ -13218,6 +13284,7 @@ async function loadFaceit(opts) {
     if (request !== fcRequest || account !== fcAccount) return;
     if (combined.ok === false) throw Error(combined.error || 'Stats are unavailable.');
     statsData = combined;
+    if (typeof fcLoadRivals === 'function') fcLoadRivals();
     fcData = faceit;
     if (opts && opts.nickname) delete fcSeen.faceit;
     if (faceit.error && !statsData.faceit?.error) statsData.faceit = {...statsData.faceit, error:faceit.error};
@@ -13326,6 +13393,7 @@ function renderStatsTeams(s) {
 }
 function paintStatsHeader(s) {
   const team=s.teams.find(t=>t.players.some(statsIsYou));
+  $('mstat-map').dataset.map=fcMapId(s.map);
   $('mstat-map').onerror=()=>fcMapFallback($('mstat-map'));
   $('mstat-map').src=fcMapAsset(s.map);
   $('mstat-title').textContent=fcMapName(s.map)+'  '+(team?[team.score,...s.teams.filter(t=>t!==team).map(t=>t.score)].join(' : '):s.score||'');
@@ -17935,7 +18003,7 @@ const SB_IDEAS = [
     steps: [{id: "volume", value: 0}]}},
 ];
 const sb = {data: null, spec: {name: "", mode: "press", steps: []}, binding: "", keyLabel: "",
-            target: "", targetLabel: "", view: "explained", checkRevision: 0,
+            target: "", targetLabel: "", view: "explained", checkRevision: 0, weaponKeys: [], cancelLabels: {},
             cat: "weapons", find: "", built: null, key: null, listening: false, confirm: null,
             saving: false, timer: 0};
 
@@ -17948,7 +18016,7 @@ async function sbRefreshSaved() {
 
 function sbOpenSaved(x) {
   const sp = x.spec;
-  sb.spec = {name: sp.name, mode: sp.mode, style: sp.style, keep_own: sp.keep_own,
+  sb.spec = {name: sp.name, mode: sp.mode, style: sp.style, keep_own: sp.keep_own, cancel: (sp.cancel || []).slice(),
     steps: (sp.steps || []).map(s => Object.assign(sbNewStep(s.id), s)),
     release_steps: (sp.release_steps || []).map(s => Object.assign(sbNewStep(s.id), s))};
   if (sp.lines) sb.spec.lines_text = sp.lines.join("\n");
@@ -18087,6 +18155,7 @@ function sbSide() {
     let fix = "";
     if (c.fix === "mode:hold") fix = '<div class="fix"><button class="btn small" data-sb-mode="hold">Switch to While held</button></div>';
     if (c.fix === "mode:press") fix = '<div class="fix"><button class="btn small" data-sb-mode="press">Switch to Press once</button></div>';
+    if (c.fix && c.fix.startsWith("style:")) { const st = c.fix.slice(6); fix = '<div class="fix"><button class="btn small" data-sb-style="' + esc(st) + '">Use ' + esc((SB_STYLES.find(o => o[0] === st) || [st, st])[2]) + '</button></div>'; }
     if (c.fix === "valve") fix = '<div class="fix"><button class="btn small" data-sb-keepmove>Keep only the first one</button></div>';
     return '<div class="sb-chk ' + esc(c.level) + '"><span class="ic">' + (c.level === "ok" ? "&#10003;" : "!") + '</span><div>' + esc(c.text) + fix + '</div></div>';
   }).join("");
@@ -18122,10 +18191,10 @@ function sbRender() {
       SB_MODES.map(m => '<button class="sb-mode" data-sb-mode="' + m[0] + '" aria-pressed="' + (sb.spec.mode === m[0]) + '"><b>' +
         m[1] + '</b><small>' + m[2] + '</small></button>').join("") + '</div>' +
       (sb.spec.mode === "shift" ? '<div class="sb-styles">' +
-        [["next", "Only the next press"], ["hold", "While I hold the shift key"]].map(o =>
-          '<button class="sb-cat" data-sb-style="' + o[0] + '" aria-pressed="' + ((sb.spec.style || "next") === o[0]) + '">' + o[1] + '</button>').join("") +
+        SB_STYLES.map(o =>
+          '<button class="sb-cat" data-sb-style="' + o[0] + '" title="' + esc(o[3]) + '" aria-pressed="' + ((sb.spec.style || "hold") === o[0]) + '">' + o[1] + ' ' + esc(o[2]) + '</button>').join("") +
         '<label class="sb-keep"><input type="checkbox" data-sb-keepown' + (sb.spec.keep_own === false ? "" : " checked") + '> The shift key keeps its own job too</label>' +
-        '</div>' : "") + '</div></div>' +
+        '</div>' + sbCancelRow() : "") + '</div></div>' +
     '<div class="sb-step"><span class="sb-num">3</span><div><h4>' + (sb.spec.mode === "hold" ? "When you press the key" : "What it does, in order") + '</h4><div class="sb-acts">' +
       (sb.spec.steps.length ? sb.spec.steps.map((x, i) => sbStepRow(x, i)).join("") : (sb.spec.mode === "hold" ? '<p class="sb-hint" style="margin:0">Nothing yet.</p>' : "")) +
       (sb.spec.mode === "hold" ? '</div><h4 style="margin-top:14px">When you let go</h4>' +
@@ -18148,6 +18217,30 @@ function sbRender() {
     const again = box.querySelector("[" + keepSel.attr[0] + "]");
     if (again) { again.focus(); try { if (keepSel.pos != null) again.setSelectionRange(keepSel.pos, keepSel.pos); } catch (_) {} }
   }
+}
+
+// The two clean shift modes first; "Once" stays for one-shot jobs such as
+// the bomb drop, and for scripts saved before Hold became the default.
+const SB_STYLES = [
+  ["hold", "\u270B", "Hold", "Other keys change only while you hold the shift key."],
+  ["toggle", "\u{1F501}", "Press again", "Press the shift key once: other keys stay changed until you press it again."],
+  ["next", "1\uFE0F\u20E3", "Once", "Only the next press of the other key does the new thing."],
+];
+
+// "Stop with": keys that switch the shift off again (weapon keys, wheel, Q),
+// so a bomb-drop key never posts in chat after another weapon is picked.
+function sbCancelRow() {
+  const st = sb.spec.style || "hold";
+  if (st === "hold") return "";
+  const list = sb.spec.cancel || [];
+  const names = (sb.built && sb.built.target && sb.built.target.cancel) || [];
+  const label = k => (names.find(n => n.binding === k) || {}).label || sb.cancelLabels[k] || k;
+  const on = sb.listening === "cancel";
+  return '<div class="sb-key" style="flex-wrap:wrap;gap:6px;margin-top:8px"><span class="sub" style="min-width:110px" title="These keys switch it off and give the changed key its own job back.">\u23F9 Stop with</span>' +
+    list.map(k => '<button class="sb-chip" data-sb-uncancel="' + esc(k) + '" title="Remove">' + esc(label(k)) + ' \u2715</button>').join("") +
+    '<button class="sb-kc' + (on ? " listening" : "") + '" data-sb-listen="cancel" title="Add a key">' + (on ? "Press a key\u2026" : "+") + '</button>' +
+    ((sb.weaponKeys || []).length ? '<button class="sb-chip" data-sb-weaponkeys title="Every weapon key, the wheel and Q">\u{1F52B} Weapon keys</button>' : "") +
+    (list.length ? '<button class="sb-chip" data-sb-cancelclear title="Clear">\u2715</button>' : "") + '</div>';
 }
 
 function sbKeyRow(which, title, label, info) {
@@ -18224,7 +18317,8 @@ async function sbCheck() {
   try {
     const r = await api("/api/scriptgen/check", {spec: Object.assign({}, sb.spec, {target: sb.target}), binding: sb.binding});
     if (revision !== sb.checkRevision) return;
-    sb.built = r.built; sb.key = r.key;
+    sb.built = r.built; sb.key = r.key; sb.weaponKeys = r.weapon_keys || [];
+    for (const w of sb.weaponKeys) sb.cancelLabels[w.binding] = w.label;
   } catch (err) {
     if (revision !== sb.checkRevision) return;
     sb.built = {ok: false, checks: [{level: "block", text: String(err && err.message || err)}]};
@@ -18254,6 +18348,10 @@ async function sbSave(force) {
 function sbSetKey(binding) {
   const which = sb.listening;
   sb.listening = false;
+  if (binding && which === "cancel") {
+    sb.spec.cancel = (sb.spec.cancel || []).filter(k => k !== binding).concat([binding]);
+    sbDropEdits(); sbRender(); sbChanged(); return;
+  }
   if (binding && which === "target") { sb.target = binding; sb.targetLabel = ""; }
   else if (binding) { sb.binding = binding; sb.keyLabel = ""; }
   sbRender(); sbCheck().then(() => {
@@ -18306,6 +18404,14 @@ document.addEventListener("click", e => {
   const d = t.dataset;
   if (d.sbListen) { sb.listening = sb.listening === d.sbListen ? false : d.sbListen; sbRender(); return; }
   if (d.sbStyle) { sbDropEdits(); sb.spec.style = d.sbStyle; sbRender(); sbChanged(); return; }
+  if (d.sbUncancel) { sbDropEdits(); sb.spec.cancel = (sb.spec.cancel || []).filter(k => k !== d.sbUncancel); sbRender(); sbChanged(); return; }
+  if (d.sbCancelclear !== undefined) { sbDropEdits(); sb.spec.cancel = []; sbRender(); sbChanged(); return; }
+  if (d.sbWeaponkeys !== undefined) {
+    sbDropEdits();
+    const have = new Set(sb.spec.cancel || []);
+    sb.spec.cancel = (sb.spec.cancel || []).concat(sb.weaponKeys.map(w => w.binding).filter(k => !have.has(k) && k !== sb.binding && k !== sb.target));
+    sbRender(); sbChanged(); return;
+  }
   if (d.sbMode) { sbDropEdits(); sb.spec.mode = d.sbMode; sbRender(); sbChanged(); return; }
   if (d.sbCat) { sb.cat = d.sbCat; sb.find = ""; sbRender(); return; }
   if (d.sbView) { sb.view = d.sbView; sbRender(); return; }
@@ -19113,6 +19219,7 @@ function renderLaunch(s) {
   const busyNow = !!s.active;
   liveStatus = s;
   if (typeof s.game_running === "boolean") gameUp = s.game_running;
+  window.cs2Brightness?.game(s.game_running);
   if (typeof s.overlay_running === "boolean") overlayUp = s.overlay_running;
   if (s.desktop_restored) status(esc(s.desktop_restored));
   paintRunning();
@@ -19191,6 +19298,7 @@ function startGameWatch() {
     try {
       const s = await api("/api/play/status");
       if (typeof s.game_running === "boolean") gameUp = s.game_running;
+      window.cs2Brightness?.game(s.game_running);
       if (typeof s.overlay_running === "boolean") overlayUp = s.overlay_running;
       if (s.desktop_restored) status(esc(s.desktop_restored));
       // While a launch is in flight its own one-second poll owns the card;
@@ -19483,6 +19591,7 @@ $("rescan").addEventListener("click", () => scan(true));
     if (which === "files") return "files";
     if (which === "scripts") return "scripts";
     if (which === "builder") return "builder";
+    if (which === "workshop") return "workshop";
     if (which === "keyboard") return "keyboard";
     if (which !== "cs2") return which === "settings" ? "tools" : "launcher";
     const open = document.querySelector('#cs2-sections .seg-item[aria-selected="true"]');
@@ -19531,6 +19640,7 @@ $("rescan").addEventListener("click", () => scan(true));
 <script src="assets/prism/simple.js"></script>
 <script src="assets/prism/builder.js"></script>
 <script src="/workbench.js"></script>
+<script src="/workshop.js"></script>
 <script>
 // The screen CS2 opens on. Picked by the player, kept per PC.
 function paintScreenPick(pc) {

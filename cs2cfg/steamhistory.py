@@ -148,6 +148,7 @@ class _Tables(HTMLParser):
         elif tag == "tr" and self.row is not None:
             if self.side == "left":
                 self.matches[-1]["left"].extend(c for c in self.row["cells"] if c)
+                self.matches[-1].setdefault("links", []).extend(self.row["links"])
             else:
                 self.matches[-1]["rows"].append(self.row)
             self.row = None
@@ -159,6 +160,23 @@ class _Tables(HTMLParser):
     def handle_data(self, data):
         if self.cell is not None:
             self.cell.append(data)
+
+
+def _account(row: Dict[str, Any]) -> str:
+    """The player's SteamID64, from the scoreboard's mini-profile id or link."""
+    for mini in row["ids"]:
+        if str(mini).isdigit():
+            return str(int(mini) + 76561197960265728)
+    for link in row["links"]:
+        tail = link.rsplit("/profiles/", 1)[-1] if "/profiles/" in link else ""
+        if len(tail) == 17 and tail.isdigit():
+            return tail
+    return ""
+
+
+def _replay_link(links: List[str]) -> str:
+    """Steam's own GOTV replay download, while Valve still keeps it."""
+    return next((l for l in links if l.startswith("http") and ".dem" in l.lower()), "")
 
 
 def _is_me(row: Dict[str, Any], steam64: str, me: str) -> bool:
@@ -191,6 +209,7 @@ def parse(pages: List[str], steam64: str, mode: str, me: str = "") -> List[Dict[
                         "hs_percent": _int(cells[6]), "score": _int(cells[7]),
                         "ping": _int(cells[1]), "team": 0 if score_at < 0 else 1,
                         "avatar": row["avatar"] if row["avatar"].startswith("https://") else "",
+                        "account": _account(row),
                         "you": _is_me(row, steam64, me)})
             mine = next((i for i, pl in enumerate(players) if pl["you"]), -1)
             if not stamp or mine < 0 or score_at < 0:
@@ -213,6 +232,7 @@ def parse(pages: List[str], steam64: str, mode: str, me: str = "") -> List[Dict[
                 "adr": None, "double": None, "triple": None, "quadro": None, "penta": None,
                 "elo": None, "elo_delta": None,
                 "players": players,
+                "replay_url": _replay_link(m.get("links") or []),
             })
     return out
 

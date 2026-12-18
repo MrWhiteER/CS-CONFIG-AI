@@ -4,7 +4,7 @@
   const app = document.querySelector('.app');
   if (!app || !document.getElementById('prism-main-tabs')) return;
   const all = selector => [...document.querySelectorAll(selector)];
-  const advanced = ['cs2', 'gpu', 'keyboard', 'scripts', 'builder', 'files', 'fix'];
+  const advanced = ['cs2', 'gpu', 'keyboard', 'scripts', 'builder', 'workshop', 'files', 'fix'];
   const stats = ['faceit', 'inventory', 'skins'];
   const flights = new WeakMap();
   let mode = 'simple', modeBusy = false, lastStats = 'faceit', lastAdvanced = 'cs2';

@@ -171,6 +171,8 @@ function loadDockSteam() {
     } catch (err) {
       dockSteam = {...dockSteam, state:'error', error:String(err.message||err)};
     }
+    // The Steam window was closed before signing in: stop waiting on it.
+    if (dockSteamWaiting && dockSteam?.signing_in===false && Date.now() > dockSteamWaiting-10*60*1000+5000) dockSteamWaiting = 0;
     if (dockSteamWaiting && Date.now() >= dockSteamWaiting) {
       dockSteamWaiting = 0;
       dockSteamNotice = 'Steam sign-in was not finished · try again';

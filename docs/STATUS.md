@@ -19,6 +19,38 @@
 | Task | State | Next step |
 | --- | --- | --- |
 | Liquid glass concepts - Process step 1 | Concept source committed locally at `4607457`; earlier 21 real-browser PNGs preserved locally. Owner selected Prism. Concept stage is complete. | Step-1 production shell is complete above. No publication; other PC/session sync is unverified. |
+# Script binds and shift modes (Claude, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Fix script binds and modifier modes | Shift scripts: Hold (default) / Press again / Once. Scripts sharing one shift key must use Hold or Press again, same mode (fixes 1 still throwing after Mouse 5 let go). "Stop with" keys (Weapon keys button: slots, wheel, Q) switch a shift off, so the bomb key on G goes back to a plain drop. Keys a shift script changes show "Script loaded" on Keyboard/Mouse, script-made binds no longer read as game disagreements, and changing such a key on the Keyboard tab re-saves the script. Local commit on `claude/project-thread-gyokwi` (base 9ddc7d0); patch in project files `shift-modes/`. test_scriptgen 77 + related modules pass (WinDLL shim). | Owner OK to push + open PR; owner remakes Mouse 5 / bomb scripts and tests in game |
+# One app FACEIT key for all users (Claude, 2026-12-11)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| [Use one app FACEIT key for all users](https://claude.ai/code/project/chan_01S1mAPtVizNxTz61AqYTGvs?thread=cmsg_01S1mAPtVizNxTz61AqYTGvsHX5tR6M9tEZueWzVyaBFDT) | Worker route `/faceit/players/{id}/history` reads FACEIT's Data API with the secret `FACEIT_KEY` (never in the app), caches 1 min, 30 reads/min per caller. App uses it when no own key is saved; hidden profile shows "unhide or add your own key" with the key box; server down/no key falls back to FACEIT's site. Local commit on `claude/project-thread-ngrg26` (base 9ddc7d0, v1.27.12). test_demos pass (1 old DNS-only failure); Worker logic checked with node. Not tried live. | Owner makes key, sets Worker secret, deploys Worker; GUPDATE for the app part |
+# Stats: player avatars, check sites, player page (Claude, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Owner rule: every player = Steam avatar + Steam button + check sites + avatar opens page | Lobby rows and Rivals show the Steam avatar (FACEIT: roster avatar + Steam id from FACEIT match roster); Steam + Leetify buttons per row; avatar opens a slide-in player page (games, together/against W-L, tough %, kills, K/D, damage, streak, maps as small banners + logos, every shared game). Every icon shows a plain explanation bubble on hover/focus. Check sites: Steam, Leetify, csstats.gg, csdb.gg, FACEIT finder (steamdb.com), SteamID.uk; links built server-side from a fixed list (encounters.link, /api/stats/open). Same branch; stats browser check 93 pass. | PR 88 open (pushed Dec 12 after GUPDATE); release thread merges; owner check on home PC |
+
+# Stats: opened match + players met before (Claude, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Arrow opens match card; met-before; kill duels | Stats button replaced by an animated arrow; card slides open with the whole lobby inline. Each player: games before, W-L with/against, "tough" %, kills between you (cs2cfg/encounters.py). Replays on this PC are read once (cs2cfg/duels.py, demoparser2): kills each way, damage, openings, trades, clutches, KAST, multi-kills, flash assists, nemesis. Rivals row (met most, toughest, best partners, nemesis). Steam history now keeps each player's Steam account + GOTV replay link; CS2 replay download button. FACEIT scoreboards kept on disk (faceit-boards/). Same branch `claude/project-thread-ngpphw`; patch in project files `match-insights/`. test_encounters, test_steamhistory, test_mapart, stats browser (86) pass; duels checked on a real CS2 demo. Old Steam rows gain accounts on next hourly Steam read. | PR 88 open (pushed Dec 12 after GUPDATE); release thread merges; owner check on home PC |
+
+# Stats map banners (Claude, 2026-12-11)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Loading-screen map banners in Stats | Stats cards used the bundled drawn art, never CS2's pictures. Now each match card (and the scoreboard) opens with the map's own loading-screen picture (CS2 `screenshots/720p`, same shot the loading screen shows at 1080p) as a wide banner fading into the card, big plain map name on it. No CS2 on the PC: picture downloaded once from the community set github.com/ghostcap-gaming/cs2-map-images (owner's pick, Dec 12; PNG/JPEG/WebP; kept on that PC), then MurkyYT/cs2-map-icons loading shots, then drawn art, then plain card. Map logo badge beside each name: CS2's own map_icon SVG, else MurkyYT/cs2-map-icons PNG (owner's pick). No Valve art shipped. Local commit on `claude/project-thread-ngpphw` (base 9ddc7d0, v1.27.12); patch in project files `map-banners/`. test_mapart, test_maps, test_scoreboard_web, test_stats_web (WinDLL shim), stats browser check (82) pass. Real pictures not seen yet (no CS2 in cloud). | PR 88 open (pushed Dec 12 after GUPDATE); release thread merges; owner check on home PC |
+# Workshop training area (Claude, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Add Workshop training area | Dec 12 v5: ⭐ star maps (kept on top in star order, saved) + 🔍 search box over the map cards. test_workshop 27 pass. v4: map cards now use github.com/MurkyYT/cs2-map-icons (owner's pick): every bomb/hostage map in the game with its loading-screen picture + icon, list read at run time and kept a day; offline falls back to CS2's picture, then drawn art. v3: map first (map picture grid from /map-art/ + /map-logo/, falls back to drawn art), then mode tiles: Utility, 5v5, or the player's own uploaded .vcfg modes (checked: no map/exec/quit etc.; keys, settings, aliases put back on leaving), then that mode's settings and Go. test_workshop 24 pass. Earlier update: each mode links a Controls keyboard+mouse profile (auto-linked by name, ➕ new, ✏️ opens Controls); the profile is the session keyboard, so Controls edits show up next session; Script Builder keys stay on their scripts; profile keys/settings put back on leaving. 16 game settings (8 per mode: grenades, paths, hits, buy, respawn, bots, round length; bot level, side, rounds, overtime, money, freeze, warmup, team damage). test_workshop 20 pass. Before: New Workshop tab: one Go button for Utility training (infinite grenades, grenade paths, buy anywhere, respawn, no bots) or 5v5 vs bots (MR12, 4 bot levels) on a picked map. Per-mode key swaps (default Mouse 5 = talk + throw last grenade again) only while on that map; put back on leave/quit/crash through map configs (new app-made setups, let-go lines first). Script Builder keys: paused and returned; a key a shift script rewires is refused unless its shift key is swapped too. CS2 closed: normal Play with +map/+exec. CS2 open in menu: apply key loads the map. Also fixes the screen picker/new-PC script that never ran (inline code in a src script tag). Pushed `claude/project-thread-yo4fi6` on owner GUPDATE (Dec 12), PR 89 open (not merged, no release). test_workshop 14 pass; related modules no new failures (WinDLL shim). Not run in CS2 yet. | Owner GUPDATE to push and open the PR; in-game check on home PC |
 
 # New PC and its screens (Claude, 2026-12-11)
 
@@ -36,7 +68,7 @@
 
 | Task | State | Next step |
 | --- | --- | --- |
-| Fix empty Stats page and FACEIT 403 | FACEIT match list 403: now sends FACEIT's own site headers and retries on api.faceit.com; plain message if still refused. Profile name/ELO now kept when only the match list fails (was blank "FACEIT player"). "Restart CS2" hint now only shows until CS2 has actually sent the feed. Local commit on `claude/project-thread-w8ecc1` (base fafe58d, v1.27.9); patch in project files `stats-403/`. test_demos (1 old DNS-only failure) + test_stats_web (WinDLL shim) pass. FACEIT not reachable from cloud, so the 403 fix is unverified live. | Owner GUPDATE; owner check on home PC |
+| Fix empty Stats page and FACEIT 403 | FACEIT match list 403: now sends FACEIT's own site headers and retries on api.faceit.com; plain message if still refused. Profile name/ELO now kept when only the match list fails (was blank "FACEIT player"). "Restart CS2" hint now only shows until CS2 has actually sent the feed. Local commit on `claude/project-thread-w8ecc1` (base fafe58d, v1.27.9); patch in project files `stats-403/`. test_demos (1 old DNS-only failure) + test_stats_web (WinDLL shim) pass. FACEIT not reachable from cloud, so the 403 fix is unverified live. | PR 88 open (pushed Dec 12 after GUPDATE); release thread merges; owner check on home PC |
 
 # Overlay liquid glass + neon (Codex, 2026-12-09)
 

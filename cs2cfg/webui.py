@@ -624,7 +624,7 @@ def _revert(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "stamp": target.stamp, "lines": backup.restore(target)}
 
 
-def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+def _play(state: State, body: Dict[str, Any], workshop_args: str = "") -> Dict[str, Any]:
     # First thing, before anything is written or any mode is switched. The
     # launcher refuses this too, but by then a display mode may already have
     # been changed for a launch that cannot happen.
@@ -700,6 +700,9 @@ def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
             return {"ok": False, "error": f"there is no demo called {watch!r}"}
         extra = "+" + demos.play_command(watch).replace('"', "")
 
+    if workshop_args and not watch:
+        extra = workshop_args
+
     # Anything Watch left behind, cleared before this launch rather than
     # after the last one: the game had to still be able to use it.
     _settle_demo(state, bool(watch))
@@ -730,6 +733,16 @@ def _play(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
             companions_before.append({"name": "TeamSpeak server", "url": apps.join_url(ts_server)})
         except ValueError:
             pass  # Invalid old preferences must never prevent CS2 starting.
+
+    # The brightness this session starts from, so a change made in the
+    # game's menu can be offered for saving afterwards. Never stops a launch.
+    try:
+        from . import brightness
+
+        brightness.remember_launch(user.account_id, user.video_cfg.parent,
+                                   _brightness_scan(state, user.account_id))
+    except Exception:
+        pass
 
     state.launch = LaunchSession(user, width, height, refresh, stretch_mode,
                                  patch_video=bool(body.get("patch_video", True)),
@@ -1625,6 +1638,10 @@ def _adopt_game_values(state: State, result, game_values: Dict[str, str],
     adopted: List[Dict[str, str]] = []
     session = backup.BackupSession(note="picked up CS2 menu changes")
     for name, value, definition in cfgscan.game_overrides(result, game_values, game_mtime):
+        if name.lower() == "r_fullscreen_gamma":
+            # Brightness is only ever saved when the player says yes to the
+            # offer (see brightness.py), never picked up silently.
+            continue
         try:
             target, text = cfgscan.write_setting(result, name, value,
                                                  definition.file, definition.line)
@@ -3163,6 +3180,7 @@ def _cfg_keys(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         live_binds = found["binds"]
         differences = found["differences"]
         written = found["written"]
+        app_pairs, app_aliases = None, None
         for key, command in live_binds.items():
             same = canon.get(key) or ([key] if key in bound else [])
             if same:
@@ -3171,7 +3189,20 @@ def _cfg_keys(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                     entry["live"] = command
                     entry["agrees"] = livecfg._same_command(
                         command, entry["command"])
+                    if not entry["agrees"]:
+                        # A script moved the key on purpose (a shift key was
+                        # held when CS2 saved): the config's own work, not a
+                        # disagreement.
+                        if app_pairs is None:
+                            app_pairs, app_aliases = _app_bind_sets(result)
+                        if _is_app_bind(key, command, app_pairs, app_aliases):
+                            entry["agrees"] = True
+                            entry["script_moved"] = command
             else:
+                if app_pairs is None:
+                    app_pairs, app_aliases = _app_bind_sets(result)
+                if _is_app_bind(key, command, app_pairs, app_aliases):
+                    continue    # left on the key by a script, not a real bind
                 # Bound in the game and nowhere in the collection. Shown, or
                 # the board would call a key free that is not.
                 bound[key] = {
@@ -3210,6 +3241,8 @@ def _cfg_keys(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
             if stock:
                 entry["is_default"] = livecfg._same_command(entry["command"], stock)
 
+    _mark_script_keys(result, bound)
+
     # The lights on the desk follow this board. Never fatal to the board.
     try:
         state.rgb.update(bound)
@@ -3225,6 +3258,55 @@ def _cfg_keys(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                  "written": written, "differences": differences,
                  "why": live_why},
     }
+
+
+def _is_app_bind(key: str, command: str, pairs: set, aliases: set) -> bool:
+    from . import history
+
+    cmd = history._norm_cmd(command)
+    head = cmd.split(" ")[0] if cmd else ""
+    return (key, cmd) in pairs or bool(head and head in aliases)
+
+
+def _mark_script_keys(result, bound: Dict[str, Any]) -> None:
+    """Keys a Script Builder shift script changes while it is on (1, 2, 3
+    while Mouse 5 is held) keep their normal job on the board, with a note
+    that a script is loaded on them, so they never read as a clash."""
+    from . import cfgscan, keys, scriptgen
+
+    try:
+        specs = [s for s in scriptgen.all_specs(result) if s.get("mode") == "shift"]
+    except Exception:
+        return
+    if not specs:
+        return
+    live = _live_binds(result)
+    by_phys: Dict[str, str] = {}
+    for name in bound:
+        by_phys.setdefault(cfgscan.physical_key(name), name)
+    style_word = {"hold": "hold", "toggle": "press", "next": "press"}
+    for spec in specs:
+        alias = str(spec.get("alias") or "")
+        on = _made_keys(live, alias, result)
+        if alias and not on:
+            continue    # switched off or not on any key
+        via = keys.label(on[0].key) if on else keys.label(str(spec.get("binding") or ""))
+        word = style_word.get(str(spec.get("style") or "next"), "press")
+        roles = [(str(spec.get("target") or ""), "changes")]
+        roles += [(str(k), "stops") for k in (spec.get("cancel") or [])]
+        for key, role in roles:
+            if not key:
+                continue
+            phys = cfgscan.physical_key(key)
+            name = by_phys.get(phys)
+            if name is None:
+                continue    # nothing on the key normally: nothing to clash with
+            text = (f"Script loaded: {word} {via}, then this key runs \u201c{spec.get('name')}\u201d"
+                    if role == "changes" else
+                    f"Script loaded: switches \u201c{spec.get('name')}\u201d off")
+            bound[name].setdefault("script_also", []).append(
+                {"name": str(spec.get("name") or ""), "via": via, "role": role,
+                 "style": str(spec.get("style") or "next"), "text": text})
 
 
 def _not_bindable(code: str) -> str:
@@ -3915,6 +3997,43 @@ def _scriptgen_now(result, spec: Dict[str, Any], binding: str) -> None:
         if key:
             held = live.get(cfgscan.physical_key(key))
             spec[name] = (held.body or "").strip().strip(chr(34)) if held is not None else ""
+    if spec.get("cancel"):
+        now = {}
+        for key in list(spec.get("cancel") or [])[:32]:
+            key = str(key or "")
+            held = live.get(cfgscan.physical_key(key)) if key else None
+            if held is not None:
+                now[key] = (held.body or "").strip().strip(chr(34))
+            elif key:
+                now[key] = ""
+        spec["cancel_now"] = now
+
+
+_WEAPON_HEAD = re.compile(r"^(slot\d+|lastinv|invprev|invnext|use\s+weapon_\w+)$", re.I)
+
+
+def _scriptgen_weapon_keys(result, skip=()) -> List[Dict[str, str]]:
+    """Every key that picks a weapon (slots, the wheel, Q): the keys that
+    should switch a "next press" shift off, so the bomb key goes back to a
+    plain drop when another weapon is picked."""
+    from . import cfgscan, keys, scriptgen
+
+    if result is None:
+        return []
+    skipped = {cfgscan.physical_key(k) for k in skip if k}
+    out = []
+    for phys, held in _live_binds(result).items():
+        body = (held.body or "").strip().strip(chr(34))
+        # A key already running a builder script counts by its own job.
+        found = scriptgen._own_block(result, scriptgen._head(body)) if body else None
+        if found is not None:
+            body = str(found["spec"].get("key_before") or "")
+        parts = [p.strip() for p in body.split(";") if p.strip()]
+        if not parts or phys in skipped or not any(_WEAPON_HEAD.match(p) for p in parts):
+            continue
+        out.append({"binding": held.key, "label": keys.label(held.key)})
+    order = lambda k: (0 if k["binding"].startswith("scancode") else 1, int(re.sub(r"\D", "", k["binding"]) or 0), k["binding"])
+    return sorted(out, key=order)
 
 
 def _scriptgen_check(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -3937,7 +4056,10 @@ def _scriptgen_check(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         key["free"] = True
     preview = built.as_dict()
     preview["file_text"] = "\n".join(scriptgen.block_lines(built, key["label"])) if built.lines else ""
-    return {"ok": True, "built": preview, "key": key, "folder": result is not None}
+    weapon = (_scriptgen_weapon_keys(result, (binding, str(spec.get("target") or "")))
+              if spec.get("mode") == "shift" else [])
+    return {"ok": True, "built": preview, "key": key, "folder": result is not None,
+            "weapon_keys": weapon}
 
 
 def _scriptgen_saved(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
@@ -4249,6 +4371,41 @@ def _scriptgen_rekey(state: State, spec: Dict[str, Any], enable: bool) -> Option
     else:
         _cfg_bind(state, {"binding": binding, "unbind": True})
     return {"key": binding, "command": back, "label": keys.label(binding)}
+
+
+def _cfg_bind_user(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """A key changed on the Keyboard/Mouse tab. Shift scripts that give that
+    key back (its normal job after Mouse 5 is let go) are saved again, so
+    they give back the new job and never put the old one back over it."""
+    from . import cfgscan, keys, scriptgen
+
+    answer = _cfg_bind(state, body)
+    if not answer.get("ok"):
+        return answer
+    binding = str(body.get("binding") or "").strip()
+    if not binding and body.get("code"):
+        binding = keys.from_code(str(body["code"])) or ""
+    result = getattr(state, "cfg_scan", None)
+    if not binding or result is None:
+        return answer
+    phys = cfgscan.physical_key(binding)
+    redone = []
+    for spec in scriptgen.all_specs(result):
+        if spec.get("mode") != "shift" or spec.get("lines"):
+            continue    # hand-edited lines are the player's own
+        touched = [str(spec.get("target") or "")] + [str(k) for k in spec.get("cancel") or []]
+        if not any(k and cfgscan.physical_key(k) == phys for k in touched):
+            continue
+        try:
+            done = _scriptgen_save(state, {"spec": dict(spec), "binding": spec.get("binding") or "",
+                                           "force": True, "no_bind": True})
+        except Exception:
+            continue
+        if done.get("ok"):
+            redone.append(str(spec.get("name") or ""))
+    if redone:
+        answer = dict(answer, scripts_updated=redone)
+    return answer
 
 
 def _scriptgen_save(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -4571,6 +4728,15 @@ def _without_app_binds(payload: Dict[str, Any]) -> Dict[str, Any]:
     result = getattr(state, "cfg_scan", None) if state is not None else None
     if result is None:
         return payload
+    pairs, aliases = _app_bind_sets(result)
+    return history.drop_app_binds(payload, pairs, aliases)
+
+
+def _app_bind_sets(result):
+    """Every (key, command) the player's own config files can put on a key,
+    binds inside scripts included, and every script name they define."""
+    from . import history
+
     texts = []
     paths = [c.path for c in result.files.values()]
     try:
@@ -4585,8 +4751,7 @@ def _without_app_binds(payload: Dict[str, Any]) -> Dict[str, Any]:
             texts.append(Path(path).read_text(encoding="utf-8", errors="replace"))
         except OSError:
             continue
-    pairs, aliases = history.app_binds(texts)
-    return history.drop_app_binds(payload, pairs, aliases)
+    return history.app_binds(texts)
 
 
 def _ingame_found(account_id: str, payload: Dict[str, Any]) -> None:
@@ -4646,6 +4811,85 @@ def _ingame(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     payload["account"] = user.account_id
     payload["running"] = window.find_game_window("cs2.exe") is not None
     return payload
+
+
+def _brightness_scan(state: State, account: Optional[str]):
+    """The scanned config for brightness, read now if the page never asked.
+
+    The launcher often sits in the tray without its Config tab opened; the
+    folder is remembered per Steam account.
+    """
+    held = getattr(state, "cfg_scan", None)
+    if held is not None:
+        return held
+    from . import cfgscan
+    from .cli import load_prefs
+
+    folder = str(profiles.ui_for(load_prefs(), account).get("cfg_folder") or "")
+    if not folder or not Path(folder).is_dir():
+        return _map_scan(state)
+    try:
+        state.cfg_scan = cfgscan.scan(Path(folder))
+    except Exception:
+        return None
+    return state.cfg_scan
+
+
+def _brightness_user(state: State):
+    state.refresh()
+    return state.user_for(_active_account(state))
+
+
+def _brightness_check(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Asked when the window gets focus and after CS2 closes: is there a
+    brightness changed in the game that the config would put back?"""
+    from . import brightness
+
+    user = _brightness_user(state)
+    running = steam.cs2_running_recent(4.0)
+    found = brightness.check(user.account_id, user.video_cfg.parent,
+                             _brightness_scan(state, user.account_id), running)
+    found["account"] = user.account_id
+    found["running"] = running
+    return found
+
+
+def _brightness_answer(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Save (only on yes) or remember the no, for one offered change."""
+    from . import brightness, cfgscan
+
+    user = _brightness_user(state)
+    key = str(body.get("key") or "")
+    if not body.get("save"):
+        brightness.decline(user.account_id, key)
+        brightness.notify("answered")
+        return {"saved": False}
+
+    result = _brightness_scan(state, user.account_id)
+    running = steam.cs2_running_recent(4.0)
+    found = brightness.check(user.account_id, user.video_cfg.parent, result, running)
+    if found.get("state") != "offer" or found.get("key") != key:
+        return {"ok": False, "error": "the brightness changed again; look again in a moment"}
+    target, config, text = brightness.write(result, found["to"])
+    session = backup.BackupSession(note="kept brightness changed in CS2")
+    session.add(config.path)
+    cfglang.write_config_text(config.path, text, config.document.encoding)
+    brightness.accepted(user.account_id, found["to"])
+    brightness.notify("answered")
+    state.cfg_scan = cfgscan.scan(result.root, result.cfg_root)
+    return {"saved": True, "file": target, "value": found["to"],
+            "percent": found.get("to_pct")}
+
+def brightness_now() -> Dict[str, Any]:
+    """For the desktop window: the brightness offer right now, if any.
+
+    Same answer the page gets from /api/brightness/check, without a request.
+    """
+    state = _APP_STATE.get("state")
+    if state is None:
+        return {"state": "none"}
+    with state.lock:
+        return _brightness_check(state, {})
 
 
 def _ingame_ack(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -5340,7 +5584,8 @@ def _faceit(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
                     "error": str(exc), **cached["data"]}
         # The profile came back even if the match list did not: show the
         # name and ELO rather than a blank "FACEIT player".
-        out = {"ok": False, "linked": True, "error": str(exc), "needs_key": True}
+        out = {"ok": False, "linked": True, "error": str(exc), "needs_key": True,
+               "hidden": isinstance(exc, demos.Hidden)}
         if me:
             out["player"] = me
         return out
@@ -5406,7 +5651,8 @@ def _stats_cfg(state: State) -> None:
     install_finder, port = feed
     state.stats_on = load_prefs().get("ui", {}).get("cs2_stats_record", True) is not False
     try:
-        wanted = state.stats_on or bool(mapconfig.load().get("setups"))
+        held = mapconfig.load()
+        wanted = state.stats_on or bool(held.get("setups") or held.get("app_setups"))
         install = install_finder()
         if not install:
             return
@@ -5434,6 +5680,9 @@ def _stats_receive(state: State, raw: bytes) -> None:
         watch = mapconfig.shared()
         if watch is not None:
             watch.feed(payload)
+            from . import workshop
+
+            workshop.feed(payload, watch)
     except Exception:
         pass                    # a map setup is never worth losing a match over
 
@@ -5516,6 +5765,72 @@ def _map_setups_set(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+def _workshop(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """The Workshop: settings, and the one button that starts a session."""
+    from . import applynow, keys, mapconfig, steam, workshop
+
+    result = _rescan(state) or _map_scan(state)
+    action = str(body.get("action") or "")
+    try:
+        if action == "binds":
+            items = []
+            for item in body.get("binds") or []:
+                if not isinstance(item, dict):
+                    continue
+                code = str(item.get("code") or item.get("key") or "")
+                items.append({"key": keys.from_code(code) or code.lower(),
+                              "action": str(item.get("action") or "")})
+            workshop.set_binds(str(body.get("mode") or ""), items)
+        elif action == "option":
+            workshop.set_option(str(body.get("mode") or ""), str(body.get("option") or ""),
+                                body.get("value"))
+        elif action == "profile":
+            workshop.set_profile(result, str(body.get("mode") or ""), str(body.get("file") or ""))
+        elif action == "star":
+            workshop.set_star(str(body.get("map") or ""), bool(body.get("on")))
+        elif action == "upload":
+            workshop.add_mode(str(body.get("name") or ""), str(body.get("text") or ""))
+        elif action == "remove_mode":
+            workshop.remove_mode(str(body.get("mode") or ""))
+        elif action == "new_profile":
+            # A Controls profile of its own, starting from CS2's default keys
+            # (Edy's rule for new profiles); edited on the Controls tab.
+            mode = str(body.get("mode") or "")
+            held = workshop.load()
+            if not workshop._known(held, mode):
+                raise ValueError("Pick a mode.")
+            name = "Workshop " + workshop.mode_name(held, mode).replace(" against bots", "")
+            made = _cfg_layouts_create(state, {"name": name, "start": "defaults"})
+            if not made.get("ok"):
+                return made
+            result = state.cfg_scan
+            workshop.set_profile(result, mode, made["file"])
+        elif action == "stop":
+            workshop.stop(result)
+            applynow.refresh(result)
+        elif action == "start":
+            running = steam.cs2_running()
+            watch = mapconfig.shared()
+            in_match = bool(running and watch is not None and watch.map_id)
+            if running and watch is not None and watch.map_id and \
+                    watch.map_id == (workshop.load().get("session") or {}).get("map"):
+                return {"ok": False, "error": "You are already on the Workshop map."}
+            _map_capture_baseline(state)
+            out = workshop.start(result, str(body.get("mode") or ""),
+                                 str(body.get("map") or ""), running, in_match)
+            _stats_cfg(state)
+            applynow.refresh(result)
+            if out.get("launch"):
+                launched = _play(state, {}, workshop_args=out["launch"])
+                if not launched.get("ok"):
+                    workshop.stop(result)
+                    applynow.refresh(result)
+                    return launched
+    except ValueError as exc:
+        return {"ok": False, "error": str(exc)}
+    return workshop.summary(result)
+
+
 STEAM_HISTORY_EVERY = 3600   # re-read Steam's history at most hourly
 
 
@@ -5547,7 +5862,7 @@ def _steam_state() -> Dict[str, Any]:
     from . import steamhistory, steamweb
 
     return {"linked": steamweb.linked(), "available": steamweb.available(),
-            **steamhistory.status, "connection": _steam_connected()}
+            "signing_in": steamweb.signing_in, **steamhistory.status, "connection": _steam_connected()}
 
 
 def _cloud_claim_later(state: State, started: Dict[str, Any]) -> None:
@@ -5640,7 +5955,9 @@ def _steam_connect(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     steamweb.mark({"cloud_off": False})
     connection = _steam_connected()
     if getattr(state, "_steam_login", None):
-        return {"ok": True, "waiting": True, **_steam_state()}
+        if steamweb.signing_in:
+            return {"ok": True, "waiting": True, **_steam_state()}
+        state._steam_login = None  # its window was closed: start again
     if cloudconfig.configured() and (not connection["cloud"] or connection["needs_steam"]):
         try:
             started = cloud.begin_login("steam", link=connection["needs_steam"])
@@ -5739,10 +6056,243 @@ def _demo_stats(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
     """
     from . import demos
 
+    from . import encounters
+    from .paths import user_data_dir
+
     try:
-        return {"ok": True, **demos.stats(str(body.get("link") or ""))}
+        board = demos.stats(str(body.get("link") or ""))
     except demos.DemoError as exc:
         return {"ok": False, "error": str(exc)}
+    # Kept so "met before" can count this match again later without FACEIT.
+    encounters.save_board(user_data_dir(), board)
+    return {"ok": True, **board}
+
+
+# ---------------------------------------------------------------------------
+# One match, opened: everyone in it, and every other game you shared with them
+# (cs2cfg.encounters), plus the kill duels a replay on this PC can tell
+# (cs2cfg.duels). Replays are read in the background, once each.
+
+_duel_lock = threading.Lock()
+_duel_state: Dict[str, Any] = {"reading": False, "rosters": {}, "results": {}, "errors": set()}
+_board_state: Dict[str, Any] = {"fetching": False, "tried": set()}
+_replay_jobs: Dict[str, Dict[str, Any]] = {}
+
+
+def _all_matches(state: State) -> Tuple[List[Dict[str, Any]], str, str]:
+    """Every known match (CS2 + FACEIT), my SteamID64 and my FACEIT id."""
+    from . import matchlog
+
+    account = _active_account(state)
+    steam64 = matchlog.account_to_steam64(account) if account else ""
+    cs2 = _stats_store(state).matches(steam64) if steam64 else []
+    cached = (state.faceit or {}).get("data") or {}
+    faceit = list(cached.get("matches") or [])
+    me = str(((cached.get("player") or {}).get("player_id")) or "")
+    rows = [{**m, "source": "cs2"} for m in cs2] + \
+        [{**m, "source": "faceit"} for m in faceit if m.get("source") != "cs2"]
+    return rows, steam64, me
+
+
+def _duels_scan(state: State, steam64: str) -> None:
+    """Read every replay on this PC once (cached on disk) in the background."""
+    from . import demos, duels
+    from .paths import user_data_dir
+
+    folder = _replays(state)
+    on_disk = demos.installed(folder) if folder else []
+    with _duel_lock:
+        todo = [d for d in on_disk if d["path"] not in _duel_state["results"]
+                and d["path"] not in _duel_state["errors"]]
+        if not todo or _duel_state["reading"] or not steam64:
+            return
+        _duel_state["reading"] = True
+
+    def run():
+        try:
+            for d in todo:
+                try:
+                    got = duels.read(Path(d["path"]), steam64, user_data_dir())
+                except (OSError, duels.DuelError):
+                    with _duel_lock:
+                        _duel_state["errors"].add(d["path"])
+                    continue
+                with _duel_lock:
+                    _duel_state["results"][d["path"]] = got
+                    _duel_state["rosters"][d["path"]] = set(got.get("players") or {})
+        finally:
+            with _duel_lock:
+                _duel_state["reading"] = False
+
+    threading.Thread(target=run, name="duels", daemon=True).start()
+
+
+def _boards_warm(rows: List[Dict[str, Any]]) -> None:
+    """Fetch FACEIT scoreboards not kept yet, slowly, so old games count."""
+    from . import demos, encounters
+    from .paths import user_data_dir
+
+    data = user_data_dir()
+    todo = [str(m.get("match_id")) for m in rows if m.get("source") == "faceit"
+            and str(m.get("match_id")) not in _board_state["tried"]
+            and encounters.load_board(data, str(m.get("match_id"))) is None][:30]
+    if not todo or _board_state["fetching"]:
+        return
+    _board_state["fetching"] = True
+
+    def run():
+        try:
+            for found in todo:
+                _board_state["tried"].add(found)
+                try:
+                    encounters.save_board(data, demos.stats(found))
+                except demos.DemoError:
+                    pass
+                time.sleep(1.5)
+        finally:
+            _board_state["fetching"] = False
+
+    threading.Thread(target=run, name="faceit-boards", daemon=True).start()
+
+
+def _match_duels(rows: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    from . import encounters
+
+    with _duel_lock:
+        results = dict(_duel_state["results"])
+        rosters = dict(_duel_state["rosters"])
+    on_disk = [{"name": Path(p).name, "path": p} for p in results]
+    out = {}
+    for m in rows:
+        path = encounters.replay_for(m, on_disk, rosters)
+        if path and results.get(path, {}).get("found_me"):
+            out[f"{m.get('source')}:{m.get('match_id')}"] = results[path]
+    return out
+
+
+def _stats_match(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Everything for one opened match card."""
+    from . import demos, encounters
+    from .paths import user_data_dir
+
+    source = "cs2" if body.get("source") == "cs2" else "faceit"
+    found = str(body.get("match_id") or "")
+    rows, steam64, me = _all_matches(state)
+    match = next((m for m in rows if m["source"] == source and str(m.get("match_id")) == found), None)
+    if match is None:
+        return {"ok": False, "error": "Match not found"}
+    data = user_data_dir()
+    board = None
+    if source == "faceit":
+        board = encounters.load_board(data, found)
+        if board is None:
+            try:
+                board = demos.stats(found)
+            except demos.DemoError as exc:
+                board = {"error": str(exc)}
+        if board.get("teams") and not board.get("faces"):
+            # Avatars and Steam accounts come from FACEIT's match roster.
+            try:
+                faces = {p["player_id"]: p for t in demos.identities(found).get("teams") or []
+                         for p in t.get("players") or []}
+            except demos.DemoError:
+                faces = {}
+            for t in board["teams"]:
+                for p in t.get("players") or []:
+                    face = faces.get(p.get("player_id")) or {}
+                    p.setdefault("avatar", face.get("avatar") or "")
+                    p.setdefault("steam64", face.get("steam64") or "")
+            board["faces"] = bool(faces)
+            encounters.save_board(data, board)
+    _duels_scan(state, steam64)
+    _boards_warm(rows)
+    boards = {str(m.get("match_id")): encounters.load_board(data, str(m.get("match_id")))
+              for m in rows if m["source"] == "faceit"}
+    boards = {k: v for k, v in boards.items() if v}
+    table = encounters.rosters(rows, boards, me)
+    duels = _match_duels(rows)
+    met = encounters.for_match(f"{source}:{found}", table, duels)
+    job = _replay_jobs.get(found)
+    return {"ok": True, "source": source, "match_id": found, "board": board, **met,
+            "replay": {"url": bool(match.get("replay_url")), "has": met["has_replay"],
+                       "job": dict(job) if job else None},
+            "reading": _duel_state["reading"] or _board_state["fetching"]}
+
+
+def _stats_rivals(state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
+    """Across every game: who you meet most, toughest rivals, best partners."""
+    from . import encounters
+    from .paths import user_data_dir
+
+    rows, steam64, me = _all_matches(state)
+    data = user_data_dir()
+    boards = {str(m.get("match_id")): encounters.load_board(data, str(m.get("match_id")))
+              for m in rows if m["source"] == "faceit"}
+    _duels_scan(state, steam64)
+    table = encounters.rosters(rows, {k: v for k, v in boards.items() if v}, me)
+    return {"ok": True, **encounters.rivals(table, _match_duels(rows))}
+
+
+def _stats_player(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """One player's page: every game you shared, by map, duels, check sites."""
+    from . import encounters
+    from .paths import user_data_dir
+
+    key = str(body.get("key") or "")
+    rows, steam64, me = _all_matches(state)
+    data = user_data_dir()
+    boards = {str(m.get("match_id")): encounters.load_board(data, str(m.get("match_id")))
+              for m in rows if m["source"] == "faceit"}
+    table = encounters.rosters(rows, {k: v for k, v in boards.items() if v}, me)
+    out = encounters.profile(key, table, _match_duels(rows))
+    if not out["games"]:
+        return {"ok": False, "error": "No games with this player"}
+    return {"ok": True, **out}
+
+
+def _stats_open(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Open a player's Steam or check-site page in the default browser."""
+    from . import encounters
+
+    url = encounters.link(str(body.get("site") or ""), str(body.get("steam64") or ""),
+                          str(body.get("nickname") or ""))
+    if not url:
+        return {"ok": False, "error": "No page for this player"}
+    return {"ok": _open_in_default_browser(url), "url": url}
+
+
+def _stats_replay(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Download Steam's GOTV replay for one CS2 match, to read its duels."""
+    from . import demos
+
+    found = str(body.get("match_id") or "")
+    rows, steam64, _me = _all_matches(state)
+    match = next((m for m in rows if m["source"] == "cs2" and str(m.get("match_id")) == found), None)
+    url = str((match or {}).get("replay_url") or "")
+    folder = _replays(state)
+    if not match or not url.lower().split("?")[0].endswith((".dem", ".dem.bz2")):
+        return {"ok": False, "error": "No replay for this match"}
+    if folder is None:
+        return {"ok": False, "error": "CS2 not found on this PC"}
+    if (_replay_jobs.get(found) or {}).get("state") == "downloading":
+        return {"ok": True, "job": dict(_replay_jobs[found])}
+    stamp = int(match.get("played_at") or 0)
+    target = Path(folder) / f"steam_{stamp}.dem"
+    job = _replay_jobs[found] = {"state": "downloading", "done": 0, "total": 0, "error": ""}
+
+    def progress(done: int, total: int) -> None:
+        job["done"], job["total"] = done, total
+
+    def run():
+        try:
+            demos.download(url, target, progress=progress)
+            job["state"] = "done"
+            _duels_scan(state, steam64)
+        except demos.DemoError as exc:
+            job["state"], job["error"] = "failed", str(exc)
+
+    threading.Thread(target=run, name="steam-replay", daemon=True).start()
+    return {"ok": True, "job": dict(job)}
 
 
 def _demo_utility(_state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
@@ -7296,14 +7846,14 @@ def _apply_now_follow_game(state: State, running: bool) -> None:
 _CONFIG_WRITERS = {
     _script_delete, _script_restore,
     _apply, _revert, _cfg_save, _cfg_plugin_toggle, _cfg_plugin_bind,
-    _cfg_plugin_set_state, _cfg_bind, _cfg_settings_apply,
+    _cfg_plugin_set_state, _cfg_bind, _cfg_bind_user, _cfg_settings_apply,
     _cfg_apply_script_install, _cfg_layouts_pin, _cfg_layouts_apply,
     _cfg_layouts_default, _cfg_layouts_create, _cfg_layouts_copy,
     _cfg_layouts_delete, _cfg_layouts_remove, _cfg_layouts_import,
     _cfg_layouts_sync_pull, _cfg_starter, _cfg_convert, _cfg_polish_apply,
     _cfg_rename_apply, _goxlr_bind, _profile_use, _scriptgen_save,
     _configs_prepare, _firstrun_finish, _ingame_resolve, _history_answer,
-    _aim_match_apply, _quick_setup,
+    _aim_match_apply, _quick_setup, _brightness_answer,
 }
 
 
@@ -7327,6 +7877,8 @@ def make_handler(state: State):
         "/api/ingame": _ingame,
         "/api/ingame/ack": _ingame_ack,
         "/api/ingame/resolve": _ingame_resolve,
+        "/api/brightness/check": _brightness_check,
+        "/api/brightness/answer": _brightness_answer,
         "/api/history": _history,
         "/api/history/answer": _history_answer,
         "/api/history/later": _history_later,
@@ -7342,7 +7894,7 @@ def make_handler(state: State):
         "/api/cfg/plugin/state": _cfg_plugin_set_state,
         "/api/cfg/keys": _cfg_keys,
         "/api/cfg/key/options": _cfg_key_options,
-        "/api/cfg/bind": _cfg_bind,
+        "/api/cfg/bind": _cfg_bind_user,
         "/api/scriptgen/steps": _scriptgen_steps,
         "/api/scriptgen/check": _scriptgen_check,
         "/api/scriptgen/save": _scriptgen_save,
@@ -7416,6 +7968,11 @@ def make_handler(state: State):
         "/api/faceit/forget": _faceit_forget,
         "/api/stats": _stats,
         "/api/stats/steam": _stats_steam,
+        "/api/stats/match": _stats_match,
+        "/api/stats/rivals": _stats_rivals,
+        "/api/stats/replay": _stats_replay,
+        "/api/stats/player": _stats_player,
+        "/api/stats/open": _stats_open,
         "/api/steam/connect": _steam_connect,
         "/api/match/state": _match_state,
         "/api/match/accept": _match_accept,
@@ -7491,6 +8048,7 @@ def make_handler(state: State):
         "/api/mouse/settings": _mouse_settings,
         "/api/mapsetups": _map_setups,
         "/api/mapsetups/set": _map_setups_set,
+        "/api/workshop": _workshop,
     }
 
     routes_post.update(workbench.ROUTES)
@@ -7561,6 +8119,9 @@ def make_handler(state: State):
             if path == "/workbench.js":
                 self._send_file(WEB_ROOT / "workbench.js")
                 return
+            if path == "/workshop.js":
+                self._send_file(WEB_ROOT / "workshop.js")
+                return
             if path.startswith("/avatar/"):
                 # Steam's cached picture for one account, served as-is.
                 #
@@ -7591,7 +8152,8 @@ def make_handler(state: State):
                 # A map's real loading-screen picture, cut out of the player's
                 # own CS2 files (cs2cfg.mapart). The id is checked against a
                 # plain [a-z0-9_] pattern there, so no path can be asked for.
-                # 404 when CS2 is not here: the page shows its plain card.
+                # No CS2 here: the community picture set (mapart.online_picture);
+                # 404 when neither has it: the page shows its drawn/plain card.
                 from . import mapart
                 from .paths import user_data_dir
 
@@ -7600,13 +8162,38 @@ def make_handler(state: State):
                     dir_vpk = _skins_vpk(state)
                 except Exception:
                     dir_vpk = None
-                art = mapart.picture(dir_vpk, user_data_dir(), wanted)
+                art = mapart.picture(dir_vpk, user_data_dir(), wanted) or \
+                    mapart.online_picture(user_data_dir(), wanted)
                 if art is None:
                     self._send_json({"error": "no picture"}, 404)
                     return
                 data = art.read_bytes()
                 self.send_response(200)
-                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Type", mapart.content_type(data) or "image/png")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "max-age=86400")
+                self.end_headers()
+                self.wfile.write(data)
+                return
+            if path.startswith("/map-logo/"):
+                # A map's logo badge: CS2's own SVG (mapart.logo), else the
+                # community copy (mapart.online_logo); 404 hides it on the page.
+                from . import mapart
+                from .paths import user_data_dir
+
+                wanted = path[len("/map-logo/"):].rsplit(".", 1)[0]
+                try:
+                    dir_vpk = _skins_vpk(state)
+                except Exception:
+                    dir_vpk = None
+                art = mapart.logo(dir_vpk, user_data_dir(), wanted) or \
+                    mapart.online_logo(user_data_dir(), wanted)
+                if art is None:
+                    self._send_json({"error": "no logo"}, 404)
+                    return
+                data = art.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", mapart.content_type(data) or "image/png")
                 self.send_header("Content-Length", str(len(data)))
                 self.send_header("Cache-Control", "max-age=86400")
                 self.end_headers()
@@ -8068,6 +8655,9 @@ def _history_watchers(state: State) -> None:
             watch = mapconfig.shared()
             if watch is not None:
                 watch.game_closed()
+                from . import workshop
+
+                workshop.game_closed(watch.scan())
         except Exception:
             pass
 

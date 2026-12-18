@@ -641,13 +641,102 @@ async function admin(request, env, url) {
   return fail(404, "no such admin route");
 }
 
+// --- FACEIT reads, with the app's one key ------------------------------------
+
+/**
+ * FACEIT's Data API needs a key, and a key in the launcher is a published key
+ * (see the top of this file). So the app's one key lives here as the secret
+ * FACEIT_KEY, and the launcher asks this Worker instead of FACEIT.
+ *
+ * Only two reads are passed on -- a player's match list and a player looked up
+ * by id -- so the key cannot be pointed at anything else. Each answer is cached
+ * for a minute, so a hundred launchers polling the same player cost FACEIT one
+ * request, and every caller is held to FACEIT_PER_MINUTE requests a minute.
+ */
+const FACEIT_API = "https://open.faceit.com/data/v4";
+const FACEIT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const FACEIT_CACHE_SECONDS = 60;
+const FACEIT_PER_MINUTE = 30;
+
+/** The FACEIT URL for an allowed read, or null for anything else. */
+function faceitTarget(path, params) {
+  const player = /^\/faceit\/players\/([^/]+)(\/history)?$/.exec(path);
+  if (!player || !FACEIT_ID.test(player[1])) return null;
+  const id = player[1].toLowerCase();
+  if (!player[2]) return `${FACEIT_API}/players/${id}`;
+  const asked = parseInt(params.get("limit") || "20", 10);
+  const limit = Math.max(1, Math.min(Number.isFinite(asked) ? asked : 20, 50));
+  return `${FACEIT_API}/players/${id}/games/cs2/stats?offset=0&limit=${limit}`;
+}
+
+/** True while this caller is under the per-minute limit. */
+async function faceitAllowed(request, env) {
+  const who = request.headers.get("cf-connecting-ip") || "unknown";
+  if (env.FACEIT_LIMIT) {
+    // Cloudflare's own rate limiter, when wrangler.toml binds one.
+    const { success } = await env.FACEIT_LIMIT.limit({ key: who });
+    return success;
+  }
+  // Fallback: a per-minute counter in the edge cache. Not exact across
+  // locations, but enough to stop one machine from draining the key.
+  const minute = Math.floor(Date.now() / 60000);
+  const slot = new Request(`https://faceit-limit.internal/${encodeURIComponent(who)}/${minute}`);
+  const held = await caches.default.match(slot);
+  const used = held ? parseInt(await held.text(), 10) || 0 : 0;
+  if (used >= FACEIT_PER_MINUTE) return false;
+  await caches.default.put(slot, new Response(String(used + 1), {
+    headers: { "cache-control": "max-age=70" },
+  }));
+  return true;
+}
+
+async function faceit(request, env, url, ctx) {
+  if (request.method !== "GET") return fail(405, "read only");
+  if (!env.FACEIT_KEY) return fail(503, "no app FACEIT key is set on the server");
+  const target = faceitTarget(url.pathname, url.searchParams);
+  if (!target) return fail(404, "no such FACEIT read");
+
+  const cache = caches.default;
+  const cacheKey = new Request(target.replace(FACEIT_API, "https://faceit-cache.internal"));
+  const hit = await cache.match(cacheKey);
+  if (hit) return hit;
+
+  if (!(await faceitAllowed(request, env))) {
+    return json({ ok: false, error: "too many FACEIT reads, try again in a minute" }, 429);
+  }
+
+  const answer = await fetch(target, {
+    headers: { authorization: `Bearer ${env.FACEIT_KEY}`, accept: "application/json" },
+  });
+  if (target.includes("/stats?") && (answer.status === 403 || answer.status === 404)) {
+    // The player exists (the launcher looked them up first) but FACEIT will
+    // not share this: their profile or match history is set to private.
+    return json({ ok: false, hidden: true, error: "this FACEIT profile is hidden" }, 403);
+  }
+  if (!answer.ok) {
+    // 401 means our own key is wrong: the owner's problem, not the caller's.
+    console.error(`FACEIT answered ${answer.status} for ${target}`);
+    return fail(502, `FACEIT answered ${answer.status}`);
+  }
+  const out = new Response(await answer.text(), {
+    status: 200,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": `max-age=${FACEIT_CACHE_SECONDS}`,
+    },
+  });
+  const put = cache.put(cacheKey, out.clone());
+  if (ctx && ctx.waitUntil) ctx.waitUntil(put); else await put;
+  return out;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
 
     try {
-      if (path === "/health") return json({ ok: true, google: Boolean(env.GOOGLE_CLIENT_ID) });
+      if (path === "/health") return json({ ok: true, google: Boolean(env.GOOGLE_CLIENT_ID), faceit: Boolean(env.FACEIT_KEY) });
 
       if (path === "/auth/start" && request.method === "POST") {
         return await startFlow(request, env, url, null);
@@ -662,6 +751,8 @@ export default {
         return await signInWithPassword(request, env);
       }
       if (path.startsWith("/admin/")) return await admin(request, env, url);
+      // Open to every launcher, signed in or not: Stats works without an account.
+      if (path.startsWith("/faceit/")) return await faceit(request, env, url, ctx);
 
       // Everything past here needs a session.
       const user = await whoever(request, env);

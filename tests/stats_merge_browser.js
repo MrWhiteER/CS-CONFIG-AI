@@ -11,7 +11,7 @@ const fixture={ok:true,linked:true,player:{player_id:'p1',nickname:'Edy',avatar:
 const summaries={all:{matches:12,wins:7,win_rate:58,kd:1.17,adr:84.2,hs_percent:47},faceit:{matches:8,wins:5,win_rate:63,kd:1.29,adr:88.6,hs_percent:51},cs2:{matches:4,wins:2,win_rate:50,kd:1.04,adr:75.4,hs_percent:39}};
 // CS2 rows from Steam's history carry the ten-player Tab screen. The first is a
 // recording made on this PC: own line only, and GSI's raw mode id.
-fixture.matches.forEach((m,i)=>{if(m.source!=='cs2')return;m.mode=i===2?'scrimcomp2v2':'Premier';m.map=i===2?'de_dustii':m.map;if(i===2)return;m.players=Array.from({length:10},(_,k)=>({name:k===2?'Edy':'Player '+k,kills:10+k,assists:3,deaths:12,mvps:k%3,hs_percent:40,score:20+k,ping:30+k,team:k<5?0:1,avatar:'',you:k===2}));});
+fixture.matches.forEach((m,i)=>{if(m.source!=='cs2')return;m.mode=i===2?'scrimcomp2v2':'Premier';m.map=i===2?'de_dustii':m.map;if(i===2)return;m.players=Array.from({length:10},(_,k)=>({account:k===1?'76561190000000001':'',name:k===2?'Edy':'Player '+k,kills:10+k,assists:3,deaths:12,mvps:k%3,hs_percent:40,score:20+k,ping:30+k,team:k<5?0:1,avatar:'',you:k===2}));});
 let answer=structuredClone(fixture),recording=true,heard=false,failStats=false,deferStats=null,failProfile=false;
 let disk={ok:true,folder:'C:/CS2/replays',demos:[{name:'faceit_tch-0_demirage.dem',size:184549376,when:1794902400}],picked:'',key:'F9',job:null};
 const scoreboard={match_id:'match-0',map:'de_mirage',score:'13 / 9',rounds:22,played_at:1794902400,mode:'5v5',region:'EU',teams:[{name:'team_Edy',score:13,won:true,players:Array.from({length:5},(_,i)=>({nickname:i?'Player '+i:'Edy',kills:20,deaths:14,assists:6,adr:85.2,kd:1.43,kr:.91,hs_percent:50,mvps:3}))},{name:'Opponents',score:9,won:false,players:Array.from({length:5},(_,i)=>({nickname:'Rival '+i,kills:14,deaths:20,assists:3,adr:70,kd:.7,kr:.64,hs_percent:40,mvps:1}))}]};
@@ -40,6 +40,18 @@ async function api(route,body={}){
     Object.assign(reply.teams[0].players[0],{enemies_flashed:7,utility_damage:0});
     return reply;
   }
+  if(route==='/api/stats/match'){
+    if(body.source==='cs2'){
+      const players={};for(let k=0;k<10;k++)if(k!==2)players[k===1?'s:76561190000000001':'n:player '+k]={name:'Player '+k,teammate:k<5,here:k>=5?{kills:k-4,deaths:1,weapon_by:'ak47'}:null,before:k===1?{games:3,with:2,with_wins:2,against:1,against_wins:0,against_losses:1,tough:72,killed_me:5,i_killed:2}:undefined};
+      return {ok:true,players,has_replay:true,mine:{opening_kills:3,opening_deaths:1,trades:2,clutches:[{vs:2,won:true}],kast:78,adr:91.5,multi:{'2':2,'3':1},flash_assists:1},replay:{url:true,has:true}};
+    }
+    const board=structuredClone(scoreboard);board.teams.forEach((t,i)=>t.players.forEach((p,k)=>p.player_id=i||k?'id-'+i+'-'+k:'me'));
+    const players={};board.teams.forEach((t,i)=>t.players.forEach(p=>{if(p.player_id!=='me')players['f:'+p.player_id]={name:p.nickname,teammate:!i};}));
+    return {ok:true,board,players,has_replay:false,replay:{url:false,has:false}};
+  }
+  if(route==='/api/stats/player')return {ok:true,key:body.key,name:'Player 1',avatar:'',steam64:'76561190000000001',faceit:'',sites:[{site:'steam',name:'Steam'},{site:'leetify',name:'Leetify'},{site:'csstats',name:'csstats.gg'}],games:3,with:2,with_wins:2,against:1,against_wins:0,against_losses:1,tough:72,their_kd:1.1,my_kd:1.3,killed_me:5,i_killed:2,dmg:300,dmg_by:420,duel_games:1,first:1794000000,last:1794902400,streak:{kind:'lost',count:1},maps:[{map:'de_mirage',games:2,wins:2,losses:0},{map:'de_nuke',games:1,wins:0,losses:1}],matches:[{map:'de_nuke',played_at:1794902400,score:'9 / 13',teammate:false,won:false,tied:false,their_kd:1.5,i_killed:2,killed_me:5},{map:'de_mirage',played_at:1794800000,score:'13 / 9',teammate:true,won:true,tied:false,their_kd:1.2}]};
+  if(route==='/api/stats/open')return {ok:true};
+  if(route==='/api/stats/rivals')return {ok:true,met_most:[{key:'s:76561190000000001',name:'Rival 1',games:4}],toughest:[{name:'Rival 2',tough:80}],best_partners:[{name:'Player 1',with:3,with_wins:2}],nemesis:[{name:'Rival 3',killed_me:9}]};
   if(route==='/api/demos/utility')return {ok:true,map:'de_dust2',players:[{name:'Edy',steamid:'76561198000000000',enemies_flashed:4,utility_damage:76}]};
   if(route==='/api/demos/pick'){disk.picked=body.name;return {ok:true};}
   if(route==='/api/demos/waiting')return {waiting:null};
@@ -55,8 +67,8 @@ async function setStatsPreview(name){
   sessionStorage.setItem('stats-source:test',fcSource);
   document.documentElement.dataset.theme=name==='daylight'?'daylight':'violet';
   await loadFaceit();
-  if(name==='cs2')document.querySelector('.fc-match-actions [data-fc-board]').click();
-  if(name!=='cs2')$('mstat-back').classList.add('hidden');
+  if(name==='cs2'){document.querySelector('.fc-arrow').click();await settle();}
+  $('mstat-back').classList.add('hidden');
   document.querySelector('.scroll').scrollTop=0;
   await new Promise(r=>setTimeout(r,750));
 }
@@ -88,28 +100,55 @@ async function runStatsChecks(){
     if(mapPicture.isConnected&&mapPicture.naturalWidth>0)break;
     await settle();
   }
-  check('Stats loads and displays offline art',mapPicture.getAttribute('src')==='assets/maps/de_mirage.webp'&&mapPicture.naturalWidth>0&&mapPicture.clientWidth>0);
-  check('map aliases and unknown maps use the right local assets',fcMapAsset('de_dustii')==='assets/maps/de_dust2.webp'&&fcMapAsset('unknown_workshop_map')===FC_MAP_PLAIN);
-  await Promise.all([FC_MAP_PLAIN,...Object.keys(FC_MAP_NAMES).map(fcMapAsset)].map(async src=>{
+  // No CS2 in this fixture: the loading-screen banner 404s and the drawn art steps in.
+  check('Stats falls back to offline art without CS2',mapPicture.getAttribute('src')==='assets/maps/de_mirage.webp'&&mapPicture.naturalWidth>0&&mapPicture.clientWidth>0);
+  check('map banner sits behind the card as a wide picture',getComputedStyle(mapPicture).position==='absolute'&&mapPicture.clientWidth>mapPicture.closest('.fc-match-toggle').clientWidth*.3);
+  check('map aliases ask CS2 for the loading-screen picture',fcMapAsset('de_dustii')==='/map-art/de_dust2.png'&&fcMapAsset('bad map!')===FC_MAP_PLAIN);
+  await Promise.all([FC_MAP_PLAIN,...Object.keys(FC_MAP_NAMES).map(k=>'assets/maps/'+k+'.webp')].map(async src=>{
     const image=new Image();image.src=src;await image.decode();
   }));
   check('every known map and fallback has decodable bundled art',true);
-  document.querySelector('[data-fc-board]').click();
-  check('CS2 Tab scoreboard opens',!$('mstat-back').classList.contains('hidden')&&document.querySelectorAll('#mstat-teams tbody tr').length===10);
-  check('CS2 scoreboard columns',[...document.querySelectorAll('#mstat-teams thead th')].slice(0,9).map(e=>e.textContent).join('|')==='Player|Ping|K|A|D|MVP|HS%|Score|K/D');
-  check('Premier utility totals start as unavailable',!!$('mstat-utility')&&document.querySelector('[data-stat="enemies_flashed"]').textContent==='—');
-  $('mstat-utility').click();await settle();
-  check('Premier replay applies utility to its player',document.querySelector('.is-you [data-stat="enemies_flashed"]').textContent==='4'&&document.querySelector('.is-you [data-stat="utility_damage"]').textContent==='76');
-  check('CS2 scoreboard marks you',document.querySelectorAll('#mstat-teams tr.is-you').length===1&&$('mstat-teams').textContent.includes('Your team'));
-  check('CS2 scoreboard has no FACEIT parts',!document.querySelector('#mstat-teams .mstat-level')&&!$('mstat-get')&&!$('mstat-body').textContent.includes('FACEIT'));
-  check('CS2 scoreboard plain header',!/\b(de|cs)_|scrimcomp/.test($('mstat-title').textContent+$('mstat-when').textContent));
+  check('Stats button replaced by an arrow',!document.querySelector('.fc-match-actions .btn')&&!!document.querySelector('.fc-match-actions .fc-arrow svg'));
+  check('rivals cards show',$('fc-rivals').querySelectorAll('.fc-rival').length===4&&$('fc-rivals').textContent.includes('Rival 3'));
+  const cs2Card=[...document.querySelectorAll('.fc-match')].find(c=>c.querySelector('.fc-match-source').textContent.includes('CS2')&&!c.textContent.includes('Dust'));
+  cs2Card.querySelector('.fc-arrow').click();await settle();await settle();
+  check('arrow slides the card open',cs2Card.classList.contains('open')&&!cs2Card.querySelector('.fc-match-detail').hidden&&cs2Card.querySelector('.fc-arrow').getAttribute('aria-expanded')==='true');
+  check('whole lobby inline',cs2Card.querySelectorAll('.fc-team tbody tr').length===10&&cs2Card.querySelectorAll('.fc-team tr.is-you').length===1);
+  check('met before chips',cs2Card.querySelector('.fc-met .fc-chip')&&cs2Card.textContent.includes('3×')&&!!cs2Card.querySelector('.fc-tough.hard'));
+  check('first meeting marked new',cs2Card.querySelectorAll('.fc-new').length===8);
+  check('duels from the replay',cs2Card.querySelectorAll('.fc-duel .fc-chip').length===5);
+  check('match extras tiles',cs2Card.querySelectorAll('.fc-mine-tile').length===7&&cs2Card.textContent.includes('Clutches'));
+  check('opened match plain names',!/\b(de|cs)_|scrimcomp|undefined|NaN/.test(cs2Card.querySelector('.fc-live').textContent));
+  check('players get avatars and check buttons',[...cs2Card.querySelectorAll('.fc-team tbody tr:not(.is-you)')].every(r=>r.querySelector('button.fc-face')));
+  check('Steam and Leetify buttons for a Steam player',cs2Card.querySelectorAll('.fc-links [data-fc-open="steam"]').length===1&&cs2Card.querySelectorAll('.fc-links [data-fc-open="leetify"]').length===1);
+  const face=document.querySelector('#fc-rivals [data-fc-player]');face.click();await settle();await settle();
+  const tipped=cs2Card.querySelector('.fc-mine-tile');tipped.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
+  check('icons explain themselves on hover',document.querySelector('.fc-tip.show')?.textContent.includes('First kill of a round'));
+  check('every icon tile and site button has an explanation',[...document.querySelectorAll('[data-panel="faceit"] .fc-mine-tile, [data-panel="faceit"] .fc-site, [data-panel="faceit"] .fc-arrow, [data-panel="faceit"] .fc-face')].every(e=>e.dataset.tip||e.title));
+  check('player page slides in',$('fc-player-page').classList.contains('open')&&$('fc-player-page').querySelectorAll('.fc-pmap').length===2&&$('fc-player-page').querySelectorAll('.fc-pgames li').length===2);
+  check('player page check sites',$('fc-player-page').querySelectorAll('.fc-psites [data-fc-open]').length===3&&$('fc-player-page').textContent.includes('Leetify'));
+  const playerMaps=[...$('fc-player-page').querySelectorAll('.fc-pmap')];
+  const playerArt=playerMaps.flatMap(map=>[...map.querySelectorAll('.fc-pmap-art,.fc-map-logo')]);
+  for(const image of playerArt)image.loading='eager';
+  for(let tries=0;tries<20&&playerArt.some(image=>!image.naturalWidth);tries++)await settle();
+  check('player page map banners and logos',playerMaps.every(map=>
+    map.querySelector('.fc-pmap-art')?.naturalWidth>0&&map.querySelector('.fc-map-logo')?.naturalWidth>0));
+  $('fc-player-page').querySelector('[data-fc-open="leetify"]').click();await settle();
+  check('check site opens through the app',calls.some(c=>c.route==='/api/stats/open'&&c.body.site==='leetify'&&c.body.steam64==='76561190000000001'));
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+  for(let t=0;t<40&&!$('fc-player-page').hidden;t++)await settle();
+  check('player page closes on Escape',$('fc-player-page').hidden);
+  cs2Card.querySelector('.fc-arrow').click();
+  for(let t=0;t<40&&!cs2Card.querySelector('.fc-match-detail').hidden;t++)await settle();
+  check('arrow closes the card',!cs2Card.classList.contains('open')&&cs2Card.querySelector('.fc-match-detail').hidden);
   $('mstat-back').classList.add('hidden');statsShown=null;
   check('draw has D',document.querySelectorAll('.fc-match')[5].querySelector('.fc-result').textContent==='D');
-  document.querySelector('[data-fc-expand]').click();await loadFaceit();
+  document.querySelector('[data-fc-expand]').click();await settle();await loadFaceit();
   check('expanded row survives refresh',!$('fc-detail-0').hidden);
+  check('FACEIT lobby inline',$('fc-detail-0').querySelectorAll('.fc-team tbody tr').length===10);
   document.querySelector('[data-fc-metric="adr"]').click();
   check('trend switch uses combined list',$('fc-trend-plot').querySelector('svg').getAttribute('aria-label').startsWith('ADR over 12'));
-  document.querySelector('[data-match]').click();await settle();
+  $('fc-detail-0').querySelector('[data-match]').click();await settle();
   check('FACEIT scoreboard preserved',!$('mstat-back').classList.contains('hidden')&&document.querySelectorAll('.mstat-grid tbody tr').length===10&&calls.some(c=>c.route==='/api/demos/stats'));
   check('FACEIT utility includes a recorded zero',document.querySelector('[data-stat="enemies_flashed"]').textContent==='7'&&document.querySelector('[data-stat="utility_damage"]').textContent==='0');
   hideStats();

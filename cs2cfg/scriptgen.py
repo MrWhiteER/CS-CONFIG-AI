@@ -37,9 +37,16 @@ from typing import Any, Dict, List, Optional, Tuple
 MARK = "// Made with Script Builder: "
 
 MODES = ("press", "hold", "toggle", "shift")
-# How a shift key works: "next" = press it, and only the next press of the
-# other key does the new thing; "hold" = while it is held down.
-SHIFT_STYLES = ("next", "hold")
+# How a shift key works: "hold" = the other key changes only while the shift
+# key is held down; "toggle" = press the shift key once and the other key stays
+# changed until the shift key is pressed again; "next" = only the next press of
+# the other key does the new thing. Scripts saved before "hold" became the
+# default carry their style in their spec, so they keep working as they were.
+SHIFT_STYLES = ("hold", "toggle", "next")
+# Styles where other keys can switch the shift off again ("Stop with"): the
+# bomb-drop key goes back to a plain drop the moment another weapon is picked.
+CANCEL_STYLES = ("toggle", "next")
+MAX_CANCEL = 16
 
 # Movement and attack actions, without their sign. CS2 runs at most one of
 # these from one key since the August 2024 update. "speed" is the old name of
@@ -378,6 +385,95 @@ def _own_block(scan, alias: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+def all_specs(scan) -> List[Dict[str, Any]]:
+    """Every script the builder has saved in the collection."""
+    out: List[Dict[str, Any]] = []
+    if scan is None:
+        return out
+    for config in scan.files.values():
+        try:
+            text = config.path.read_bytes().decode(
+                config.document.encoding, errors="replace")
+        except OSError:
+            continue
+        if MARK not in text:
+            continue
+        out.extend(dict(found["spec"]) for found in own_blocks(text))
+    return out
+
+
+def _head(body: str) -> str:
+    return (body or "").strip().strip('"').lstrip("+-").split(";")[0].strip().lower()
+
+
+def _key_mates(scan, alias: str, binding: str, key_before: str) -> List[Dict[str, Any]]:
+    """The other shift scripts sharing this shift key: the ones this one runs
+    below itself, and the ones built on top of it."""
+    specs = [s for s in all_specs(scan)
+             if s.get("mode") == "shift" and s.get("binding") == binding
+             and s.get("alias") and s.get("alias") != alias]
+    by_alias = {s["alias"]: s for s in specs}
+    mates: Dict[str, Dict[str, Any]] = {}
+    # Down the chain: this script runs key_before, which may be another one.
+    body, seen = key_before, set()
+    while body:
+        head = _head(body)
+        if head in seen or head not in by_alias:
+            break
+        seen.add(head)
+        mates[head] = by_alias[head]
+        body = str(by_alias[head].get("key_before") or "")
+    # Up the chain: scripts whose own job is this one (or one above it).
+    grew = True
+    tops = {alias}
+    while grew:
+        grew = False
+        for s in specs:
+            if s["alias"] not in mates and _head(str(s.get("key_before") or "")) in tops:
+                mates[s["alias"]] = s
+                tops.add(s["alias"])
+                grew = True
+    return list(mates.values())
+
+
+def _give_back(key: str, normal: str, spare: str) -> Tuple[str, List[str], str, bool]:
+    """How to put a key back on its normal job from inside an alias.
+
+    Returns (command, extra alias lines, let-go command, ok). A held action
+    (+x) is let go before the key is rebound: CS2 runs the let-go half of
+    whatever the key holds when it is let go, so a press would stay on.
+    """
+    if not normal:
+        return f"unbind {key}", [], "", True
+    if re.fullmatch(r"[^\s\";]+", normal):
+        let_go = "-" + normal[1:] if normal.startswith("+") and len(normal) > 1 else ""
+        return f"bind {key} {normal}", [], let_go, True
+    if '"' not in normal and not re.search(r"(^|;)\s*[+-]", normal):
+        # Several commands: kept in an alias of its own, because a bind inside
+        # an alias cannot hold a second pair of quotes.
+        return f"bind {key} {spare}", [f'alias "{spare}" "{normal}"'], "", True
+    return "", [], "", False
+
+
+def _chunks(name: str, commands: List[str]) -> Tuple[str, List[str]]:
+    """Commands spread over as many aliases as it takes to keep every line
+    short; returns what to run and the alias lines."""
+    if not commands:
+        return "", []
+    groups: List[List[str]] = [[]]
+    for command in commands:
+        trial = groups[-1] + [command]
+        if groups[-1] and len(f'alias "{name}99" "{"; ".join(trial)}"') > MAX_LINE:
+            groups.append([command])
+        else:
+            groups[-1] = trial
+    if len(groups) == 1:
+        return name, [f'alias "{name}" "{"; ".join(groups[0])}"']
+    names = [f"{name}{i}" for i in range(len(groups))]
+    lines = [f'alias "{n}" "{"; ".join(g)}"' for n, g in zip(names, groups)]
+    return name, lines + [f'alias "{name}" "{"; ".join(names)}"']
+
+
 def own_blocks(text: str) -> List[Dict[str, Any]]:
     """The builder's scripts in one file: spec plus the lines they span."""
     lines = text.splitlines()
@@ -598,7 +694,7 @@ def build(spec: Dict[str, Any], scan=None, key_label: str = "") -> Built:
         if scan is not None:
             for candidate in (alias, "+" + alias, "-" + alias, alias + "_on", alias + "_off",
                               alias + "_do", alias + "_arm", alias + "_normal",
-                              alias + "_next", alias + "_own"):
+                              alias + "_next", alias + "_own", alias + "_back"):
                 if scan.effective_alias(candidate) is not None:
                     users.append(candidate)
         if own is not None:
@@ -631,7 +727,7 @@ def build(spec: Dict[str, Any], scan=None, key_label: str = "") -> Built:
 
     # The shift key's second key, and how to give that key its own job back.
     target = str(spec.get("target") or "").strip() if mode == "shift" else ""
-    style = spec.get("style") if spec.get("style") in SHIFT_STYLES else "next"
+    style = spec.get("style") if spec.get("style") in SHIFT_STYLES else "hold"
     restore = ""
     let_go = ""
     normal_lines: List[str] = []
@@ -677,7 +773,7 @@ def build(spec: Dict[str, Any], scan=None, key_label: str = "") -> Built:
             if restore:
                 checks.append(Check(
                     "ok", f"{target_label} always goes back to \u201c{normal_said}\u201d. "
-                    f"If you change what {target_label} does later, save this script again."))
+                    f"Change {target_label} on the Keyboard tab and this script follows."))
 
     # The shift key's own job, kept unless the player turns that off: Mouse 5
     # can stay voice chat and still be the shift key.
@@ -707,6 +803,68 @@ def build(spec: Dict[str, Any], scan=None, key_label: str = "") -> Built:
             if own_press:
                 checks.append(Check("ok", f"{label} still does \u201c{own_said}\u201d too."))
 
+    # Keys that switch the shift off again ("Stop with"): each runs its own
+    # job and then gives every changed key back. Only while the shift is on.
+    cancel: List[Dict[str, str]] = []
+    cancel_arm: List[str] = []
+    cancel_back: List[str] = []
+    cancel_lines: List[str] = []
+    if mode == "shift" and style in CANCEL_STYLES and alias:
+        given_now = spec.get("cancel_now") if isinstance(spec.get("cancel_now"), dict) else {}
+        seen_keys = {binding, target}
+        for raw_key in list(spec.get("cancel") or [])[:MAX_CANCEL]:
+            ck = str(raw_key or "").strip()
+            if not ck or ck in seen_keys or not re.fullmatch(r"[a-z0-9_]+", ck, re.I):
+                continue
+            seen_keys.add(ck)
+            i = len(cancel)
+            normal = (str(given_now[ck]).strip().strip('"') if ck in given_now
+                      else normal_bind(scan, ck)) or STOCK_FALLBACK.get(ck, "")
+            if _runs_own(normal, alias):
+                normal = ""
+            name = f"{alias}_c{i}"
+            back_cmd, extra, _held, ok = _give_back(ck, normal, f"{alias}_n{i}")
+            if not ok:
+                checks.append(Check(
+                    "warn", f"{keys.label(ck)} runs several things at once, including a held "
+                    "action, so it can't switch the shift off. Left out."))
+                continue
+            if re.fullmatch(r"\+[^\s\";]+", normal):
+                cancel_lines += [f'alias "+{name}" "{normal}; {alias}_back"',
+                                 f'alias "-{name}" "-{normal[1:]}"']
+                cancel_arm.append(f"bind {ck} +{name}")
+            else:
+                cancel_lines += extra + [f'alias "{name}" "{(normal + "; ") if normal else ""}{alias}_back"']
+                cancel_arm.append(f"bind {ck} {name}")
+            cancel_back.append(back_cmd)
+            cancel.append({"binding": ck, "label": keys.label(ck)})
+        if cancel:
+            names = ", ".join(c["label"] for c in cancel)
+            checks.append(Check("ok", f"Pressing {names} switches it off and gives {target_label or 'the key'} its own job back."))
+
+    # Scripts sharing one shift key take turns on every press, so they must
+    # all work the same way, and "next press only" can't be shared: once one
+    # of them is used up, the others stay on and the key drifts out of step.
+    mates = _key_mates(scan, alias, binding, key_before) if mode == "shift" and alias and binding else []
+    if mates:
+        if style == "next":
+            checks.append(Check(
+                "block", f"{len(mates)} other script{'s' if len(mates) > 1 else ''} also use {label} as "
+                "shift key. Pick \u201cHold\u201d or \u201cPress again\u201d so they all switch together.",
+                fix="style:hold"))
+            block = True
+        else:
+            odd = [m for m in mates if (m.get("style") or "next") != style]
+            if odd:
+                want = "Hold" if (odd[0].get("style") or "next") == "hold" else (
+                    "Press again" if odd[0].get("style") == "toggle" else "Once")
+                checks.append(Check(
+                    "block", f"\u201c{odd[0].get('name')}\u201d also uses {label} as shift key with "
+                    f"\u201c{want}\u201d. Every script on one shift key needs the same mode, or they "
+                    "drift apart. Save that one again with this mode too.",
+                    fix=f"style:{odd[0].get('style') or 'next'}"))
+                block = True
+
     # Lines
     head_checks = checks[step_end:]
     name_checks = [c for c in checks[:step_end] if c.text == "Give your script a name."]
@@ -723,6 +881,33 @@ def build(spec: Dict[str, Any], scan=None, key_label: str = "") -> Built:
                 f'alias "{alias}_do" "{"; ".join(press)}"',
                 f'alias "+{alias}" "{"; ".join(on)}"',
                 f'alias "-{alias}" "{"; ".join(off)}"']
+        elif restore and (style == "toggle" or cancel):
+            # On until switched off: by the shift key again ("Press again"),
+            # by using it once ("Once" with stop keys), or by a stop key.
+            arm_cmd, arm_lines = _chunks(f"{alias}_a", cancel_arm)
+            back_cmd, back_lines = _chunks(f"{alias}_r", cancel_back)
+            nxt = alias + "_next" if own_press else alias
+            if style == "toggle":
+                on_body = [away] + ([arm_cmd] if arm_cmd else []) + [f"alias {nxt} {alias}_back"]
+                back_body = [restore] + ([back_cmd] if back_cmd else []) + [f"alias {nxt} {alias}_on"]
+                do_body = press
+                start = f"{alias}_on"
+            else:
+                # Once, with stop keys: the shift key always switches it on
+                # (picking the bomb twice keeps the drop ready); using it or
+                # a stop key switches it off.
+                on_body = [away] + ([arm_cmd] if arm_cmd else [])
+                back_body = [restore] + ([back_cmd] if back_cmd else [])
+                do_body = press + [f"{alias}_back"]
+                start = f"{alias}_on"
+            lines = normal_lines + own_lines + arm_lines + back_lines + cancel_lines + [
+                f'alias "{alias}_do" "{"; ".join(do_body)}"',
+                f'alias "{alias}_on" "{"; ".join(on_body)}"',
+                f'alias "{alias}_back" "{"; ".join(back_body)}"',
+                f'alias "{nxt}" "{start}"']
+            if own_press:
+                lines += [f'alias "+{alias}" "{own_press}; {nxt}"',
+                          f'alias "-{alias}" "{own_release}"']
         elif restore and own_press:
             # A held own job (voice chat) needs the key bound to a +name, so
             # the press/let-go pair wraps the arm-and-cancel switch.
@@ -771,6 +956,10 @@ def build(spec: Dict[str, Any], scan=None, key_label: str = "") -> Built:
             checks.insert(1, Check("ok", "The second press undoes everything the first one turned on."))
         elif style == "hold":
             checks.insert(1, Check("ok", f"Letting go of the shift key gives {target_label} its own job back."))
+        elif style == "toggle":
+            checks.insert(1, Check("ok", f"{target_label} stays changed until you press the shift key again."))
+        elif cancel:
+            checks.insert(1, Check("ok", f"{target_label} does the new thing once, then goes back by itself."))
         else:
             checks.insert(1, Check("ok", f"{target_label} does the new thing once, then goes back by itself. "
                                          "Pressing the shift key again before that cancels it."))
@@ -807,6 +996,8 @@ def build(spec: Dict[str, Any], scan=None, key_label: str = "") -> Built:
     if mode == "shift":
         stored.update(target=target, style=style,
                       keep_own=spec.get("keep_own", True) is not False)
+        if cancel:
+            stored["cancel"] = [c["binding"] for c in cancel]
     if clean_release:
         stored["release_steps"] = clean_release
     if key_before:
@@ -817,7 +1008,8 @@ def build(spec: Dict[str, Any], scan=None, key_label: str = "") -> Built:
                  says=says, release_says=release_says, checks=checks,
                  replaces=replaces, spec=stored,
                  target={"binding": target, "label": target_label,
-                         "normal": normal_said, "own": own_said if own_press else ""}
+                         "normal": normal_said, "own": own_said if own_press else "",
+                         "cancel": cancel}
                  if mode == "shift" else {},
                  explained=explained, generated=generated,
                  edited=isinstance(edited, str))

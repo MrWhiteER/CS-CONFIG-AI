@@ -38,14 +38,26 @@ fs.writeFileSync(preview, html);
 const chrome = spawn(process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [
   '--headless', '--no-sandbox', '--disable-gpu', '--allow-file-access-from-files',
   '--remote-debugging-port=0', '--user-data-dir='+path.join(work,'chrome'), 'about:blank'
-], {stdio:'ignore', windowsHide:true});
+], {stdio:['ignore','ignore','pipe'], windowsHide:true});
 let socket;
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 (async () => {
   try {
-    const portFile = path.join(work, 'chrome/DevToolsActivePort');
-    for (let n=0; !fs.existsSync(portFile) && n<100; n++) await delay(50);
-    const port = fs.readFileSync(portFile, 'utf8').split('\n')[0];
+    const port = await new Promise((resolve, reject) => {
+      let stderr = '';
+      const timeout = setTimeout(() => reject(Error('Chrome startup timed out')), 15000);
+      chrome.stderr.on('data', chunk => {
+        stderr += chunk;
+        const match = /DevTools listening on ws:\/\/127\.0\.0\.1:(\d+)\//.exec(stderr);
+        if (!match) return;
+        clearTimeout(timeout);
+        resolve(match[1]);
+      });
+      chrome.once('error', error => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+    });
     const targets = await (await fetch('http://127.0.0.1:'+port+'/json')).json();
     socket = new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl);
     await new Promise(resolve => socket.addEventListener('open', resolve, {once:true}));

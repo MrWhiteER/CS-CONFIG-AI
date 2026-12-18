@@ -42,6 +42,16 @@ if(process.env.FACEIT_REDUCED)args.unshift('--force-prefers-reduced-motion');
   const [width,height]=viewport.split(',').map(Number);
   await command('Emulation.setDeviceMetricsOverride',{width:Math.round(width/scale),height:Math.round(height/scale),deviceScaleFactor:scale,mobile:false});
   await command('Page.enable');
+  // Supply a test logo at the server route used by this file-based fixture.
+  const logo=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="orange"/></svg>').toString('base64');
+  socket.addEventListener('message',event=>{
+   const message=JSON.parse(event.data);
+   if(message.method!=='Fetch.requestPaused')return;
+   command('Fetch.fulfillRequest',{requestId:message.params.requestId,responseCode:200,
+    responseHeaders:[{name:'Content-Type',value:'image/svg+xml'}],body:logo})
+    .catch(error=>{console.error(error);process.exitCode=1;});
+  });
+  await command('Fetch.enable',{patterns:[{urlPattern:'*/map-logo/*'}]});
   await command('Page.navigate',{url:url.pathToFileURL(path.join(work,'preview.html')).href});
   let results;const deadline=Date.now()+45000;
   while(Date.now()<deadline){

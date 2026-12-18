@@ -538,6 +538,35 @@ class OfficialMatchList(unittest.TestCase):
             demos.history("pid", opener=refuse, key="bad")
         self.assertIn("key", str(ctx.exception))
 
+    def test_without_a_key_it_asks_the_app_server(self):
+        seen = []
+        def watch(url, timeout=None, key=""):
+            seen.append((url, key))
+            return _Response(self.BODY)
+        got = demos.history("pid", opener=watch, app=True)
+        self.assertIn("/faceit/players/pid/history?limit=20", seen[0][0])
+        self.assertEqual(seen[0][1], "")          # no key leaves this PC
+        self.assertEqual([m["match_id"] for m in got], ["1-new", "1-old"])
+
+    def test_a_hidden_profile_says_how_to_fix_it(self):
+        def hidden(url, timeout=None, key=""):
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {},
+                                         io.BytesIO(b'{"ok":false,"hidden":true}'))
+        with self.assertRaises(demos.Hidden) as ctx:
+            demos.history("pid", opener=hidden, app=True)
+        self.assertIn("Unhide", str(ctx.exception))
+        self.assertIn("own free key", str(ctx.exception))
+
+    def test_a_server_without_a_key_falls_back_to_the_site(self):
+        rows = json.dumps([{"matchId": "1-x", "i1": "de_dust2", "c5": "13",
+                            "i18": "13 / 4", "date": 1700000000000}]).encode()
+        def server_down(url, timeout=None, key=""):
+            if "/faceit/players/" in url:
+                raise urllib.error.HTTPError(url, 503, "No key", {}, io.BytesIO(b"{}"))
+            return _Response(rows)
+        got = demos.history("pid", opener=server_down, app=True)
+        self.assertEqual([m["match_id"] for m in got], ["1-x"])
+
 
 class TakingOverFromTheBrowser(unittest.TestCase):
     """FACEIT's CDN answers a browser and challenges anything else, so the

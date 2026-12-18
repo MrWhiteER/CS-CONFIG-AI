@@ -284,6 +284,46 @@ def _official_history(player_id: str, size: int, key: str,
         raise DemoError(f"FACEIT answered {exc.code} for your match list") from exc
     except (urllib.error.URLError, OSError) as exc:
         raise DemoError(f"could not reach FACEIT: {exc}") from exc
+    return _parse_official(raw)
+
+
+class Hidden(DemoError):
+    """FACEIT will not share this player's matches: the profile is private."""
+
+
+HIDDEN_TEXT = ("Your FACEIT stats are hidden. Unhide your profile on FACEIT, "
+               "or get your own free key at developers.faceit.com and add it below.")
+
+
+def app_history(player_id: str, size: int,
+                opener: Optional[Callable[..., Any]] = None) -> List[Dict[str, Any]]:
+    """The match list through the app's server, which holds one FACEIT key for
+    everybody. Same rows as history(). Raises Hidden for a private profile."""
+    from . import cloudconfig
+    if not cloudconfig.configured():
+        raise DemoError("no app server in this build")
+    url = (f"{cloudconfig.base_url()}/faceit/players/"
+           f"{urllib.parse.quote(player_id, safe='')}/history?limit={size}")
+    try:
+        response = (opener or _open)(url)
+        with response:
+            raw = response.read()
+    except urllib.error.HTTPError as exc:
+        said = {}
+        try:
+            said = json.loads(exc.read().decode("utf-8", "replace")) if exc.fp else {}
+        except (ValueError, OSError):
+            pass
+        if exc.code == 403 and isinstance(said, dict) and said.get("hidden"):
+            raise Hidden(HIDDEN_TEXT) from exc
+        raise DemoError(f"the app server answered {exc.code}") from exc
+    except (urllib.error.URLError, OSError) as exc:
+        raise DemoError(f"could not reach the app server: {exc}") from exc
+    return _parse_official(raw)
+
+
+def _parse_official(raw: bytes) -> List[Dict[str, Any]]:
+    """Rows from a Data API /games/cs2/stats answer."""
     try:
         body = json.loads(raw.decode("utf-8", errors="replace"))
     except ValueError as exc:
@@ -329,7 +369,7 @@ def _official_history(player_id: str, size: int, key: str,
 
 def history(player_id: str, size: int = 20,
             opener: Optional[Callable[[str], Any]] = None,
-            key: str = "") -> List[Dict[str, Any]]:
+            key: str = "", app: Optional[bool] = None) -> List[Dict[str, Any]]:
     """Recent CS2 matches for a player, newest first.
 
     One row per match with that player's own line in it, which is what the
@@ -341,6 +381,19 @@ def history(player_id: str, size: int = 20,
     size = max(1, min(int(size or 20), 50))
     if key:
         return _official_history(str(player_id), size, key, opener)
+    # The app's own key, through its server. A hidden profile is final; a
+    # server that is down or has no key yet falls back to FACEIT's site.
+    # (A test that injects an opener for the site skips this unless asked.)
+    if app is None:
+        app = opener is None
+    try:
+        if not app:
+            raise DemoError("app server skipped")
+        return app_history(str(player_id), size, opener)
+    except Hidden:
+        raise
+    except DemoError:
+        pass
 
     get = opener or _open
     raw = None
@@ -547,6 +600,9 @@ def identities(reference: str, opener: Optional[Callable[[str], Any]] = None) ->
                     "nickname": str(p.get("nickname") or ""),
                     "avatar": str(p.get("avatar") or ""),
                     "level": level if 1 <= level <= 10 else 0,
+                    # The player's Steam account, when FACEIT lists it.
+                    "steam64": next((str(v) for v in (p.get("game_player_id"), p.get("gamePlayerId"))
+                                     if str(v or "").isdigit() and len(str(v)) == 17), ""),
                 })
             result["teams"].append({
                 "team_id": str(side.get("faction_id") or side.get("id") or key),
