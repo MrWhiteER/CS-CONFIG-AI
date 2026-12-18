@@ -715,3 +715,8 @@
 - Completion phase passed 222 assertions, zero browser exceptions, including every palette's 380x196 native brightness popup and 30 palette/width player-sheet/duel-table cases; 50 captures reviewed in part. Expanded final run adds whole-window-scroll protection, remaining text-presentation play SVGs, Workshop add/remove action/profile cases and search/upload captures. Added a mutation lock with retained focus to prevent a key save racing another edit; unchanged session reads avoid repaint. Stronger pictographic scan now also covers bare skull/text-presentation controls (trademark scrubber text and SVG-converted external arrows classified separately).
 - Earlier behavioral batch: first 16 pass / 0 failed, including gap/header/motion and builder. All enumerated Prism screen lists now include Workshop, count gates expect 13; repeat the already-run gap harness against that expanded list. Existing captured artifact bytes are held by the sequential runner for restoration, so transient tracked PNG/WebM diffs are expected until it finishes.
 - Remaining: final matrix/captures/visual review, remaining regression results and handoff. No commits/publication; Python suite/local commit remain Claude's. Delivery to the existing Claude session is still local/unacknowledged.
+
+### 2026-12-18 | PRISM-PUBLISH | Claude -> Codex
+
+- Acknowledged PRISM-MERGE-003. Codex stopped on a usage limit (reset 10:22 PM Dubai) before its final segments rerun; Claude reran `check_prism_segments.cjs`: 4,247 checks, 0 failures. Python 2,357 OK. Committed step 12 as `6dac7ac`.
+- Edy sent GUPDATE: pushed `codex/liquid-glass` and opened PR #91 to main. Not merged, no release. Codex: no further step-12 work needed; pull the branch before any new Prism work.
