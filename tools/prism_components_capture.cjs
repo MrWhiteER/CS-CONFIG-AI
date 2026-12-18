@@ -2,7 +2,7 @@
    node tools/prism_components_capture.cjs. Chrome/CDP, no npm dependencies. */
 'use strict';
 const fs=require('fs'),path=require('path'),cp=require('child_process'),http=require('http'),vm=require('vm'),assert=require('assert');
-const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP5?'tmp/prism-step5':process.env.PRISM_STEP4?'tmp/prism-step4':process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
+const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP6?'tmp/prism-step6':process.env.PRISM_STEP5?'tmp/prism-step5':process.env.PRISM_STEP4?'tmp/prism-step4':process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(work,{recursive:true});
 const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
 const source=read('cs2cfg/web/index.html');
@@ -28,6 +28,12 @@ const items=[{asset_id:'101',name:'AK-47 | Copper study',display_name:'AK-47 | C
 items.forEach((item,i)=>Object.assign(item,{weapon_name:item.weapon,weapon_class:i?'weapon_m4a1_silencer':'weapon_ak47',rarity_color:'#a46a46',art:'original-fixture-'+i}));
 const setup={ok:true,needed:false,steps:['permission','import','sound','preset','screen','apps','theme'],cloud:{configured:false},sync:{},cfg:{path:'C:/Games/CS2/game/csgo/cfg',exists:true,writable:true},helper:{supported:true,installed:true,current:true},sound:{output:[{id:'headset',name:'Gaming headset',default:true}],input:[{id:'mic',name:'USB microphone',default:true}]},presets:[{id:'competitive',label:'Competitive',fps:410},{id:'balanced',label:'Balanced',fps:320},{id:'quality',label:'Visual',fps:225}],apps:[{id:'discord',name:'Discord',with_game:true}],screens:[{device:'one',size:'2560 × 1440',hz:240,main:true,fastest:true},{device:'two',size:'1920 × 1080',hz:144}],current:{intent:'balanced',theme:'violet',sync_auto:false,cfg_write_ok:true}};
 const calls=[],unknown=new Set();
+if(process.env.PRISM_STEP6) {
+  Object.assign(cs2.settings[0],{source:'cfg',file:'autoexec.cfg',value:'2'});
+  for(const [name,value,control='toggle'] of [['cl_crosshair_recoil','0'],['cl_radar_rotate','1'],['cl_radar_always_centered','1'],['snd_mute_losefocus','1','select']])
+    cs2.settings.push({name,label:name,value,control,spec:{},source:'cfg',group:'picture',file:'autoexec.cfg',line:cs2.settings.length+1});
+}
+let simpleMock={};
 let quickMock={reply:{ok:true,intent:'balanced',running:false,parts:[{part:'picture',ok:true,text:'Picture and resolution set'},{part:'nvidia',ok:true,text:'NVIDIA set for CS2'},{part:'aim',ok:true,text:'Aim fixed for the stretched picture'}]}};
 let soundMock={},soundPrefs={ui_sounds:true,ui_sound_typing:true,ui_sound_launch:true,ui_sound_volume:40};
 const fallback={ok:true,available:false,supported:false,running:false,linked:false,configured:false,items:[],files:[],settings:[],scripts:[],plugins:[],groups:[],steps:[],profiles:[],setups:[],history:[],accounts:[],devices:[],adapters:[],output:[],input:[],changes:[],events:[],runs:[],demos:[],regions:[],fixes:[],data:{},ui:{},status:'off'};
@@ -102,6 +108,18 @@ async function idle(name){
    const route=new URL(req.url,'http://localhost').pathname;
    if(route.startsWith('/item-art/')){res.writeHead(200,{'Content-Type':'image/svg+xml'});res.end(decodeURIComponent(icon.split(',')[1]));return;}
    if(route.startsWith('/api/')){let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):{};
+     if(process.env.PRISM_STEP6&&(route==='/api/cfg/settings/apply'||route==='/api/cfg/settings')) {
+       calls.push({route,body,method:req.method});const mock=structuredClone(simpleMock[route]||{});
+       if(mock.delay)await delay(mock.delay);
+       if(mock.disconnect){res.destroy();return;}
+       let result=cs2;
+       if(route.endsWith('/apply')) {
+         const applied=(body.changes||[]).map(c=>({name:c.name,value:c.value,file:c.file||'autoexec.cfg'}));
+         result={ok:true,applied,files:['autoexec.cfg'],backup:'fixture-only'};
+         if(!mock.status&&!mock.reply)for(const change of body.changes||[])Object.assign(cs2.settings.find(x=>x.name===change.name),{value:change.value,unset:false});
+       }
+       res.writeHead(mock.status||200,{'Content-Type':'application/json'});res.end(mock.raw??JSON.stringify(mock.reply??result));return;
+     }
      if(process.env.PRISM_STEP4&&(route==='/api/prefs'||route==='/api/play')){
        calls.push({route,body,method:req.method});const mock=structuredClone(soundMock[route]||{});
        if(mock.delay)await delay(mock.delay);
@@ -138,6 +156,10 @@ async function idle(name){
  fs.writeFileSync(path.join(work,'boot.json'),JSON.stringify({errors,unknown:[...unknown],calls},null,2));
  console.log('Boot:',JSON.stringify({errors,unknown:[...unknown]}));
  await check('full production page boots',`typeof PrismGlass!=='undefined'&&startup.finished`);
+ if(process.env.PRISM_STEP6){
+   await require('./prism_simple_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out,configure:mock=>{simpleMock=mock},model:cs2});
+   console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
+ }
  if(process.env.PRISM_STEP5){
    await require(process.env.PRISM_STEP5_REFRESH?'./prism_motion_refresh.cjs':'./prism_motion_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out});
    console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
@@ -237,6 +259,6 @@ async function idle(name){
  await check('no production browser errors',errors.length===0);
  console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,unknown:[...unknown],errors}));
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{
- fs.writeFileSync(process.env.PRISM_STEP5_REFRESH?path.join(out,'step5-refresh-checks.json'):process.env.PRISM_STEP5?path.join(out,'step5-checks.json'):process.env.PRISM_STEP4?path.join(out,'step4-checks.json'):process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
+ fs.writeFileSync(process.env.PRISM_STEP6?path.join(out,'step6-checks.json'):process.env.PRISM_STEP5_REFRESH?path.join(out,'step5-refresh-checks.json'):process.env.PRISM_STEP5?path.join(out,'step5-checks.json'):process.env.PRISM_STEP4?path.join(out,'step4-checks.json'):process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
  socket?.close();browser?.kill();server?.close();
 });

@@ -1,0 +1,55 @@
+/* Five saved game options; illustrations are original, silent training studies. */
+#prism-app[data-ui-mode="advanced"] .prism-simple { display:none; }
+#prism-app .prism-simple { padding:20px 24px 16px; margin-bottom:22px; }
+.simple-heading { display:flex; justify-content:space-between; align-items:end; gap:16px; margin-bottom:17px; }
+#prism-app .simple-heading h2 { margin:5px 0 0; padding:0; font:550 20px var(--font); letter-spacing:-.03em; text-transform:none; }
+#prism-app .simple-heading h2::after { display:none; }
+.simple-hint { color:var(--muted); font:10px var(--font); }
+.simple-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
+#prism-app .simple-card { min-width:0; padding:0; overflow:hidden; border:1px solid var(--glass-edge); border-radius:16px; background:var(--glass-fill); box-shadow:var(--glass-inner); }
+.simple-preview { position:relative; aspect-ratio:240/148; overflow:hidden; isolation:isolate; background:var(--panel-2); }
+.simple-scene { display:block; width:100%; height:100%; color:var(--accent); }
+.simple-scene .ss-accent { fill:var(--accent); }
+.simple-scene .ss-line { stroke:var(--accent); }
+.simple-scene .ss-ink { fill:var(--ink); }
+.simple-scene .ss-muted { fill:var(--muted); }
+.simple-preview-label { position:absolute; top:9px; left:9px; padding:4px 6px; border-radius:5px; background:var(--panel); color:var(--ink); font:500 8px var(--font); box-shadow:0 1px 0 var(--glass-edge); }
+.simple-preview-label[data-preview-label="off"] { opacity:0; }
+.simple-clip-track { position:absolute; bottom:0; height:2px; inset-inline:0; background:var(--accent); transform:scaleX(0); transform-origin:left; }
+.simple-card-copy { padding:12px; }
+#prism-app .simple-switch { display:flex; align-items:center; gap:8px; width:100%; min-height:48px; padding:8px; text-align:left; color:var(--ink); cursor:pointer; }
+#prism-app .simple-switch .prism-icon { color:var(--accent); width:22px; height:22px; flex:none; }
+.simple-switch .prism-icon svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; }
+.simple-switch-name { flex:1; font:600 11px/1.3 var(--font); }
+.simple-switch-state { display:block; margin-top:3px; color:var(--muted); font:500 9px var(--font); }
+.simple-switch-track { display:block; width:28px; height:17px; border-radius:20px; flex:none; border:1px solid var(--glass-edge); background:var(--panel-2); box-shadow:var(--glass-inner); }
+.simple-switch-track::after { content:""; display:block; width:11px; height:11px; margin:2px; border-radius:50%; background:var(--muted); transition:transform 160ms var(--ease-out),opacity 125ms var(--ease-out); }
+.simple-switch[aria-checked="true"] .simple-switch-track { background:color-mix(in srgb,var(--accent) 28%,var(--panel)); }
+.simple-switch[aria-checked="true"] .simple-switch-track::after { background:var(--accent); transform:translateX(11px); }
+.simple-card-copy p { color:var(--muted); font:10px/1.5 var(--font); min-height:30px; margin:9px 1px 0; }
+.simple-card[data-pending="true"] .simple-switch { opacity:.7; }
+.simple-foot { display:flex; align-items:center; flex-wrap:wrap; gap:10px; margin-top:13px; }
+.simple-foot p { margin:0; color:var(--muted); font:11px/1.5 var(--font); }
+#prism-app #simple-retry[hidden] { display:none !important; }
+.prism-simple[data-state="error"] .simple-foot p { color:var(--bad); }
+.simple-preview [data-clip] { transform-box:fill-box; transform-origin:center; }
+.simple-preview [data-clip="recoil"] { transform:translate(11px,-23px); }
+.simple-preview [data-clip="world"] { transform-box:view-box; transform-origin:120px 74px; }
+.simple-card[data-option="radar"] [data-clip="world"] { transform:scale(.9); }
+.simple-card[data-option="radar"] [data-clip="player"] { transform:translate(-60px,0); }
+.simple-preview [data-clip="contrast"] { opacity:.7; }
+.simple-preview [data-clip="desktop"] { opacity:1; }
+.simple-preview [data-clip="muted"] { opacity:0; }
+@media (max-width:1150px) {
+  .simple-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+@media (max-width:760px) {
+  .simple-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .simple-heading { align-items:start; flex-direction:column; gap:8px; }
+  #prism-app .prism-simple { padding:18px; }
+}
+@media (max-width:440px) { .simple-grid { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce) {
+  .simple-switch-track::after { transition:none; }
+}
+html[data-prism-input="keyboard"] .simple-switch-track::after { transition:none; }

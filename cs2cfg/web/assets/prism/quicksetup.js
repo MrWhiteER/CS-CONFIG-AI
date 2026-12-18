@@ -88,6 +88,9 @@
   }
   async function run() {
     if (busy) return;
+    if (document.getElementById('prism-simple')?.getAttribute('aria-busy') === 'true') {
+      note.textContent = 'A game option is being saved. Wait for it to finish, then try Auto setup.'; return;
+    }
     if (typeof profileApplyBusy !== 'undefined' && profileApplyBusy) {
       note.textContent = 'A profile is being applied. Wait for it to finish, then try Auto setup.'; return;
     }
@@ -127,6 +130,7 @@
       label.textContent = root.dataset.state === 'done' ? 'Set up again' : root.dataset.state === 'idle' ? 'Auto setup' : 'Try Auto setup again';
       // A different profile may have been selected elsewhere while this ran.
       syncIntent(typeof intent === 'string' ? intent : selected);
+      globalThis.PrismSimple?.refresh();
     }
   }
   button.addEventListener('click',run);

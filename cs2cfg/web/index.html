@@ -6623,6 +6623,12 @@ const startup = (() => {
         <p id="quick-status" class="quick-status" role="status" aria-live="polite" aria-atomic="true">Choose a preset, then set up picture, NVIDIA and aim in one go.</p>
       </section>
 
+      <section class="panel prism-simple" id="prism-simple" aria-labelledby="simple-title">
+        <div class="simple-heading"><div><span class="quick-eyebrow">Make it yours</span><h2 id="simple-title">Small changes. Better feel.</h2></div><span class="simple-hint">Hover or focus to preview · 4.6 s</span></div>
+        <div class="simple-grid" id="simple-options"></div>
+        <div class="simple-foot"><p id="simple-status" role="status" aria-live="polite">Reading your saved game settings…</p><button type="button" class="btn small" id="simple-retry" hidden>Read settings again</button></div>
+      </section>
+
       <section class="panel" id="prism-advanced-intents">
         <h2>Optimise for</h2>
         <span class="profile-apply-live" id="profile-apply-live" role="status" aria-live="polite" aria-atomic="true"></span>
@@ -7503,6 +7509,7 @@ const startup = (() => {
 <link rel="stylesheet" href="assets/prism/quicksetup.css">
 <link rel="stylesheet" href="assets/prism/sounds.css">
 <link rel="stylesheet" href="assets/prism/motion.css">
+<link rel="stylesheet" href="assets/prism/simple.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -9050,8 +9057,13 @@ const profileApplyFeed = (() => {
 })();
 
 async function applyProfile(source) {
+  if (globalThis.PrismSimple?.saving) {
+    status('A game option is being saved. Wait for it to finish, then apply the profile.');
+    return;
+  }
   if (profileApplyBusy) { profileApplyAgain = source; return; }
   profileApplyBusy = true;
+  globalThis.PrismSimple?.sync();
   presetClose();
   profileRail.syncStatus();
   verificationRevision++;
@@ -9079,6 +9091,7 @@ async function applyProfile(source) {
   } finally {
     profileApplyBusy = false;
     profileRail.syncStatus();
+    globalThis.PrismSimple?.refresh();
     if (profileApplyAgain) { const again = profileApplyAgain; profileApplyAgain = null; applyProfile(again); }
   }
 }
@@ -9299,6 +9312,7 @@ function renderSettings(d, keepEdits) {
 }
 
 function updateSettingButtons() {
+  globalThis.PrismSimple?.sync();
   const n = cfgEdits.size;
   $("cfg-settings-apply").disabled = n === 0;
   $("cfg-settings-reset").disabled = n === 0;
@@ -9357,6 +9371,7 @@ async function saveCommonSettings(subset) {
     status("Saved " + r.applied.length + " settings across " + r.files.length + " files." + (r.backup ? " A backup was saved." : ""));
     updateSettingButtons();
     markTabDirty();
+    globalThis.PrismSimple?.refresh();
     return true;
   } catch (e) {
     status("Could not save settings: " + esc(e.message), true);
@@ -11023,6 +11038,7 @@ function renderApplyNowKey() {
 }
 
 function updateCs2Buttons() {
+  globalThis.PrismSimple?.sync();
   const n = cs2Edits.size;
   $("cs2-apply").disabled = n === 0;
   $("cs2-reset").disabled = n === 0;
@@ -16800,36 +16816,50 @@ $("gpu-reload").addEventListener("click", loadGpu);
 $("cs2-reload").addEventListener("click", () => loadCs2Settings(true));
 $("cs2-only-set").addEventListener("change", () => { renderCs2Sections(); renderCs2Body(); });
 
-async function loadCs2Settings(force, keepEdits) {
+async function loadCs2Settings(force, keepEdits, valid = () => true) {
+  const account = currentAccount(), folder = $("cfg-folder").value.trim();
+  const current = () => valid() && account === currentAccount() && folder === $("cfg-folder").value.trim();
   $("cs2-status").innerHTML = "&nbsp;";
   try {
     // The convar half needs a scan; the video half does not. Scan first if
     // nothing has been scanned yet, rather than showing half the menu.
-    if (!cfgScan || force) {
-      const folder = $("cfg-folder").value.trim();
-      if (!folder) {
-        $("cs2-body").innerHTML =
-          '<span class="sub">Choose a configuration folder on the Settings tab first.</span>';
-        return;
-      }
-      renderCfg(await api("/api/cfg/scan", { folder }));
+    if (!folder) {
+      $("cs2-body").innerHTML =
+        '<span class="sub">Choose a configuration folder on the Settings tab first.</span>';
+      return false;
+    }
+    if (!cfgScan || force || scannedFolder !== folder) {
+      const scan = await api("/api/cfg/scan", { folder });
+      if (!current()) return false;
+      renderCfg(scan);
       scannedFolder = folder;
     }
-    cs2Data = await api("/api/cfg/settings", { account: currentAccount() });
+    const next = await api("/api/cfg/settings", { account });
+    if (!current()) return false;
     // Read-only: whether something already reloads the startup chain on a
     // key, so the apply card knows its state before anyone clicks anything.
     if (!applyScriptStatus || force) {
-      try { applyScriptStatus = await api("/api/cfg/apply-now/status", {}); }
+      try {
+        const script = await api("/api/cfg/apply-now/status", {});
+        if (!current()) return false;
+        applyScriptStatus = script;
+      }
       catch (e) { /* The card just offers to set one up; nothing else depends on it. */ }
     }
+    if (!current()) return false;
+    cs2Data = next;
     if (!keepEdits) cs2Edits.clear();
     if (!currentSection()) cs2Section = cs2Data.sections[0]?.id ?? null;
     renderCs2Sections();
     renderCs2Body();
     renderApplyNowKey();
     updateCs2Buttons();
+    globalThis.PrismSimple?.sync(cs2Data);
+    return true;
   } catch (e) {
+    if (!current()) return false;
     $("cs2-body").innerHTML = '<span class="sub">Could not load settings: ' + esc(e.message) + "</span>";
+    return false;
   }
 }
 
@@ -17495,6 +17525,7 @@ document.addEventListener("click", async e => {
 // Switching account changes which files every view is reading, so the views
 // are reloaded rather than left showing the previous account's contents.
 async function reloadForAccount() {
+  globalThis.PrismSimple?.invalidate();
   try {
     const prefs = await api("/api/prefs");
     const ui = prefs.ui || {};
@@ -17537,6 +17568,7 @@ async function reloadForAccount() {
   }
   status(($("who-name").textContent || "That account") + "'s settings are shown now.");
   setTab(activeTab);
+  globalThis.PrismSimple?.refresh();
 }
 
 /* --------------------------------------------------------------------------
@@ -19435,6 +19467,7 @@ $("rescan").addEventListener("click", () => scan(true));
 <script src="assets/prism/components.js"></script>
 <script src="assets/prism/tooltips.js"></script>
 <script src="assets/prism/motion.js"></script>
+<script src="assets/prism/simple.js"></script>
 <script src="/workbench.js"></script>
 <script>
 // The screen CS2 opens on. Picked by the player, kept per PC.
