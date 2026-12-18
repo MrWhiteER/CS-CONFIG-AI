@@ -9105,15 +9105,16 @@ const profileRail = (() => {
   const names = INTENTS, labels = ['Competitive','Balanced','Quality'];
   const taglines = ['Clear sightlines','Comfortable balance','Picture detail'];
   const icon = n => `<svg viewBox="0 0 22 22" aria-hidden="true">${MODE_ART[n]}</svg>`;
-  let current = intent, open = false, hoverTimer, noteTimer;
+  let current = intent, open = false, expanded = false, hoverTimer, noteTimer, leaveTimer, focusTimer;
   const animations = new Set();
-  root.innerHTML = `<div class="pd-rail"><div class="pd-slider" aria-hidden="true"></div><div class="pd-direct" role="radiogroup" aria-label="Profile">${names.map((n,i) => `<button type="button" role="radio" data-pick="${n}" aria-label="${labels[i]}" aria-describedby="profile-caption">${icon(n)}</button>`).join('')}</div><button type="button" class="pd-more" aria-label="Profile details" aria-expanded="false" aria-controls="profile-shelf"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="m7 9 4 4 4-4"/></svg></button></div>
+  root.innerHTML = `<div class="pd-glass" aria-hidden="true"></div><button type="button" class="pd-trigger" aria-expanded="false" aria-controls="profile-presets" aria-describedby="profile-caption"><span class="pd-current-icon">${icon(current)}</span><span class="pd-current-name"></span></button><div class="pd-rail" id="profile-presets" inert aria-hidden="true"><div class="pd-slider" aria-hidden="true"></div><div class="pd-direct" role="radiogroup" aria-label="Profile">${names.map((n,i) => `<button type="button" role="radio" data-pick="${n}" aria-label="${labels[i]}" aria-describedby="profile-caption">${icon(n)}</button>`).join('')}</div><button type="button" class="pd-more" aria-label="Profile details" aria-expanded="false" aria-controls="profile-shelf"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="m7 9 4 4 4-4"/></svg></button></div>
     <div class="pd-caption" id="profile-caption" hidden><b></b><span class="pd-status"></span></div>
     <section class="pd-pop" id="profile-shelf" aria-label="Choose profile" hidden><div class="pd-head"><b>Choose profile</b><span class="pd-status"></span></div><div class="pd-options" role="radiogroup" aria-label="Profile choices">${names.map((n,i) => `<button type="button" class="pd-option" role="radio" data-pick="${n}">${icon(n)}<span><b>${labels[i]}</b><small>${taglines[i]}</small></span></button>`).join('')}</div><div class="pd-foot"><span>Applies right away</span><kbd>← → choose · Enter select</kbd></div></section>
     <div class="pd-transition" hidden></div><span class="pd-live" role="status" aria-live="polite" aria-atomic="true"></span>`;
   const shelf = $('profile-shelf'), caption = $('profile-caption');
   const more = root.querySelector('.pd-more'), seat = root.querySelector('.pd-slider');
   const direct = root.querySelector('.pd-direct');
+  const trigger = root.querySelector('.pd-trigger'), glass = root.querySelector('.pd-glass');
   const radios = group => [...group.querySelectorAll('[role="radio"]')];
   function animate(el, frames, duration) {
     const a = homeAnimate(el, frames, duration);
@@ -9129,7 +9130,24 @@ const profileRail = (() => {
     animations.forEach(a => { if (a.effect?.target === caption) a.cancel(); });
   }
   function resetTabs() {
-    [direct,shelf].forEach(group => radios(group).forEach(b => b.tabIndex = b.dataset.pick === current ? 0 : -1));
+    [direct,shelf].forEach(group => radios(group).forEach(b => b.tabIndex = (group === direct ? expanded : open) && b.dataset.pick === current ? 0 : -1));
+  }
+  function sizeGlass() {
+    glass.style.transform = `scaleX(${expanded ? 1 : Math.min(156 / Math.max(1,root.clientWidth),1)})`;
+  }
+  function expand(value, restore = false) {
+    clearTimeout(leaveTimer); clearTimeout(hoverTimer); clearTimeout(focusTimer);
+    if (!value && open) toggle(false);
+    expanded = value;
+    root.dataset.expanded = String(value);
+    root.querySelector('.pd-rail').inert = !value;
+    root.querySelector('.pd-rail').setAttribute('aria-hidden',String(!value));
+    trigger.inert = value;
+    trigger.tabIndex = value ? -1 : 0;
+    trigger.setAttribute('aria-expanded',String(value));
+    hideCaption(); resetTabs(); sizeGlass();
+    if (value) direct.querySelector('[aria-checked="true"]').focus({preventScroll:true});
+    else if (restore) trigger.focus({preventScroll:true});
   }
   function syncStatus() {
     const state = profileApplyBusy ? 'applying' : verificationState;
@@ -9148,6 +9166,13 @@ const profileRail = (() => {
     stop(); current = next;
     root.style.setProperty('--tone',`var(--neon-${current})`);
     root.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-checked',String(b.dataset.pick === current)));
+    const label = labels[names.indexOf(current)];
+    trigger.querySelector('.pd-current-name').textContent = label;
+    // Keep the focused button itself stable when another workspace changes intent.
+    if (before !== current) trigger.querySelector('.pd-current-icon').innerHTML = icon(current);
+    trigger.setAttribute('aria-label',`${label}. Change profile`);
+    trigger.dataset.tooltip = `${label} profile. Choose a different profile.`;
+    sizeGlass();
     resetTabs();
     const target = radios(direct)[names.indexOf(current)];
     const rail = root.querySelector('.pd-rail'), box = rail.getBoundingClientRect(), button = target.getBoundingClientRect();
@@ -9173,6 +9198,7 @@ const profileRail = (() => {
     }
   }
   function toggle(value, restore = false) {
+    if (value && !expanded) expand(true);
     clearTimeout(hoverTimer); open = value; shelf.hidden = !open; hideCaption();
     more.setAttribute('aria-expanded',String(open));
     resetTabs();
@@ -9185,8 +9211,16 @@ const profileRail = (() => {
       if (restore) more.focus();
     }
   }
+  function finishSelection() {
+    expand(false);
+    // Let intent painting and the shared click-to-dismiss tooltip handler finish
+    // before the new pill receives focus and its current explanation.
+    focusTimer = setTimeout(() => {
+      if (!expanded && !document.hidden && (document.activeElement === document.body || root.contains(document.activeElement))) trigger.focus({preventScroll:true});
+    },0);
+  }
   function select(name) {
-    if (name === intent) { if (open) toggle(false,true); return; }
+    if (name === intent) { finishSelection(); return; }
     const before = intent;
     if (homeVisible()) chooseIntent(name);
     else {
@@ -9194,19 +9228,37 @@ const profileRail = (() => {
       noteChange('Optimise for → ' + name, () => { chooseIntent(before, true); applyProfile('mode'); });
       applyProfile('mode');
     }
-    if (open) toggle(false,true);
+    finishSelection();
   }
   root.addEventListener('click',e => {
     const button = e.target.closest('button');
-    if (button?.dataset.pick) select(button.dataset.pick);
+    if (button === trigger) expand(true);
+    else if (button?.dataset.pick) select(button.dataset.pick);
     else if (button === more) toggle(!open);
   });
-  root.addEventListener('pointerenter',() => { clearTimeout(hoverTimer); hoverTimer = setTimeout(peek,120); });
-  root.addEventListener('pointerleave',() => { clearTimeout(hoverTimer); if (!root.contains(document.activeElement)) hideCaption(); });
+  root.addEventListener('pointerenter',e => {
+    clearTimeout(leaveTimer);
+    if (e.pointerType !== 'touch') { clearTimeout(hoverTimer); hoverTimer = setTimeout(peek,160); }
+  });
+  root.addEventListener('pointerleave',e => {
+    clearTimeout(hoverTimer); hideCaption();
+    if (expanded && e.pointerType !== 'touch') leaveTimer = setTimeout(() => expand(false,root.contains(document.activeElement)),280);
+  });
   root.addEventListener('focusin',peek);
-  root.addEventListener('focusout',e => { if (!root.contains(e.relatedTarget)) { toggle(false); resetTabs(); } });
+  root.addEventListener('focusout',e => {
+    // Inerting the old surface can blur it before focus reaches the new one.
+    // Resolve that handoff after the current event, without stealing outside focus.
+    if (!root.contains(e.relatedTarget)) queueMicrotask(() => {
+      if (!root.contains(document.activeElement)) {
+        if (expanded) expand(false); else hideCaption();
+      }
+    });
+  });
   root.addEventListener('keydown',e => {
-    if (e.key === 'Escape') { e.preventDefault(); toggle(false,true); hideCaption(); return; }
+    if (e.target === trigger && ['Enter',' ','ArrowDown'].includes(e.key)) {
+      e.preventDefault(); expand(true); return;
+    }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); expand(false,true); hideCaption(); return; }
     if (!e.target.matches('[role="radio"]')) return;
     const group = e.target.closest('[role="radiogroup"]'), buttons = radios(group);
     let at = buttons.indexOf(e.target);
@@ -9216,9 +9268,9 @@ const profileRail = (() => {
     else return;
     e.preventDefault(); buttons.forEach((b,i) => b.tabIndex = i === at ? 0 : -1); buttons[at].focus();
   });
-  document.addEventListener('pointerdown',e => { if (!root.contains(e.target)) { toggle(false); hideCaption(); } });
+  document.addEventListener('pointerdown',e => { if (expanded && !root.contains(e.target)) expand(false,root.contains(document.activeElement)); });
   new MutationObserver(() => paint()).observe(document.body,{attributes:true,attributeFilter:['data-intent']});
-  function pause() { stop(); toggle(false); hideCaption(); }
+  function pause() { stop(); expand(false); hideCaption(); }
   document.addEventListener('visibilitychange',() => { if (document.hidden) pause(); });
   homeMotion.reduced.addEventListener('change',pause);
   new MutationObserver(() => {
@@ -9226,7 +9278,7 @@ const profileRail = (() => {
   }).observe(root,{attributes:true,attributeFilter:['hidden','style','class']});
   new ResizeObserver(() => { if (!root.getClientRects().length) pause(); else paint(false); }).observe(root);
   window.addEventListener('resize',() => paint(false));
-  paint(false);
+  expand(false); paint(false);
   return {syncStatus};
 })();
 

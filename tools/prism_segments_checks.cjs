@@ -19,7 +19,9 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,
      hit:[...buttons,more,...document.querySelector('.prism-header .rail-foot').children].every(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))})};
  })()`);
  const aligned=g=>Math.abs(g.s.x-g.t.x-2)<.15&&Math.abs(g.s.y-g.t.y-2)<.15&&Math.abs(g.s.right-g.t.right+2)<.15&&Math.abs(g.s.bottom-g.t.bottom+2)<.15;
+ const openPicker=()=>e(`if(document.querySelector('#profile-rail').dataset.expanded!=='true')document.querySelector('.pd-trigger').click()`);
  const fit=async name=>{
+   await openPicker();await delay(200);
    const g=await header();audits.push({name,...g});
    await check(name+': presets have even 6px gaps; chevron has separate 10px gutter',g.gaps.every(v=>Math.abs(v-6)<.1)&&Math.abs(g.moreGap-10)<.1);
    await check(name+': equal 6px inner padding on four sides',g.padding.every(v=>v==='6px')&&g.edges.every(v=>Math.abs(v-6)<.15));
@@ -46,7 +48,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,
    await resize(width);await e(`applyTheme('${theme}');PrismShell.applyPrefs({ui_mode:'simple'})`);await go('launcher');
    await fit(theme+'/'+width);
    for(const intent of ['competitive','quality','balanced']){
-     await e(`document.documentElement.dataset.prismInput='pointer';document.querySelector('.pd-direct [data-pick=${intent}]').click()`);await delay(290);
+     await e(`document.documentElement.dataset.prismInput='pointer';document.querySelector('.pd-trigger').click();document.querySelector('.pd-direct [data-pick=${intent}]').click()`);await delay(290);
      await check(theme+'/'+width+'/'+intent+': changed preset and bubble align',aligned(await header()));
    }
    // All feature workspaces at owner-requested widths; narrower widths test
@@ -72,14 +74,14 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,
  // Sample interrupted motion and a resize in-flight using the real handler.
  await resize(1440);await go('launcher');
  const motion=await e(`(async()=>{
-   const rail=document.querySelector('.pd-rail'),seat=rail.querySelector('.pd-slider'),pick=n=>rail.querySelector('[data-pick='+n+']').click(),frame=()=>new Promise(requestAnimationFrame),rect=()=>seat.getBoundingClientRect().toJSON();
+   const rail=document.querySelector('.pd-rail'),seat=rail.querySelector('.pd-slider'),pick=n=>{if(document.querySelector('#profile-rail').dataset.expanded!=='true')document.querySelector('.pd-trigger').click();rail.querySelector('[data-pick='+n+']').click()},frame=()=>new Promise(requestAnimationFrame),rect=()=>seat.getBoundingClientRect().toJSON();
    document.documentElement.dataset.prismInput='pointer';pick('competitive');await new Promise(r=>setTimeout(r,290));pick('quality');await new Promise(r=>setTimeout(r,70));const before=rect();pick('balanced');await Promise.resolve();const after=rect(),samples=[];
    for(let i=0;i<20;i++){await frame();samples.push(rect())}return {before,after,samples,animations:seat.getAnimations().filter(a=>a.playState==='running').length,properties:seat.getAnimations().flatMap(a=>a.effect.getKeyframes().flatMap(f=>Object.keys(f)))}})()`);
  audits.push({name:'interrupted bubble',...motion});
  await check('interrupted bubble retargets from displayed frame without jumping',Math.abs(motion.before.x-motion.after.x)<.2);
  const g=await header();await check('animated bubble keeps vertical breathing room and stays within preset track',motion.samples.every(s=>s.x>=g.b[0].x+1.5&&s.right<=g.b[2].right-1.5&&Math.abs(s.y-g.b[0].y-2)<.2));
  await check('interrupted bubble settles exactly with no running animation',aligned(g)&&motion.animations===0);
- await e(`document.querySelector('.pd-direct [data-pick=quality]').click()`);await delay(60);await resize(1000);await fit('resize during bubble flight');
+ await openPicker();await e(`document.querySelector('.pd-direct [data-pick=quality]').click()`);await delay(60);await resize(1000);await fit('resize during bubble flight');
  // CSS bias thumb must include the new gutters, including after resize.
  await resize(1440);await go('settings');await e(`setSettingsSub('nvidia')`);await delay(300);
  await check('bias track and choices are visible before measuring',`document.querySelector('.settings-box .bias').getBoundingClientRect().width>0`);
@@ -92,12 +94,13 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,
  // The global icon explanation mechanism must survive every changed screen.
  await resize(1440);
  for(const theme of themes){await e(`applyTheme('${theme}')`);for(const [name,tab] of screens){await go(tab);
-   const result=await e(`(async()=>{const icons=[...document.querySelectorAll('.prism-header svg,.tab-panel:not(.hidden) svg,.prism-nav-host svg')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.width<=72&&r.height<=72&&!el.closest('.fc-plot,.fc-mini,.ms-svg,.aim-target,.hero-scene,.fix-wallpaper,[data-prism-illustration]')});const owners=[...new Set(icons.map(el=>el.closest('button,a[href],[tabindex]')).filter(Boolean))].filter(el=>!el.disabled&&el.getClientRects().length),failures=[];for(const owner of owners){owner.focus({preventScroll:true});await new Promise(r=>setTimeout(r,12));const tip=document.querySelector('#prism-tooltip');if(!tip.matches(':popover-open')||!/[a-z]{2}/i.test(tip.textContent)||!getComputedStyle(tip).backdropFilter.includes('blur'))failures.push(owner.outerHTML.slice(0,160));}document.activeElement?.blur();return {owners:owners.length,failures}})()`);
+   const result=await e(`(async()=>{const icons=[...document.querySelectorAll('.prism-header svg,.tab-panel:not(.hidden) svg,.prism-nav-host svg')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.width<=72&&r.height<=72&&!el.closest('.fc-plot,.fc-mini,.ms-svg,.aim-target,.hero-scene,.fix-wallpaper,[data-prism-illustration]')});const owners=[...new Set(icons.map(el=>el.closest('button,a[href],[tabindex]')).filter(Boolean))].filter(el=>!el.disabled&&el.getClientRects().length&&!el.closest('[inert]')&&getComputedStyle(el).visibility==='visible'),failures=[];for(const owner of owners){owner.focus({preventScroll:true});await new Promise(r=>setTimeout(r,12));const tip=document.querySelector('#prism-tooltip');if(!tip.matches(':popover-open')||!/[a-z]{2}/i.test(tip.textContent)||!getComputedStyle(tip).backdropFilter.includes('blur'))failures.push(owner.outerHTML.slice(0,160));}document.activeElement?.blur();return {owners:owners.length,failures}})()`);
    audits.push({name:'icons/'+theme+'/'+name,...result});await check(theme+'/'+name+': every focusable icon has themed glass explanation',result.owners>0&&!result.failures.length);
  }}
  for(const theme of themes){await e(`applyTheme('${theme}')`);await go('launcher');
    for(const selector of ['.pd-direct [data-pick=competitive]','.pd-direct [data-pick=balanced]','.pd-direct [data-pick=quality]','.pd-more','.prism-gear']){
      await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});await delay(100);
+     if(selector.startsWith('.pd-'))await openPicker();
      const point=await e(`(()=>{const el=document.querySelector('${selector}'),r=el.querySelector('svg').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
      await send('Input.dispatchMouseEvent',{type:'mouseMoved',...point});await delay(260);
      await check(theme+'/'+selector+': delayed plain-words hover tooltip',`document.querySelector('#prism-tooltip').matches(':popover-open')&&/[a-z]{2}/i.test(document.querySelector('#prism-tooltip').textContent)`);

@@ -17,7 +17,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors})=>{
     await check(theme+': score dialog has complete team halves',`!document.querySelector('#mstat-back').textContent.includes('undefined')&&document.querySelectorAll('.halves').length===2`);await shot(`step5-match-dialog-${theme}.png`);await e(`document.querySelector('#mstat-back').classList.add('hidden')`);
     await go('inventory');await e(`openPictureViewer('AK-47','Copper study','data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400"><path fill="#bc895f" d="M80 160h400v40H330l-35 105h-45l20-105H80z"/></svg>'));void 0`);await delay(350);
     await check(theme+': item viewer retains the shared glass surface',`document.querySelector('.skin-viewer-box').getClientRects().length>0&&getComputedStyle(document.querySelector('.skin-viewer-box')).backdropFilter.includes('blur')`);await shot(`step5-item-viewer-${theme}.png`);await e(`closeSkinViewer()`);
-    await go('launcher');await e(`document.querySelector('.pd-more').click()`);await delay(300);
+    await go('launcher');await e(`document.querySelector('.pd-trigger').click();document.querySelector('.pd-more').click()`);await delay(300);
     await check(theme+': profile popover scales from its centered trigger',`(()=>{const p=document.querySelector('.pd-pop'),r=p.getBoundingClientRect(),o=getComputedStyle(p).transformOrigin.split(' ');return !p.hidden&&Math.abs(parseFloat(o[0])-r.width/2)<2&&parseFloat(o[1])===0})()`);await shot(`step5-profile-popover-${theme}.png`);await e(`document.querySelector('.pd-more').click()`);
   }
   await check('supplement has no browser errors',errors.length===0);

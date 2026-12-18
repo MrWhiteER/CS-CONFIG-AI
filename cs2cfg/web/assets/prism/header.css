@@ -58,6 +58,45 @@
   pointer-events:none; transition:none !important;
 }
 #prism-app .prism-header .pd-more { flex:none; width:38px; height:30px; margin:0; padding:0; }
+/* One glass surface grows inside the reserved track; header siblings never move.
+   Text/icons crossfade together without being stretched by the surface. */
+#prism-app .prism-header .pd-glass {
+  position:absolute; inset:0; pointer-events:none; border-radius:14px;
+  border:1px solid var(--prism-edge); border-top-color:var(--prism-glint);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--ink) 4%,transparent),transparent 65%),var(--surface);
+  box-shadow:inset 0 1px 0 #ffffff12,0 3px 12px var(--sunk);
+  backdrop-filter:blur(14px) saturate(150%); transform-origin:50% 50%;
+  transition:transform 180ms var(--ease-out) !important;
+}
+#prism-app .prism-header .pd-trigger {
+  position:absolute; inset:0; margin:auto; width:min(156px,100%); height:44px;
+  display:flex; align-items:center; justify-content:center; gap:9px; padding:0 12px;
+  border:1px solid transparent !important; border-radius:14px; color:var(--ink);
+  background:transparent !important; box-shadow:none !important; backdrop-filter:none !important;
+  font-size:12px; font-weight:600; white-space:nowrap; opacity:1; visibility:visible;
+  transition:opacity 125ms var(--ease-out) !important;
+}
+#prism-app .prism-header .pd-current-icon { display:grid; place-items:center; color:var(--tone); }
+#prism-app .prism-header .pd-trigger svg { width:22px; height:22px; }
+#prism-app .prism-header .pd-rail {
+  position:absolute; inset:0; background:transparent; box-shadow:none; border-color:transparent;
+  backdrop-filter:none; opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity 125ms var(--ease-out) !important;
+}
+#prism-app .prism-header .pd[data-expanded=true] .pd-rail {
+  opacity:1; visibility:visible; pointer-events:auto;
+  transition:opacity 180ms var(--ease-out) !important;
+}
+#prism-app .prism-header .pd[data-expanded=true] .pd-trigger {
+  opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity 125ms var(--ease-out) !important;
+}
+html[data-prism-input=keyboard] #prism-app #profile-rail :is(.pd-glass,.pd-trigger,.pd-rail),
+html[data-prism-hidden] #prism-app #profile-rail :is(.pd-glass,.pd-trigger,.pd-rail) { transition:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  #prism-app .prism-header .pd-glass { transition:none !important; }
+  #prism-app .prism-header :is(.pd-trigger,.pd-rail) { transition-duration:125ms !important; }
+}
 #prism-app .prism-header :is(.pd-pop,.pd-caption,.pd-transition) { top:54px; }
 #prism-app .prism-header .rail-foot {
   position:static; inset:auto; width:auto; height:44px; padding:0; margin:0;

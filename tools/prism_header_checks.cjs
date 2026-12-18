@@ -15,7 +15,8 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,
  const themes=await e('THEMES.map(t=>t[0])');
  const resize=async width=>{await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:2,mobile:false});await delay(80)};
  const point=async selector=>e(`(()=>{const r=document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
- const click=async selector=>{const p=await point(selector);await send('Input.dispatchMouseEvent',{type:'mouseMoved',...p});await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});await delay(180)};
+ const openPicker=()=>e(`if(document.querySelector('#profile-rail').dataset.expanded!=='true')document.querySelector('.pd-trigger').click()`);
+ const click=async selector=>{if(selector==='.pd-more'){await openPicker();await delay(200)}const p=await point(selector);await send('Input.dispatchMouseEvent',{type:'mouseMoved',...p});await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});await delay(180)};
  const go=async tab=>{await e(`(async()=>{await selectTab('${tab}');document.activeElement?.blur();status.clear();document.querySelector('.scroll').scrollTop=0})()`);await delay(350)};
  const geometry=()=>e(`(()=>{
    const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height,cy:r.y+r.height/2}};
@@ -49,16 +50,17 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,
    await check(name+': themed glass bar',g.glass.includes('blur')&&!!g.ink);
  };
  const icons=['.brand .config-mark','#chip-cpu [data-hardware-icon]','#chip-gpu [data-hardware-icon]','#chip-ram [data-hardware-icon]','#chip-net [data-hardware-icon]',
-   '.pd-direct [data-pick=competitive] svg','.pd-direct [data-pick=balanced] svg','.pd-direct [data-pick=quality] svg','.pd-more svg','#dock-main .dock-face svg','#dock-main .dock-chevron','#updc .updc-face svg','#sync-indicator svg','.prism-gear svg'];
+   '.pd-trigger svg','.pd-direct [data-pick=competitive] svg','.pd-direct [data-pick=balanced] svg','.pd-direct [data-pick=quality] svg','.pd-more svg','#dock-main .dock-face svg','#dock-main .dock-chevron','#updc .updc-face svg','#sync-indicator svg','.prism-gear svg'];
  if(!process.env.PRISM_HEADER_DETAILS&&!process.env.PRISM_HEADER_COMPACT){
  for(const theme of themes)for(const width of [760,1100,1440]){
    await resize(width);await e(`applyTheme('${theme}');document.activeElement?.blur()`);await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});await delay(200);
    await fit(theme+'/'+width);
-   const focus=await e(`(async()=>{const failed=[],tested=[];for(const s of ${JSON.stringify(icons)}){const icon=document.querySelector('.prism-header '+s);if(!icon||!icon.getClientRects().length)continue;const owner=icon.closest('button,[tabindex]')||icon;owner.focus({preventScroll:true});await new Promise(r=>setTimeout(r,18));const tip=document.querySelector('#prism-tooltip');tested.push(s);if(document.activeElement!==owner||!tip.matches(':popover-open')||!/[a-z]{2}/i.test(tip.textContent)||!getComputedStyle(tip).backdropFilter.includes('blur'))failed.push(s)}document.activeElement?.blur();return {tested,failed}})()`);
+   const focus=await e(`(async()=>{const failed=[],tested=[];for(const s of ${JSON.stringify(icons)}){if(s.startsWith('.pd-direct')||s.startsWith('.pd-more')){if(document.querySelector('#profile-rail').dataset.expanded!=='true')document.querySelector('.pd-trigger').click();}const icon=document.querySelector('.prism-header '+s);if(!icon||!icon.getClientRects().length)continue;const owner=icon.closest('button,[tabindex]')||icon;owner.focus({preventScroll:true});await new Promise(r=>setTimeout(r,18));const tip=document.querySelector('#prism-tooltip');tested.push(s);if(document.activeElement!==owner||!tip.matches(':popover-open')||!/[a-z]{2}/i.test(tip.textContent)||!getComputedStyle(tip).backdropFilter.includes('blur'))failed.push(s)}document.activeElement?.blur();return {tested,failed}})()`);
    audits.push({name:theme+'/'+width+'/focus',...focus});
    await check(theme+'/'+width+': every visible header icon explains itself on focus',focus.tested.length>=12&&focus.failed.length===0);
    // Hover each original icon, including dynamically-rendered account/update art.
    for(const selector of icons){
+     if(selector.startsWith('.pd-direct')||selector.startsWith('.pd-more')){await openPicker();await delay(200)}
      const visible=await e(`(()=>{const r=document.querySelector('.prism-header ${selector}')?.getBoundingClientRect();return !!r?.width&&!!r?.height})()`);if(!visible)continue;
      const p=await point('.prism-header '+selector);await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:2});await delay(100);await send('Input.dispatchMouseEvent',{type:'mouseMoved',...p});await delay(250);
      const explained=await e(`document.querySelector('#prism-tooltip').matches(':popover-open')&&/[a-z]{2}/i.test(document.querySelector('#prism-tooltip').textContent)`);
@@ -110,7 +112,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,
  }
  if(process.env.PRISM_HEADER_COMPACT){await check('no production browser errors',errors.length===0);return}
  await resize(1440);await go('launcher');
- await e(`document.querySelector('.pd-direct [data-pick=balanced]').focus()`);
+ await openPicker();await e(`document.querySelector('.pd-direct [data-pick=balanced]').focus()`);
  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
  await check('preset keyboard navigation is preserved',`document.activeElement.dataset.pick==='quality'`);

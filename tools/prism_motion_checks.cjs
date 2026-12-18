@@ -4,6 +4,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
   const pointer=()=>e(`document.documentElement.dataset.prismInput='pointer'`);
   const go=async(tab)=>{await pointer();await e(`selectTab('${tab}');document.querySelector('.scroll').scrollTop=0;status.clear();document.activeElement?.blur()`);await send('Input.dispatchMouseEvent',{type:'mouseMoved',x:4,y:4});};
   async function click(selector) {
+    if(selector.startsWith('.pd-direct')||selector==='.pd-more'){await e(`document.querySelector('.pd-trigger').click()`);await delay(200)}
     const p=await e(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});el.scrollIntoView({block:'nearest'});const r=el.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
     await send('Input.dispatchMouseEvent',{type:'mouseMoved',...p});
     await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});
