@@ -32,7 +32,9 @@ html body::before, html body::after, #mode-glow { display:none; }
 #prism-app [data-panel="cs2"] .editor { min-height:320px; }
 #prism-app .scroll:has(> [data-panel="cs2"]:not(.hidden)) { overflow-y:auto; }
 body #prism-app {
-  position:relative; display:block; margin:18px; width:calc(100% - 36px);
+  --prism-section-gap:20px;
+  position:relative; display:flex; flex-direction:column; gap:var(--prism-section-gap);
+  padding:16px 24px 96px; margin:18px; width:calc(100% - 36px);
   height:calc(100dvh - 36px); min-width:0; overflow:hidden;
   border:1px solid var(--prism-edge); border-top-color:var(--prism-glint);
   border-radius:32px; background:color-mix(in srgb, var(--panel) 12%, transparent);
@@ -54,9 +56,10 @@ body #prism-app {
 #prism-app .dock-main { width:100%; }
 #prism-app .updc { width:155px; margin:0; min-height:44px; }
 #prism-app .updc-txt { opacity:1; width:auto; max-width:none; transform:none; }
-#prism-app .stage { position:absolute; top:144px; bottom:96px; left:38px; right:38px; margin:0; padding:0; min-width:0; width:auto; background:none; border:0; border-radius:0; overflow:visible; }
-#prism-app[data-workspace="stats"] .stage, #prism-app[data-workspace="advanced"] .stage { top:239px; }
-#prism-app[data-script-tools="true"] .stage, #prism-app[data-graphics-tools="true"] .stage { top:284px; }
+/* Header, optional context and content share normal flow. Hidden navigation
+   consumes no row; no offsets remain from the old two-row toolbar. The stage
+   keeps its own scrollport and the fixed bottom-navigation reservation. */
+#prism-app .stage { position:relative; flex:1; margin:0 14px; padding:0; min-width:0; width:auto; background:none; border:0; border-radius:0; overflow:visible; }
 #prism-app .scroll { padding:0 0 20px; scrollbar-width:thin; scrollbar-color:var(--prism-edge) transparent; min-height:0; }
 #prism-app .topbar { position:fixed; left:57px; right:57px; top:90px; width:auto; height:48px; min-height:0; padding:0 0 8px; margin:0; border:0; border-bottom:1px solid var(--line); background:none; box-shadow:none; border-radius:0; gap:10px; z-index:5; }
 #prism-app #status:empty { display:none; }
@@ -89,7 +92,7 @@ body #prism-app {
 }
 #prism-app .prism-nav-host .prism-gear { position:absolute; top:24px; right:28px; width:44px; height:44px; min-height:0; padding:11px; margin:0; border-radius:50%; color:var(--ink); z-index:6; }
 .prism-gear .tx { display:none!important; }
-.prism-context { position:absolute; left:38px; right:38px; top:136px; z-index:3; }
+.prism-context { position:relative; flex:none; margin:0 14px; z-index:3; }
 .prism-context h1 { margin:0 0 12px; font-size:24px; font-weight:550; letter-spacing:-.04em; }
 .prism-context h1 small { margin-left:12px; font-size:10px; font-weight:400; letter-spacing:.04em; color:var(--muted); }
 .prism-context .prism-segments>button { min-height:37px; padding:8px 18px; }
@@ -143,7 +146,7 @@ html[data-prism-input="keyboard"] #prism-app .dock-panel { transition:none; }
   .prism-footer span:last-child { display:none; }
 }
 @media (max-width:760px) {
-  body #prism-app { margin:8px; width:calc(100% - 16px); height:calc(100dvh - 16px); border-radius:24px; }
+  body #prism-app { padding-inline:18px; margin:8px; width:calc(100% - 16px); height:calc(100dvh - 16px); border-radius:24px; }
   #prism-app .rail-head { left:18px; top:22px; }
   #prism-app .rail-head .brand>div { font-size:12px; }
   #prism-app .rail-foot { right:74px; gap:4px; }
@@ -154,8 +157,8 @@ html[data-prism-input="keyboard"] #prism-app .dock-panel { transition:none; }
   #prism-app .prism-nav-host .prism-gear { right:18px; }
   #prism-app .topbar { left:27px; right:27px; top:82px; gap:5px; }
   #prism-app .scorebar { display:none; }
-  #prism-app .stage { left:18px; right:18px; }
-  .prism-context { left:18px; right:18px; }
+  #prism-app .stage { margin-inline:0; }
+  .prism-context { margin-inline:0; }
   .prism-context .prism-segments { gap:1px; padding:4px; width:100%; }
   .prism-context .prism-segments>button { padding:8px; flex:1; font-size:11px; }
   #prism-app .prism-context #prism-advanced-tabs .tx { display:none; }
