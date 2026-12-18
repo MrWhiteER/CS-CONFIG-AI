@@ -77,6 +77,17 @@ html body .prism-gear { border-radius:50% !important; }
 html body .prism-bubble { --glass-control:color-mix(in srgb,var(--ink) 9%,transparent); border-radius:30px !important; }
 html body .prism-bubble { transition:none !important; }
 html body .seg-thumb { --glass-control:color-mix(in srgb,var(--accent) 15%,transparent); }
+/* A consistent gutter keeps neighbouring glass edges distinct in every theme.
+   Bordered tracks use the same inset on all four sides; unframed rows keep
+   their existing layout and gain only the missing space between controls. */
+html body :is(.segbar,.segbar.mini,.fc-sources,.kb-mode,.chg-pick,.chist-filter) { gap:6px; padding:6px; }
+html body :is(.subtabs,#plug-tabs,.fc-metric,.kbsw-row,.ms-pick,.aim-fill) { gap:6px; }
+html body .themes { padding:6px; }
+html body .settings-box .bias { gap:6px; padding:6px; }
+html body .settings-box .bias .bias-thumb {
+  top:6px; bottom:6px; left:6px; width:calc((100% - 24px)/3);
+  transform:translateX(calc(var(--bias-index) * (100% + 6px)));
+}
 /* Real checkboxes retain their hit target, form semantics and all existing handlers. */
 html body input:is([type="checkbox"],[type="radio"]) {
   appearance:none; -webkit-appearance:none; position:relative; display:inline-grid; place-items:center;

@@ -9142,18 +9142,21 @@ const profileRail = (() => {
   function paint(announce = true) {
     const next = document.body.dataset.intent || intent;
     if (!names.includes(next)) return;
-    const before = current, oldTransform = seat.style.transform, oldTone = root.style.getPropertyValue('--tone');
+    // Sample the displayed frame before cancelling so rapid picks retarget
+    // from the moving bubble, rather than from its previous destination.
+    const before = current, oldTransform = getComputedStyle(seat).transform;
     stop(); current = next;
     root.style.setProperty('--tone',`var(--neon-${current})`);
     root.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-checked',String(b.dataset.pick === current)));
     resetTabs();
     const target = radios(direct)[names.indexOf(current)];
-    seat.style.width = target.offsetWidth + 'px';
-    seat.style.transform = `translateX(${target.offsetLeft - 4}px)`;
+    const rail = root.querySelector('.pd-rail'), box = rail.getBoundingClientRect(), button = target.getBoundingClientRect();
+    const x = button.left - box.left - rail.clientLeft + 2, y = button.top - box.top - rail.clientTop + 2;
+    seat.style.transform = `translate(${x}px,${y}px) scale(${(button.width - 4)/100},${(button.height - 4)/34})`;
     caption.querySelector('b').textContent = labels[names.indexOf(current)];
     syncStatus();
     if (before !== current && announce) {
-      animate(seat,[{transform:oldTransform,background:`color-mix(in srgb,${oldTone} 16%,transparent)`,borderColor:`color-mix(in srgb,${oldTone} 50%,transparent)`},{transform:seat.style.transform,background:`color-mix(in srgb,var(--tone) 16%,transparent)`,borderColor:'color-mix(in srgb,var(--tone) 50%,transparent)'}],560);
+      animate(seat,[{transform:oldTransform},{transform:seat.style.transform}],260);
       const message = `${labels[names.indexOf(before)]} → ${labels[names.indexOf(current)]} · Profile selected`;
       hideCaption();
       root.querySelector('.pd-live').textContent = message;
