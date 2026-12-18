@@ -6428,13 +6428,65 @@ const startup = (() => {
   <div class="rail-grip" id="rail-grip" role="separator" aria-orientation="vertical"
        title="Drag to resize \u00b7 double-click to fold"></div>
 
-  <aside class="rail">
-    <div class="rail-head">
-      <div class="brand"><span class="config-mark" aria-hidden="true"></span><div>CS CONFIG<span>AI / PLAY YOUR WAY</span></div></div>
-      <div class="rail-label">Workspace</div>
+  <div class="tabs prism-nav-host">
+  <header class="prism-header topbar" aria-label="Workspace toolbar">
+    <div class="prism-header-left">
+      <div class="rail-head">
+        <div class="brand"><span class="config-mark" aria-hidden="true"></span><div>CS CONFIG<span>AI / PLAY YOUR WAY</span></div></div>
+        <div class="rail-label">Workspace</div>
+      </div>
+      <div class="prism-telemetry" aria-label="Live system readings">
+        <span class="chip" id="chip-cpu"><span data-hardware-icon="cpu"></span> <b>—</b></span>
+        <span class="chip" id="chip-gpu"><span data-hardware-icon="gpu"></span> <b>—</b></span>
+        <span class="chip" id="chip-ram"><span data-hardware-icon="ram"></span> <b>—</b></span>
+        <div class="net-control">
+          <button type="button" class="chip" id="chip-net" aria-expanded="false" aria-controls="net-card" title="Connection details"><span data-hardware-icon="network"></span> <b id="net-summary">Not tested</b></button>
+          <section id="net-card" class="net-popover" role="region" aria-label="Connection details" hidden>
+            <div class="net-popover-head"><h2>Connection</h2><button type="button" class="btn small" id="net-run" title="Test ping and download speed">Run test</button></div>
+            <p class="sub">Real download sample, then router and internet ping.</p>
+            <div id="net-out" aria-live="polite"><p class="sub">The download sample can briefly slow other traffic.</p></div>
+          </section>
+        </div>
+      </div>
     </div>
+    <div class="pd" id="profile-rail"></div>
+    <div class="rail-foot">
+      <section class="accounts-dock" id="accounts-dock" aria-label="Connected accounts">
+        <button type="button" class="dock-row dock-main" id="dock-main" aria-expanded="false" aria-controls="dock-panel" aria-haspopup="dialog"></button>
+        <div id="dock-panel" class="dock-panel" popover="manual" role="dialog" aria-label="Accounts" inert>
+          <div class="dock-heading">Your accounts<span class="dock-summary" id="dock-summary"></span></div>
+          <div id="dock-rows"></div>
+        </div>
+      </section>
+      <button class="updc" id="updc" aria-haspopup="dialog" aria-expanded="false"
+              aria-controls="updc-pop" title="Update centre">
+        <span class="updc-face">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <circle class="updc-ring-bg" cx="18" cy="18" r="15.6"/>
+          </svg>
+        </span>
+        <span class="updc-txt">
+          <p class="updc-say">Update centre</p>
+          <p class="updc-sub">Starting&hellip;</p>
+        </span>
+      </button>
 
-    <div class="tabs prism-nav-host">
+      <div class="sync-control" id="sync-control">
+        <button type="button" id="sync-indicator" class="sync-indicator" aria-expanded="false" aria-controls="sync-popover" title="Sync with your Steam account" aria-label="Sync with your Steam account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span id="sync-label">Sync</span></button>
+        <div id="sync-popover" class="sync-popover" role="region" aria-label="Sync with your Steam account" hidden>
+          <h3>Your Steam account</h3><p id="sync-detail" aria-live="polite">Checking sync status&hellip;</p>
+          <button type="button" id="sync-permission" class="setup-action" hidden>Allow config files</button>
+          <button type="button" id="sync-now" class="setup-action">Sync now</button>
+          <label class="setup-toggle"><span><b>Sync automatically</b><small>Keep this PC up to date</small></span><input type="checkbox" id="sync-auto" aria-label="Sync automatically" checked></label>
+        </div>
+      </div>
+      <nav class="prism-gear-group" role="tablist" aria-label="App settings"><button class="tab prism-gear" data-tab="settings" role="tab" aria-selected="false" title="App settings" aria-label="App settings">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/><circle cx="12" cy="12" r="3"/></svg></i><span class="tx">Settings</span></button></nav>
+    </div>
+    <div class="scorebar" id="scorebar"></div>
+  </header>
+
+  <aside class="rail">
       <nav class="prism-main prism-segments" id="prism-main-tabs" role="tablist" aria-label="Main navigation">
         <span class="prism-bubble" aria-hidden="true"></span><button class="tab" data-tab="launcher" role="tab" aria-selected="true" title="Play" aria-controls="panel-launcher">
         <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></i><span class="tx">Play</span></button>
@@ -6461,69 +6513,17 @@ const startup = (() => {
         <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l9.5-9.5M14.5 4.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM19 13l.6 1.4 1.4.6-1.4.6L19 17l-.6-1.4-1.4-.6 1.4-.6z"/></svg></i><span class="tx">Script Builder</span></button></nav>
         <nav class="prism-segments prism-graphics-tools" id="prism-graphics-tabs" role="tablist" aria-label="Graphics tools" hidden><span class="prism-bubble" aria-hidden="true"></span><button type="button" role="tab" data-shell-tab="gpu" aria-selected="true">Display &amp; driver</button><button type="button" role="tab" data-shell-tab="settings" data-settings-sub="nvidia" aria-selected="false">NVIDIA</button></nav>
       </div>
-      <nav class="prism-gear-group" role="tablist" aria-label="App settings"><button class="tab prism-gear" data-tab="settings" role="tab" aria-selected="false" title="App settings" aria-label="App settings">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/><circle cx="12" cy="12" r="3"/></svg></i><span class="tx">Settings</span></button></nav>
-    </div>
 
-    <!-- Main identity expands into connected accounts and Steam switching. -->
-    <div class="rail-foot">
-      <section class="accounts-dock" id="accounts-dock" aria-label="Connected accounts">
-        <button type="button" class="dock-row dock-main" id="dock-main" aria-expanded="false" aria-controls="dock-panel" aria-haspopup="dialog"></button>
-        <div id="dock-panel" class="dock-panel" popover="manual" role="dialog" aria-label="Accounts" inert>
-          <div class="dock-heading">Your accounts<span class="dock-summary" id="dock-summary"></span></div>
-          <div id="dock-rows"></div>
-        </div>
-      </section>
-      <button class="updc" id="updc" aria-haspopup="dialog" aria-expanded="false"
-              aria-controls="updc-pop" title="Update centre">
-        <span class="updc-face">
-          <svg viewBox="0 0 36 36" aria-hidden="true">
-            <circle class="updc-ring-bg" cx="18" cy="18" r="15.6"/>
-          </svg>
-        </span>
-        <span class="updc-txt">
-          <p class="updc-say">Update centre</p>
-          <p class="updc-sub">Starting&hellip;</p>
-        </span>
-      </button>
-
-    </div>
   </aside>
+  </div>
 
-  <!-- The update centre, opened from the foot of the rail. Centred on the
-       screen because it is a thing you stop and read. -->
+  <!-- The update centre opens from the header; its dialog remains centred. -->
   <div class="updc-veil hidden" id="updc-pop">
     <div class="updc-dialog" role="dialog" aria-modal="true"
          aria-label="Update centre" id="updc-dialog"></div>
   </div>
 
   <main class="stage">
-
-    <div class="topbar">
-      <span class="chip" id="chip-cpu"><span data-hardware-icon="cpu"></span> <b>—</b></span>
-      <span class="chip" id="chip-gpu"><span data-hardware-icon="gpu"></span> <b>—</b></span>
-      <span class="chip" id="chip-ram"><span data-hardware-icon="ram"></span> <b>—</b></span>
-      <div class="net-control">
-        <button type="button" class="chip" id="chip-net" aria-expanded="false" aria-controls="net-card" title="Connection details"><span data-hardware-icon="network"></span> <b id="net-summary">Not tested</b></button>
-        <section id="net-card" class="net-popover" role="region" aria-label="Connection details" hidden>
-          <div class="net-popover-head"><h2>Connection</h2><button type="button" class="btn small" id="net-run" title="Test ping and download speed">Run test</button></div>
-          <p class="sub">Real download sample, then router and internet ping.</p>
-          <div id="net-out" aria-live="polite"><p class="sub">The download sample can briefly slow other traffic.</p></div>
-        </section>
-      </div>
-      <span class="spacer"></span>
-      <div class="pd" id="profile-rail"></div>
-      <div class="scorebar" id="scorebar"></div>
-      <div class="sync-control" id="sync-control">
-        <button type="button" id="sync-indicator" class="sync-indicator" aria-expanded="false" aria-controls="sync-popover" title="Sync with your Steam account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span id="sync-label">Sync</span></button>
-        <div id="sync-popover" class="sync-popover" role="region" aria-label="Sync with your Steam account" hidden>
-          <h3>Your Steam account</h3><p id="sync-detail" aria-live="polite">Checking sync status&hellip;</p>
-          <button type="button" id="sync-permission" class="setup-action" hidden>Allow config files</button>
-          <button type="button" id="sync-now" class="setup-action">Sync now</button>
-          <label class="setup-toggle"><span><b>Sync automatically</b><small>Keep this PC up to date</small></span><input type="checkbox" id="sync-auto" aria-label="Sync automatically" checked></label>
-        </div>
-      </div>
-    </div>
 
     <div id="status" aria-label="Notifications"></div>
 
@@ -7509,6 +7509,7 @@ const startup = (() => {
 <link rel="stylesheet" href="assets/prism/motion.css">
 <link rel="stylesheet" href="assets/prism/simple.css">
 <link rel="stylesheet" href="assets/prism/builder.css">
+<link rel="stylesheet" href="assets/prism/header.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -8795,8 +8796,11 @@ $('chip-net').addEventListener('click', () => {
 function positionNetDetails() {
   if ($('net-card').hidden) return;
   const rect = $('chip-net').getBoundingClientRect();
-  $('net-card').style.left = Math.max(16, Math.min(rect.left, innerWidth - $('net-card').offsetWidth - 16)) + 'px';
-  $('net-card').style.top = rect.bottom + 12 + 'px';
+  const card = $('net-card'), parent = card.offsetParent;
+  const origin = parent ? parent.getBoundingClientRect() : {left:0, top:0};
+  // The header owns this popover now; convert viewport positions to its space.
+  card.style.left = Math.max(16, Math.min(rect.left, innerWidth - card.offsetWidth - 16)) - origin.left - (parent?.clientLeft || 0) + 'px';
+  card.style.top = rect.bottom + 12 - origin.top - (parent?.clientTop || 0) + 'px';
 }
 document.addEventListener('click', event => {
   if (!event.target.closest('.net-control')) closeNetDetails();

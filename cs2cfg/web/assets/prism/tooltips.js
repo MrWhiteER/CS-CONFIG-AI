@@ -23,7 +23,7 @@
   let target = null, owner = null, timer, closing, recent = 0, titles = [];
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const interactive = 'button,a[href],input,select,textarea,[tabindex]';
-  const iconSelector = '[data-hardware-icon],.hw-icon,.ic,.glyph,.fx-icon,.fix-ic,.fc-logo,.fc-stats-logo,.fc-cs2-logo,.nv-mark,.nv-tab-mark,.nv-mini,.config-mark,.prism-icon,.app-arrow,svg,img[alt]';
+  const iconSelector = '[data-hardware-icon],.hw-icon,.ic,.glyph,.fx-icon,.fix-ic,.fc-logo,.fc-stats-logo,.fc-cs2-logo,.nv-mark,.nv-tab-mark,.nv-mini,.config-mark,.prism-icon,.app-arrow,.dock-face,svg,img[alt]';
   const illustration = '.sb-builder-scene,.simple-scene,.hero-scene,.hero-art,.fix-wallpaper,.fc-plot,.fc-mini,.ms-svg,.aim-scene,.aim-target,.hero-background,.hero-banner,.hero-keypress,.skin-viewer,#prism-tooltip';
   function iconAt(node) {
     if (!(node instanceof Element) || node.closest('#prism-tooltip')) return null;
@@ -88,8 +88,11 @@
   }
   function show(icon, keyboard) {
     if (!icon.isConnected || !icon.getClientRects().length) return;
+    // A focus-induced scroll can reposition an already open explanation.
+    // Restore its temporarily removed native title before resolving the words.
+    restore();
     const label = words(icon); if (!label) return;
-    clearTimeout(closing); restore();
+    clearTimeout(closing);
     for (let element = icon; element && element !== document.body; element = element.parentElement) {
       if (element.hasAttribute('title')) { titles.push([element,element.getAttribute('title')]); element.removeAttribute('title'); }
     }
