@@ -24,7 +24,7 @@
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
   const interactive = 'button,a[href],input,select,textarea,[tabindex]';
   const iconSelector = '[data-hardware-icon],.hw-icon,.ic,.glyph,.fx-icon,.fix-ic,.fc-logo,.fc-stats-logo,.fc-cs2-logo,.nv-mark,.nv-tab-mark,.nv-mini,.config-mark,.prism-icon,.app-arrow,svg,img[alt]';
-  const illustration = '.simple-scene,.hero-scene,.hero-art,.fix-wallpaper,.fc-plot,.fc-mini,.ms-svg,.aim-scene,.aim-target,.hero-background,.hero-banner,.hero-keypress,.skin-viewer,#prism-tooltip';
+  const illustration = '.sb-builder-scene,.simple-scene,.hero-scene,.hero-art,.fix-wallpaper,.fc-plot,.fc-mini,.ms-svg,.aim-scene,.aim-target,.hero-background,.hero-banner,.hero-keypress,.skin-viewer,#prism-tooltip';
   function iconAt(node) {
     if (!(node instanceof Element) || node.closest('#prism-tooltip')) return null;
     const icon = node.closest(iconSelector);

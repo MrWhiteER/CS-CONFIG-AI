@@ -45,7 +45,7 @@
   function iconize(root) {
     const selector='.ic,.hw-icon,.prism-icon,.glyph,.fx-icon,.fix-ic,.nv-tab-mark,.nv-mark,.config-mark,.fc-logo,.fc-stats-logo,.fc-cs2-logo,.app-arrow,svg[tabindex],button svg,a svg,[role="button"] svg';
     for(const el of [...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll?.(selector)||[]]) {
-      if(el.closest('.simple-scene,.hero-scene,.hero-art,.aim-scene,.aim-target,.fix-wallpaper,.fc-plot,.fc-mini,.ms-svg,#prism-tooltip')||el.parentElement?.closest('[data-prism-motion-icon]'))continue;
+      if(el.closest('.sb-builder-scene,.simple-scene,.hero-scene,.hero-art,.aim-scene,.aim-target,.fix-wallpaper,.fc-plot,.fc-mini,.ms-svg,#prism-tooltip')||el.parentElement?.closest('[data-prism-motion-icon]'))continue;
       if(!el.hasAttribute('data-prism-motion-icon'))el.setAttribute('data-prism-motion-icon','');
     }
   }

@@ -2,7 +2,7 @@
    node tools/prism_components_capture.cjs. Chrome/CDP, no npm dependencies. */
 'use strict';
 const fs=require('fs'),path=require('path'),cp=require('child_process'),http=require('http'),vm=require('vm'),assert=require('assert');
-const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP6?'tmp/prism-step6':process.env.PRISM_STEP5?'tmp/prism-step5':process.env.PRISM_STEP4?'tmp/prism-step4':process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
+const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP7?'tmp/prism-step7':process.env.PRISM_STEP6?'tmp/prism-step6':process.env.PRISM_STEP5?'tmp/prism-step5':process.env.PRISM_STEP4?'tmp/prism-step4':process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(work,{recursive:true});
 const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
 const source=read('cs2cfg/web/index.html');
@@ -156,6 +156,10 @@ async function idle(name){
  fs.writeFileSync(path.join(work,'boot.json'),JSON.stringify({errors,unknown:[...unknown],calls},null,2));
  console.log('Boot:',JSON.stringify({errors,unknown:[...unknown]}));
  await check('full production page boots',`typeof PrismGlass!=='undefined'&&startup.finished`);
+ if(process.env.PRISM_STEP7){
+   await require('./prism_builder_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out});
+   console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
+ }
  if(process.env.PRISM_STEP6){
    await require('./prism_simple_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out,configure:mock=>{simpleMock=mock},model:cs2});
    console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
@@ -259,6 +263,6 @@ async function idle(name){
  await check('no production browser errors',errors.length===0);
  console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,unknown:[...unknown],errors}));
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{
- fs.writeFileSync(process.env.PRISM_STEP6?path.join(out,'step6-checks.json'):process.env.PRISM_STEP5_REFRESH?path.join(out,'step5-refresh-checks.json'):process.env.PRISM_STEP5?path.join(out,'step5-checks.json'):process.env.PRISM_STEP4?path.join(out,'step4-checks.json'):process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
+ fs.writeFileSync(process.env.PRISM_STEP7?path.join(out,'step7-checks.json'):process.env.PRISM_STEP6?path.join(out,'step6-checks.json'):process.env.PRISM_STEP5_REFRESH?path.join(out,'step5-refresh-checks.json'):process.env.PRISM_STEP5?path.join(out,'step5-checks.json'):process.env.PRISM_STEP4?path.join(out,'step4-checks.json'):process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
  socket?.close();browser?.kill();server?.close();
 });

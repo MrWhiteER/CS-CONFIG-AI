@@ -6940,11 +6940,9 @@ const startup = (() => {
           <div class="eyebrow">Make your own</div>
           <h2>Script Builder</h2>
           <p>
-            Put several actions on one key without writing any code. Pick what
-            should happen, pick a key, and the app writes it into your config.
-            Preview the commands and simulate key presses before saving.
-            Checks cover config syntax, releases and documented input limits;
-            server and anti-cheat policies still apply.
+            Pick actions and a key. Preview the character and generated commands,
+            then save to your config. Syntax, release and input-limit checks still
+            apply; server and anti-cheat policies also apply.
           </p>
         </div>
       </div>
@@ -7510,6 +7508,7 @@ const startup = (() => {
 <link rel="stylesheet" href="assets/prism/sounds.css">
 <link rel="stylesheet" href="assets/prism/motion.css">
 <link rel="stylesheet" href="assets/prism/simple.css">
+<link rel="stylesheet" href="assets/prism/builder.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -18050,6 +18049,8 @@ function sbSide() {
 function sbRender() {
   const box = $("sb-out");
   if (!box || !sb.data) return;
+  // Keep the rig and its input capture alive across check-result re-renders.
+  globalThis.PrismBuilder?.detach();
   const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
   const keepSel = keep ? {attr: [...keep.attributes].filter(a => a.name.startsWith("data-sb") || a.name === "id").map(a => a.name + '="' + a.value + '"'),
     pos: keep.selectionStart} : null;
@@ -18083,6 +18084,7 @@ function sbRender() {
     '</div></div></div>' +
     sbLinesStep() +
     '</section><section class="sb-card sb-side">' + sbSaved() + sbSide() + '</section></div>';
+  globalThis.PrismBuilder?.mount(sb);
   if (keepSel && keepSel.attr.length) {
     const again = box.querySelector("[" + keepSel.attr[0] + "]");
     if (again) { again.focus(); try { if (keepSel.pos != null) again.setSelectionRange(keepSel.pos, keepSel.pos); } catch (_) {} }
@@ -19468,6 +19470,7 @@ $("rescan").addEventListener("click", () => scan(true));
 <script src="assets/prism/tooltips.js"></script>
 <script src="assets/prism/motion.js"></script>
 <script src="assets/prism/simple.js"></script>
+<script src="assets/prism/builder.js"></script>
 <script src="/workbench.js"></script>
 <script>
 // The screen CS2 opens on. Picked by the player, kept per PC.
