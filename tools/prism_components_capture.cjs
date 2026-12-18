@@ -156,6 +156,8 @@ async function idle(name){
  const raw=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params,sessionId}))});
  const {targetId}=await raw('Target.createTarget',{url:'about:blank'}),{sessionId}=await raw('Target.attachToTarget',{targetId,flatten:true});send=(method,params)=>raw(method,params,sessionId);
  await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:2,mobile:false});
+ // PRISM_CPU_THROTTLE=4 reproduces a slow CI runner on a fast PC.
+ if(process.env.PRISM_CPU_THROTTLE)await send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.PRISM_CPU_THROTTLE)});
  if(process.env.PRISM_STEP4)await send('Page.addScriptToEvaluateOnNewDocument',{source:require('./prism_sounds_checks.cjs').bootstrap});
  await send('Fetch.enable',{patterns:[{urlPattern:'https://fixture.invalid/*'}]});
  await send('Page.navigate',{url:base});

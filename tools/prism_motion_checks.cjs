@@ -10,24 +10,30 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
     await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});
     await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});
   }
-  const motion=()=>e(`document.getAnimations().filter(a=>a.playState==='running').map(a=>({target:a.effect?.target?.id||a.effect?.target?.getAttribute('class'),frames:a.effect.getKeyframes(),timing:a.effect.getTiming()}))`);
+  // Sample on the frame after the controller's own flush: event-ordered, not a wall-clock guess.
+  const flushed=()=>e(`new Promise(r=>requestAnimationFrame(()=>r(PrismMotion.pending)))`);
+  const landed=()=>e(`Promise.all(document.getAnimations().filter(a=>a.effect?.getTiming().iterations!==Infinity).map(a=>a.finished.catch(()=>0))).then(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))`);
+  const motion=async()=>{await flushed();return e(`document.getAnimations().filter(a=>a.playState==='running').map(a=>({target:a.effect?.target?.id||a.effect?.target?.getAttribute('class'),frames:a.effect.getKeyframes(),timing:a.effect.getTiming()}))`);};
   const props=frames=>frames.every(f=>Object.keys(f).every(k=>['offset','computedOffset','easing','composite','transform','opacity'].includes(k)));
   await check('motion controller loaded and existing panels preserved',`!!PrismMotion&&document.querySelectorAll('.tab-panel').length===13`);
   await delay(700);await e('status.clear()');
-  await go('cs2');await delay(40);
+  await go('cs2');
   let running=await motion();audits.push({name:'first tool entrance',animations:running});
   await check('tool entrance runs on the compositor',running.some(a=>a.frames.some(f=>f.transform))&&running.every(a=>props(a.frames)));
   await check('tool group completes inside 300 ms',running.every(a=>a.timing.duration+a.timing.delay<=300));
   await check('one entrance per container, no nested flights',`(()=>{const a=document.getAnimations().filter(a=>a.playState==='running'&&!(a instanceof CSSTransition)&&a.effect?.target?.closest('.tab-panel')&&a.effect.getKeyframes().some(f=>'opacity'in f)).map(a=>a.effect.target);return !a.some(el=>a.some(parent=>parent!==el&&parent.contains(el)))})()`);
-  await delay(330);await check('completed flights release animation effects',`PrismMotion.active===0&&!PrismMotion.pending`);
+  await landed();await check('completed flights release animation effects',`PrismMotion.active===0&&!PrismMotion.pending`);
   // Deliberate first-load sibling cards, then repeated entry as one gesture.
-  await go('launcher');await delay(30);await e(`selectTab('fix')`);await delay(40);
+  // The survey reply is part of the first view: read it before the visit so the
+  // wave is judged on real cards, not on how fast this runner answers HTTP.
+  await e(`loadFixes()`);
+  await go('launcher');await flushed();await e(`selectTab('fix')`);
   const wave=await motion();audits.push({name:'first Fix It wave',animations:wave});
   await check('first tool uses non-uniform overlapping support delays',wave.some(a=>a.timing.delay===40)&&wave.some(a=>a.timing.delay===70)&&wave.every(a=>a.timing.delay+a.timing.duration<300));
   for(const tab of ['inventory','skins','cs2','keyboard','builder','workshop','files','fix','faceit','launcher']) {await go(tab);await delay(15);}
-  await delay(400);
+  await landed();
   await check('rapid navigation leaves one panel and no old flights',`document.querySelectorAll('.tab-panel:not(.hidden)').length===1&&activeTab==='launcher'&&PrismMotion.active===0&&document.getAnimations().every(a=>a.playState!=='running')`);
-  await go('cs2');await delay(40);
+  await go('cs2');await flushed();
   await check('repeated navigation is one short entrance, no stagger',`(()=>{const a=document.querySelector('[data-panel=cs2]').getAnimations();return a.length===1&&a[0].effect.getTiming().delay===0&&a[0].effect.getTiming().duration===160})()`);
   await go('settings');await e(`setSettingsSub('config')`);await delay(30);await e(`setSettingsSub('sound')`);await delay(30);await e(`setSettingsSub('mouse')`);await delay(350);
   await check('sub-tab reversal leaves only its selected pane',`settingsSub==='mouse'&&document.querySelectorAll('[data-panel=settings] .subpane:not(.hidden)').length===1&&PrismMotion.active===0`);
@@ -55,9 +61,9 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
   await check('keyboard navigation never choreographs a view',`PrismMotion.active===0&&document.querySelector('[data-panel=inventory]').getAnimations({subtree:true}).length===0`);
   await send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await delay(80);
-  await go('fix');await delay(30);running=await motion();audits.push({name:'reduced entrance',animations:running});
+  await go('fix');running=await motion();audits.push({name:'reduced entrance',animations:running});
   await check('reduced motion collapses choreography to a short fade',running.length>0&&running.every(a=>a.timing.delay===0&&a.timing.duration<=160&&a.frames.every(f=>!('transform'in f))));
-  await delay(200);await check('reduced motion releases every motion flight',`PrismMotion.active===0`);
+  await landed();await check('reduced motion releases every motion flight',`PrismMotion.active===0`);
   await e(`appAsk('Keep your unsaved settings?',{yes:'Save changes',no:'Keep editing'});void 0`);await delay(30);
   running=await motion();await check('reduced-motion dialog uses opacity only',running.every(a=>a.frames.every(f=>!('transform'in f))));await e(`document.querySelector('[data-ask=no]').click()`);
   await send('Emulation.setEmulatedMedia',{features:[]});
@@ -95,7 +101,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
   await e(`(async()=>{const original=api;try{api=async(route,body)=>{const d=await original(route,body);if(route==='/api/monitor')d.cpu.percent=47;return d;};await pollLive();}finally{api=original;}})()`);
   await check('live sensor changes show exact values without text or stroke tweens',`document.querySelector('#live-gauges .val').textContent==='47'&&homeMotion.jobs.size===0&&!homeMotion.raf`);
   await e(`pollLive()`);
-  await click('.pd-direct [data-pick=quality]');await delay(30);
+  await click('.pd-direct [data-pick=quality]');
   running=await motion();await check('profile picker uses bounded transform and opacity only',running.every(a=>props(a.frames)&&a.timing.duration<=300));
   // Every changed screen, gear subsection and floating surface, dark and day.
   const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['workshop','workshop'],['files','files'],['fixit','fix'],['gear','settings']];
@@ -128,7 +134,10 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
     await pointer();await e(`openSetupWizard({step:'sound'});void 0`);await delay(400);await e(`applyTheme('${theme==='dark'?'violet':'daylight'}')`);await shot(`step5-setup-dialog-${theme}.png`);await e(`document.querySelector('#setup-wizard').hidden=true;document.querySelector('.app').inert=false;setupSession=null`);
     await go('launcher');await delay(600);
     const gear=await e(`(()=>{const r=document.querySelector('.prism-gear .ic').getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
-    await send('Input.dispatchMouseEvent',{type:'mouseMoved',...gear});await delay(60);await check(theme+': icon hover waits briefly',`!document.querySelector('#prism-tooltip').matches(':popover-open')`);await delay(250);
+    // Time the hover delay inside the page (pointer event to popover toggle), so a slow runner cannot fake or break it.
+    await e(`(()=>{const tip=document.querySelector('#prism-tooltip');window.__tipHover={};document.querySelector('.prism-gear').addEventListener('pointerover',()=>{__tipHover.over??=performance.now()},{once:true});tip.addEventListener('toggle',ev=>{if(ev.newState==='open')__tipHover.open??=performance.now()});window.__tipOpened=new Promise(r=>{const t=setTimeout(r,4000);tip.addEventListener('toggle',ev=>{if(ev.newState==='open'){clearTimeout(t);r()}})})})()`);
+    await send('Input.dispatchMouseEvent',{type:'mouseMoved',...gear});await e('__tipOpened');
+    await check(theme+': icon hover waits briefly',`__tipHover.open-__tipHover.over>=180`);
     await check(theme+': plain-words tooltip is themed glass',`document.querySelector('#prism-tooltip').matches(':popover-open')&&document.querySelector('#prism-tooltip').textContent==='Change how the app works.'&&getComputedStyle(document.querySelector('#prism-tooltip')).backdropFilter.includes('blur')`);await shot(`step5-tooltip-${theme}.png`);
   }
   // Theme/viewport material and motion policy, including every focusable icon.
@@ -144,7 +153,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
   }
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:2,mobile:false});
   // Slow down an actual first navigation gesture, capture its real WAAPI frames.
-  await e(`applyTheme('violet')`);await go('launcher');await delay(400);await go('fix');await delay(35);
+  await e(`applyTheme('violet')`);await go('launcher');await delay(400);await go('fix');await flushed();
   await e(`window.__motionFrames=document.getAnimations().filter(a=>a.playState==='running');__motionFrames.forEach(a=>a.pause())`);
   for(const at of [0,35,70,110,160,260]) {
     await e(`__motionFrames.forEach(a=>a.currentTime=${at})`);

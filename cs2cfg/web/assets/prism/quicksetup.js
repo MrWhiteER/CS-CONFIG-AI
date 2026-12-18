@@ -135,7 +135,7 @@
   }
   button.addEventListener('click',run);
   new MutationObserver(visibility).observe(app,{attributes:true,attributeFilter:['data-workspace','data-ui-mode']});
-  new IntersectionObserver(entries => { inView = entries[0].isIntersecting; visibility(); }).observe(root);
+  new IntersectionObserver(entries => { inView = entries[entries.length - 1].isIntersecting; visibility(); }).observe(root);
   document.addEventListener('visibilitychange',visibility);
   document.addEventListener('keydown',() => { flushReveal?.(); cancelMotion(); },true);
   reduce.addEventListener('change',visibility);

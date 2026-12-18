@@ -241,7 +241,8 @@
   window.addEventListener('blur',()=>{if(model)reset('Preview stopped')});
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&model)reset('Preview paused while hidden')});
   reduce.addEventListener('change',()=>{if(model){clearSequence();stopMotion();pose()}});
-  new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;if(!inView&&model)reset('Preview paused off screen')},{threshold:.05}).observe(host);
+  // A slow frame can deliver several entries at once: the newest one is the truth.
+  new IntersectionObserver(entries=>{inView=entries[entries.length-1].isIntersecting;if(!inView&&model)reset('Preview paused off screen')},{threshold:.05}).observe(host);
   new MutationObserver(()=>{if(model&&!available()&&(down||on||armed||animations.size||sequenceTimers.size))reset('Preview stopped')}).observe(document.querySelector('[data-panel=builder]'),{attributes:true,attributeFilter:['class']});
   // Intentionally expose state, not input execution: diagnostics are used by the
   // full-production browser harness. No global keyboard binding is installed.

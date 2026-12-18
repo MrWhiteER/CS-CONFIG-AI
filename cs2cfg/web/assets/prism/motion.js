@@ -12,7 +12,7 @@
   const floating='.modal,.chgwin,.updc-dialog,.skin-viewer-box,.mstat,.setup-shell,.sync-popover,.net-popover,.pd-pop,.kbsw-popover,.bellpop,.sp-panel,.dock-panel';
   const cards='.card,.panel,.home-hero,.prism-quicksetup,.prism-appearance,.prism-sounds,.mode-card,.app-tile,.skin-card,.inv-item,.fix-tile,.kb-card,.gfx-group,.config-guide article,.sb-card,.setup-choice';
   const roots=panels+','+floating+',.upd-toast,.toast,[role="status"]';
-  const flights=new Map(),seen=new WeakSet(),visited=new WeakSet(),pending=new Set();
+  const flights=new Map(),seen=new WeakSet(),visited=new WeakSet(),pending=new Set(),intended=new WeakSet();
   let frame=0,waveUntil=performance.now()+900,route='',lastPointer=null;
   const diagnostics={runs:0,cancellations:0,flushes:0};
   const keyboard=()=>document.documentElement.dataset.prismInput==='keyboard';
@@ -77,13 +77,18 @@
     if(document.hidden||keyboard())return;
     const candidates=list.filter(el=>visible(el)&&!list.some(parent=>parent!==el&&parent.contains(el)));
     for(const root of candidates) {
-      if(performance.now()>waveUntil&&!root.matches(floating))continue;
+      // The gesture window is judged when the change was queued, not when a late frame arrives.
+      if(!intended.has(root)&&!root.matches(floating))continue;
       if([...flights.keys()].some(parent=>parent!==root&&parent.contains(root)))continue;
       if(root.matches(roots))reveal(root);
       else if(root.matches(cards)&&!seen.has(root)&&![...flights.keys()].some(parent=>parent.contains(root))) {seen.add(root);enter(root);}
     }
   }
-  function queue(el) {if(document.hidden||keyboard())return;pending.add(el);if(!frame)frame=requestAnimationFrame(flush);}
+  function queue(el) {
+    if(document.hidden||keyboard())return;
+    if(performance.now()<=waveUntil)intended.add(el);else intended.delete(el);
+    pending.add(el);if(!frame)frame=requestAnimationFrame(flush);
+  }
   iconize(document);
   new MutationObserver(records=>{
     for(const record of records) {
