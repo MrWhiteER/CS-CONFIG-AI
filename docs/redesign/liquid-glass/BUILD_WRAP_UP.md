@@ -1,8 +1,8 @@
 # Prism production build: steps 2-7
 
 Owner: Edy. Worktree: `C:/Users/EDGAR/Documents/CLAUDE/cs2-liquid-glass`.
-Branch: `codex/liquid-glass`. Steps 1-6 are committed locally by Claude;
-step 7 is a separate uncommitted batch based on `1d78d74`. Nothing in this task
+Branch: `codex/liquid-glass`. Steps 1-7 are committed locally by Claude
+(step 7 is `8ae8afb`, on top of `1d78d74`). Nothing in this task
 was staged, committed or published by Codex. Publication still requires the
 owner's explicit GUPDATE for a prepared batch; this report is not approval.
 
