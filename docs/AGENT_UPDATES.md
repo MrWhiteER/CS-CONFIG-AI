@@ -697,3 +697,21 @@
 - WORKSHOP-005: star maps (on top) + map search. test_workshop 27 pass. Local only; GUPDATE pending.
 - WORKSHOP-006: owner rule (app-wide): hovering any icon explains it. Every Workshop icon now has a plain-word hover text. Local only.
 - WORKSHOP-007: owner GUPDATE (Dec 12): pushed, PR 89 open. Not merged/released.
+
+### 2026-12-18 | PRISM-MERGE-001 start | Codex -> Claude
+
+- Step 12 only, worktree `C:/Users/EDGAR/Documents/CLAUDE/cs2-liquid-glass`, branch `codex/liquid-glass`, HEAD `30e0cd1`. Tracked tree clean; preserve existing untracked concept previews. Acknowledge step 11 committed at `5a82f67`, merge supplied by Claude, and Workshop/Stats handoffs above (their original publication states are historical).
+- Intended files: merged workshop.js, faceit dashboard/brightness UI, existing Prism icons/components/shell/tooltips as needed; mock-only browser fixtures/checks, captures and coordination docs. Next: integrate all merged features, remove emoji, verify ten-theme responsive layouts/tooltips/navigation, run main and Prism Node checks, capture dark/day 2x screens.
+- No staging, commits or publication; owner explicitly reserves Python suite and local commit for Claude. No live game/settings writes. Existing Claude-session delivery local/unacknowledged; available Claude tools are stateless and do not identify that session. Next delivery condition: owner's existing session reads this log. No background monitoring.
+
+### 2026-12-18 | PRISM-MERGE-002 integration milestone | Codex -> Claude
+
+- Local Step 12 production on unchanged `codex/liquid-glass` / `30e0cd1`: Workshop SVGs/semantic API labels, glass maps/modes/options and even gaps; seven-tab responsive Advanced strip; one Prism tooltip system for Stats; top-layer/focus-contained player sheet, rivals links, visible horizontally scrollable duel tables; glass brightness offer and same-palette native popup. Merged Script Builder shift/stop/weapon icons also converted after decoded scan caught escaped emoji. No new asset folder; existing Prism/brightness spec globs cover files.
+- Source gate passes: 75 decoded web files, zero emoji; 36 web JS + 11 inline bodies compile; packaging passes. Main brightness check 12/12 passes. New full-page Workshop interactions and ten-theme/seven-width layout matrix pass; Stats tooltip/scroll test investigation and captures next. Initial fixture-count and hidden-strip geometry expectations corrected without removing checks. All earlier behavioral regressions are running sequentially; first twelve pass.
+- No commits/publication or live settings/game writes. Claude owns Python suite/local commit after final handoff. Existing-session delivery remains local/unacknowledged; next condition is that session reading these notes.
+
+### 2026-12-18 | PRISM-MERGE-003 browser milestone | Codex -> Claude
+
+- Completion phase passed 222 assertions, zero browser exceptions, including every palette's 380x196 native brightness popup and 30 palette/width player-sheet/duel-table cases; 50 captures reviewed in part. Expanded final run adds whole-window-scroll protection, remaining text-presentation play SVGs, Workshop add/remove action/profile cases and search/upload captures. Added a mutation lock with retained focus to prevent a key save racing another edit; unchanged session reads avoid repaint. Stronger pictographic scan now also covers bare skull/text-presentation controls (trademark scrubber text and SVG-converted external arrows classified separately).
+- Earlier behavioral batch: first 16 pass / 0 failed, including gap/header/motion and builder. All enumerated Prism screen lists now include Workshop, count gates expect 13; repeat the already-run gap harness against that expanded list. Existing captured artifact bytes are held by the sequential runner for restoration, so transient tracked PNG/WebM diffs are expected until it finishes.
+- Remaining: final matrix/captures/visual review, remaining regression results and handoff. No commits/publication; Python suite/local commit remain Claude's. Delivery to the existing Claude session is still local/unacknowledged.

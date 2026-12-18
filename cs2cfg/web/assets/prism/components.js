@@ -1,8 +1,8 @@
 /* A single delegated material light. No timer, layout read or animation at idle. */
 (() => {
   'use strict';
-  const panels = '.panel,.card,.editor,.fps,.mode-card,.skin-card,.mk-card,.inv-item,.sb-card,.sb-mode,.sb-summary,.plug,.kb-card,.kb-missing-panel,.settings-box,.fc-surface,.fc-stat,.fc-chart,.fix-tile,.fix-hero,.home-hero,.status-card,.prism-appearance,.config-advanced,.config-guide article,.aim-visual,.aim-option,.app-tile,.setup-choice,.setup-toggle,.sp-panel,.rgb-scene,.kb-board,.goxlr-group,.gfx-group,.gfx-display,.gfx-monitor,.gfx-scaling,.gfx-scaling-guide article,.cs2-row,.srow,fieldset';
-  const floating = 'dialog,.modal,.chgwin,.updc-dialog,.skin-viewer-box,.dock-panel,.net-popover,.sync-popover,.pd-pop,.kbsw-popover,.bellpop,.setup-window,.setup-shell,[role="dialog"],[role="alertdialog"],#prism-tooltip';
+  const panels = '.ws-live,.fc-mine-tile,.fc-pmap,.panel,.card,.editor,.fps,.mode-card,.skin-card,.mk-card,.inv-item,.sb-card,.sb-mode,.sb-summary,.plug,.kb-card,.kb-missing-panel,.settings-box,.fc-surface,.fc-stat,.fc-chart,.fix-tile,.fix-hero,.home-hero,.status-card,.prism-appearance,.config-advanced,.config-guide article,.aim-visual,.aim-option,.app-tile,.setup-choice,.setup-toggle,.sp-panel,.rgb-scene,.kb-board,.goxlr-group,.gfx-group,.gfx-display,.gfx-monitor,.gfx-scaling,.gfx-scaling-guide article,.cs2-row,.srow,fieldset';
+  const floating = 'dialog,.modal,.chgwin,.updc-dialog,.skin-viewer-box,.dock-panel,.net-popover,.sync-popover,.pd-pop,.kbsw-popover,.bellpop,.setup-window,.setup-shell,.bright-offer,[role="dialog"],[role="alertdialog"],#prism-tooltip';
   const chips = '.chip,.pill,.badge,.flag,.fbadge,.stat,.chg-chip,.setup-chip,.dirty-badge,.fix-chip,.hardware-chip,.sp-chip,.sb-chip';
   const strips = '.prism-segments,.prism-bubble,.segbar,.seg-thumb,.editor-side,.editor-foot';
   const controls = 'button,.btn,input:not([type="hidden"]),select,textarea,[role="button"]:not(svg *)';

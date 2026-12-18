@@ -1,0 +1,20 @@
+/* Final visual-review corrections: one heading icon, visible session and tips. */
+'use strict';
+module.exports=async({evaluate:e,check,shot,delay,errors,setBrightness})=>{
+ const until=async s=>{for(let i=0;i<80;i++){if(await e(s))return;await delay(50)}throw Error(s)};
+ const click=async s=>{await e(`document.querySelector(${JSON.stringify(s)}).click()`);await delay(150)};
+ const capture=async name=>{await e(`document.activeElement?.blur();PrismGlass.reset();status.clear()`);await delay(200);await shot(name)};
+ for(const [palette,theme] of [['violet','dark'],['daylight','day']]){
+  await e(`applyTheme('${palette}');selectTab('workshop')`);await until(`!!document.querySelector('[data-ws-map]')`);await click('[data-ws-map=de_mirage]');await click('[data-ws-mode=utility]');
+  await e(`document.querySelector('.scroll').scrollTop=0`);await capture(`step12-workshop-utility-${theme}.png`);
+  await check(theme+': Workshop heading has one visible drawn icon',await e(`getComputedStyle(document.querySelector('.ws-card h2>.hi')).display==='none'&&document.querySelector('.ws-card h2>.prism-icon').getClientRects().length>0`));
+  await e(`document.querySelector('.scroll').scrollTop=100000`);await capture(`step12-workshop-keys-${theme}.png`);await click('[data-ws-go]');await until(`!!document.querySelector('.ws-live')`);await e(`document.querySelector('.scroll').scrollTop=0`);
+  await check(theme+': session status and Stop are visible above the mode',await e(`document.querySelector('[data-ws=stop]').getBoundingClientRect().bottom<document.querySelector('.scroll').getBoundingClientRect().bottom`));await capture(`step12-workshop-session-${theme}.png`);await click('[data-ws=stop]');await click('[data-ws-mode="5v5"]');await capture(`step12-workshop-bots-${theme}.png`);await e(`document.querySelector('.scroll').scrollTop=100000`);await capture(`step12-workshop-bots-details-${theme}.png`);
+  await e(`(()=>{const t=new DataTransfer();t.items.add(new File(['sv_cheats 1'],'Practice mode.vcfg'));const i=document.querySelector('[data-ws-upload]');i.files=t.files;i.dispatchEvent(new Event('change',{bubbles:true}))})()`);await until(`!!document.querySelector('[data-ws-delmode]')`);await e(`(()=>{const s=document.querySelector('.scroll');s.scrollTop+=document.querySelector('.ws-card').getBoundingClientRect().top-s.getBoundingClientRect().top})()`);await capture(`step12-workshop-uploaded-${theme}.png`);await click('[data-ws-delmode]');
+  await e(`selectTab('faceit')`);await delay(350);await e(`fcSource='cs2';loadFaceit()`);await delay(350);await click('.fc-match:nth-child(2) .fc-arrow');await delay(200);await e(`fcOpenPlayer('s:76561190000000001',document.querySelector('.fc-rival-name'))`);await until(`!!document.querySelector('.fc-drawer .fc-site-csstats')`);await delay(260);await e(`document.querySelector('.fc-drawer .fc-site-csstats').focus({preventScroll:true})`);await delay(60);
+  await check(theme+': Stats capture contains the actual glass explanation',await e(`document.querySelector('#prism-tooltip').matches(':popover-open')&&document.querySelector('#prism-tooltip').textContent.includes('csstats.gg')`));await shot(`step12-stats-tooltip-${theme}.png`);await e(`fcClosePlayer();selectTab('launcher')`);await delay(350);
+  setBrightness({ok:true,state:'offer',key:'refresh-'+theme,from:'2.5',to:'1.69',from_pct:84,to_pct:110,file:'gamesettings.vcfg'});await e(`cs2Brightness.check('focus')`);await until(`!!document.querySelector('.bright-offer')`);await e(`document.querySelector('.bright-offer .save').focus({preventScroll:true})`);await delay(80);
+  await check(theme+': brightness capture contains the actual glass explanation',await e(`document.querySelector('#prism-tooltip').matches(':popover-open')&&document.querySelector('#prism-tooltip').textContent.includes('Save this brightness')`));await shot(`step12-brightness-tooltip-${theme}.png`);await click('.bright-offer .keep');await delay(220);
+ }
+ await check('final capture review has no production exceptions',errors.length===0);
+};

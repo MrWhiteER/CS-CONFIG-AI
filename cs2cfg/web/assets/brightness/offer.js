@@ -29,12 +29,12 @@
     el.setAttribute("aria-live", "polite");
     el.dataset.key = offer.key;
     el.innerHTML =
-      '<div class="ic">' + SUN + "</div>" +
+      '<div class="ic" data-tooltip="Brightness saved inside CS2">' + (window.PrismIcons ? PrismIcons.icon('sun','Brightness saved inside CS2') : SUN) + "</div>" +
       "<b>Brightness changed in CS2</b>" +
       '<div class="mv"><span class="was">' + esc(pct(offer.from_pct, offer.from)) + "</span>" +
-      '<span class="arrow">→</span><span class="now">' + esc(pct(offer.to_pct, offer.to)) + "</span></div>" +
-      '<div class="acts"><button type="button" class="save">' + TICK + "Save</button>" +
-      '<button type="button" class="keep">' + CROSS + "Keep old</button></div>" +
+      '<span class="arrow" aria-label="changed to">' + (window.PrismIcons ? PrismIcons.icon('right','Brightness changed to this value') : '→') + '</span><span class="now">' + esc(pct(offer.to_pct, offer.to)) + "</span></div>" +
+      '<div class="acts"><button type="button" class="save" data-tooltip="Save this brightness to your config">' + (window.PrismIcons ? PrismIcons.icon('check','Save this brightness to your config') : TICK) + "Save</button>" +
+      '<button type="button" class="keep" data-tooltip="Keep your previous saved brightness">' + (window.PrismIcons ? PrismIcons.icon('close','Keep your previous saved brightness') : CROSS) + "Keep old</button></div>" +
       '<div class="note">' + (offer.adds_line ? "Adds it to " : "Saves to ") + esc(offer.file || "your config") + "</div>";
     const answer = async (save) => {
       el.querySelectorAll("button").forEach(b => { b.disabled = true; });

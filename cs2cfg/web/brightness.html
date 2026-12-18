@@ -6,14 +6,17 @@
 <!-- The brightness offer as its own small window, shown by desktop.py when CS2
      loses focus. Same card and answers as the main window's. -->
 <link rel="stylesheet" href="assets/brightness/offer.css">
+<link rel="stylesheet" href="assets/prism/popup-themes.css">
+<link rel="stylesheet" href="assets/prism/shell.css">
+<link rel="stylesheet" href="assets/prism/components.css">
 <style>
-  :root { color-scheme: dark; --ink: #ece8f7; --muted: rgba(236, 232, 247, .66);
-    --line: rgba(167, 139, 250, .22); --accent: #8b5cf6; --good: #35d07f; --panel-2: #141b26; }
+  :root { color-scheme:dark; }
+  :root:is([data-theme="daylight"],[data-theme="paper"]) { color-scheme:light; }
   html, body { margin: 0; height: 100%; background: var(--panel-2); color: var(--ink);
     font: 13px/1.45 "Segoe UI", system-ui, sans-serif; overflow: hidden; -webkit-app-region: drag; }
   .bright-offer { position: static; width: auto; height: 100%; box-sizing: border-box;
     border-radius: 0; box-shadow: none; border: 1px solid var(--line); }
-  .bright-offer button { -webkit-app-region: no-drag; }
+  .bright-offer button,#prism-tooltip { -webkit-app-region: no-drag; }
 </style>
 </head>
 <body>
@@ -33,7 +36,18 @@ async function api(path, body) {
   return data;
 }
 </script>
+<script src="assets/prism/icons.js"></script>
 <script src="assets/brightness/offer.js"></script>
-<script>cs2Brightness.check("popup");</script>
+<script src="assets/prism/tooltips.js"></script>
+<script>
+(async()=>{
+  try {
+    const prefs=await api('/api/prefs',{});
+    const theme=prefs.ui?.theme;
+    if(['violet','ember','carbon','acid','crimson','frost','neon','daylight','paper','pro'].includes(theme))document.documentElement.dataset.theme=theme;
+  } catch (_) { /* Keep the default palette if preferences cannot be read. */ }
+  cs2Brightness.check('popup');
+})();
+</script>
 </body>
 </html>

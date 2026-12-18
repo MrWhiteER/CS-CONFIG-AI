@@ -86,7 +86,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,
    await e(`applyTheme('${theme}')`);
    for(const width of [760,1100]){await resize(width);await go('launcher');await crop(`step8-header-${width}-${palette}.png`)}
    await resize(1440);await e(`PrismShell.applyPrefs({ui_mode:'simple'})`);await go('launcher');
-   const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['files','files'],['fixit','fix'],['gear','settings']];
+   const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['workshop','workshop'],['files','files'],['fixit','fix'],['gear','settings']];
    for(const [name,tab] of screens){await go(tab);await check(name+'/'+palette+': original deep link and header preserved',`activeTab==='${tab}'&&document.querySelectorAll('.tab-panel:not(.hidden)').length===1&&document.querySelector('.prism-header').getBoundingClientRect().height===80`);await shot(`step8-${name}-${palette}.png`)}
    await e(`(async()=>{await selectTab('gpu');document.querySelector('[data-settings-sub=nvidia]').click()})()`);await delay(350);await shot(`step8-nvidia-${palette}.png`);
    await click('.prism-gear');await check('gear/'+palette+': real pointer opens app settings',`activeTab==='settings'&&document.querySelector('.prism-gear').getAttribute('aria-selected')==='true'&&document.querySelector('#prism-app').dataset.workspace==='settings'`);

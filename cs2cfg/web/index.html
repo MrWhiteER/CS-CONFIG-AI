@@ -6017,41 +6017,7 @@
 @media (max-width: 1250px) { .sb-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sb-styles { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .sb-keys { display: flex; flex-direction: column; gap: 10px; }
-#workshop-root { display: grid; gap: 16px; min-width: 0; }
-.ws-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-.ws-card { display: flex; flex-direction: column; gap: 12px; }
-.ws-row, .ws-bind { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ws-binds { display: flex; flex-direction: column; gap: 8px; }
-.ws-key { min-width: 96px; }
-.ws-note { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: var(--accent-dim); color: var(--accent); }
-.ws-warn { color: var(--warn, #f0b44c); margin: 0; font-size: 12.5px; }
-.ws-options { display: flex; flex-direction: column; gap: 8px; }
-.ws-options > .ws-toggle { align-self: flex-start; }
-.ws-icon { width: 22px; text-align: center; }
-.ws-profile select { min-width: 180px; }
-.ws-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-.ws-map { position: relative; padding: 0; border: 1px solid var(--line, rgba(var(--lift),.12)); border-radius: 14px; overflow: hidden; background: #111; cursor: pointer; aspect-ratio: 16 / 9; color: #fff; }
-.ws-map:hover, .ws-map.on { border-color: var(--accent); transform: translateY(-2px); transition: transform .15s, border-color .15s; }
-.ws-map-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ws-map-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 22px 12px 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: linear-gradient(transparent, rgba(0,0,0,.8)); }
-.ws-map-logo { width: 26px; height: 26px; object-fit: contain; }
-.ws-map-wrap { position: relative; }
-.ws-map-wrap .ws-map { width: 100%; }
-.ws-star { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
-.ws-star.on { color: #ffcc33; }
-.ws-star:hover { transform: scale(1.12); }
-.ws-search { display: flex; align-items: center; gap: 8px; max-width: 360px; }
-.ws-search input { flex: 1; }
-.ws-head { display: flex; align-items: center; gap: 12px; }
-.ws-picked { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; text-transform: uppercase; }
-.ws-modes { display: flex; flex-wrap: wrap; gap: 12px; }
-.ws-mode-wrap { position: relative; display: inline-flex; }
-.ws-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 150px; min-height: 96px; padding: 12px; border-radius: 14px; border: 1px solid var(--line, rgba(var(--lift),.12)); background: var(--panel, rgba(var(--lift),.04)); color: inherit; cursor: pointer; font-weight: 600; }
-.ws-mode.on, .ws-mode:hover { border-color: var(--accent); background: var(--accent-dim); }
-.ws-mode-icon { font-size: 30px; }
-.ws-mode-del { position: absolute; top: 4px; right: 4px; padding: 2px 6px; }
-.ws-go { align-self: flex-start; font-size: 15px; padding: 10px 26px; }
-.ws-live { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--accent-dim); }
+/* Workshop geometry lives in assets/prism/integration.css. */
 .sb-mode { text-align: left; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; background: var(--panel-2); color: var(--ink); font: inherit; cursor: pointer; }
 .sb-mode b { display: block; margin-bottom: 2px; }
 .sb-mode small { color: var(--muted); font-size: 12px; line-height: 1.35; display: block; }
@@ -6596,7 +6562,7 @@ const startup = (() => {
         <div class="hero-play">
           <div class="play-row">
             <button class="btn-play" id="play">
-              <span class="glyph">&#9654;</span>
+              <span class="glyph" data-tooltip="Play CS2 through Steam"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 12 8-12 8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
               <span>Play CS2<small id="play-sub">through Steam</small></span>
             </button>
           </div>
@@ -7563,6 +7529,7 @@ const startup = (() => {
 <link rel="stylesheet" href="assets/prism/simple.css">
 <link rel="stylesheet" href="assets/prism/builder.css">
 <link rel="stylesheet" href="assets/prism/header.css">
+<link rel="stylesheet" href="assets/prism/integration.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -13055,8 +13022,8 @@ function kbDetail() {
         "</span></span></div>"
       : "") +
     (hit.script_also || []).map(x =>
-      '<div class="row"><span class="k">\u26A1 Script</span><span class="v">' +
-        esc(x.role === "changes" ? x.via + " + " + (hit.label || "") + " \u2192 " + x.name : "\u23F9 " + x.name) +
+      '<div class="row"><span class="k">' + (window.PrismIcons ? PrismIcons.icon('speed','A script changes this key') : '') + ' Script</span><span class="v">' +
+        esc(x.role === "changes" ? x.via + " + " + (hit.label || "") + " changes " + x.name : "Stops " + x.name) +
         ' <span class="plug-kind">loaded</span></span></div>').join("") +
     (hit.comment
       ? '<div class="row"><span class="k">Note</span><span class="v sub">' +
@@ -13692,7 +13659,7 @@ function renderDemos() {
   }
   list.innerHTML = demos.map(d =>
     '<div class="demo-row' + (d.name === picked ? " picked" : "") + '">' +
-      '<span class="fc-replay-icon" aria-hidden="true">&#9654;</span>' +
+      '<span class="fc-replay-icon">' + (window.PrismIcons ? PrismIcons.icon('play','A saved CS2 replay') : '') + '</span>' +
       '<span class="who"><b>' + esc(d.name) + "</b><span>" +
         bytes(d.size) + " &middot; " + esc(fcWhen({ played_at: d.when })) +
         (d.name === picked ? ' &middot; <span class="demo-key">NEXT LAUNCH</span>' : "") +
@@ -14615,7 +14582,7 @@ function musicCard(it) {
   if (!musicKits) body = '<span class="mk-none"><span class="spin"></span> Looking for the songs&hellip;</span>';
   else if (!parts.length) body = '<span class="mk-none">The songs for this kit were not found in your game files.</span>';
   else body = (mvp ? '<button class="btn primary small mk-mvp" data-mk-kit="' + esc(it.paintkit) +
-      '" data-mk-part="' + esc(mvp.part) + '">&#9654; Play MVP song</button>' : "") +
+      '" data-mk-part="' + esc(mvp.part) + '">' + (window.PrismIcons ? PrismIcons.icon('play','Play the MVP song') : '') + 'Play MVP song</button>' : "") +
     '<div class="mk-parts">' + parts.filter(p => p !== mvp).map(p =>
       '<button class="mk-part' + (now && musicNow.part === p.part ? " on" : "") + '" data-mk-kit="' +
       esc(it.paintkit) + '" data-mk-part="' + esc(p.part) + '">' + esc(p.label) + "</button>").join("") + "</div>";
@@ -18192,7 +18159,7 @@ function sbRender() {
         m[1] + '</b><small>' + m[2] + '</small></button>').join("") + '</div>' +
       (sb.spec.mode === "shift" ? '<div class="sb-styles">' +
         SB_STYLES.map(o =>
-          '<button class="sb-cat" data-sb-style="' + o[0] + '" title="' + esc(o[3]) + '" aria-pressed="' + ((sb.spec.style || "hold") === o[0]) + '">' + o[1] + ' ' + esc(o[2]) + '</button>').join("") +
+          '<button class="sb-cat" data-sb-style="' + o[0] + '" title="' + esc(o[3]) + '" aria-pressed="' + ((sb.spec.style || "hold") === o[0]) + '">' + (window.PrismIcons ? PrismIcons.icon(o[1],o[3]) : '') + ' ' + esc(o[2]) + '</button>').join("") +
         '<label class="sb-keep"><input type="checkbox" data-sb-keepown' + (sb.spec.keep_own === false ? "" : " checked") + '> The shift key keeps its own job too</label>' +
         '</div>' + sbCancelRow() : "") + '</div></div>' +
     '<div class="sb-step"><span class="sb-num">3</span><div><h4>' + (sb.spec.mode === "hold" ? "When you press the key" : "What it does, in order") + '</h4><div class="sb-acts">' +
@@ -18222,9 +18189,9 @@ function sbRender() {
 // The two clean shift modes first; "Once" stays for one-shot jobs such as
 // the bomb drop, and for scripts saved before Hold became the default.
 const SB_STYLES = [
-  ["hold", "\u270B", "Hold", "Other keys change only while you hold the shift key."],
-  ["toggle", "\u{1F501}", "Press again", "Press the shift key once: other keys stay changed until you press it again."],
-  ["next", "1\uFE0F\u20E3", "Once", "Only the next press of the other key does the new thing."],
+  ["hold", "keyboard", "Hold", "Other keys change only while you hold the shift key."],
+  ["toggle", "refresh", "Press again", "Press the shift key once: other keys stay changed until you press it again."],
+  ["next", "number", "Once", "Only the next press of the other key does the new thing."],
 ];
 
 // "Stop with": keys that switch the shift off again (weapon keys, wheel, Q),
@@ -18236,10 +18203,10 @@ function sbCancelRow() {
   const names = (sb.built && sb.built.target && sb.built.target.cancel) || [];
   const label = k => (names.find(n => n.binding === k) || {}).label || sb.cancelLabels[k] || k;
   const on = sb.listening === "cancel";
-  return '<div class="sb-key" style="flex-wrap:wrap;gap:6px;margin-top:8px"><span class="sub" style="min-width:110px" title="These keys switch it off and give the changed key its own job back.">\u23F9 Stop with</span>' +
+  return '<div class="sb-key" style="flex-wrap:wrap;gap:6px;margin-top:8px"><span class="sub" style="min-width:110px" title="These keys switch it off and give the changed key its own job back.">' + (window.PrismIcons ? PrismIcons.icon('pause','These keys stop the shift and restore the original key jobs') : '') + ' Stop with</span>' +
     list.map(k => '<button class="sb-chip" data-sb-uncancel="' + esc(k) + '" title="Remove">' + esc(label(k)) + ' \u2715</button>').join("") +
     '<button class="sb-kc' + (on ? " listening" : "") + '" data-sb-listen="cancel" title="Add a key">' + (on ? "Press a key\u2026" : "+") + '</button>' +
-    ((sb.weaponKeys || []).length ? '<button class="sb-chip" data-sb-weaponkeys title="Every weapon key, the wheel and Q">\u{1F52B} Weapon keys</button>' : "") +
+    ((sb.weaponKeys || []).length ? '<button class="sb-chip" data-sb-weaponkeys title="Every weapon key, the wheel and Q">' + (window.PrismIcons ? PrismIcons.icon('target','Add every weapon key, the wheel and Q') : '') + ' Weapon keys</button>' : "") +
     (list.length ? '<button class="sb-chip" data-sb-cancelclear title="Clear">\u2715</button>' : "") + '</div>';
 }
 

@@ -10,6 +10,7 @@ const source=fs.readFileSync(path.join(root,'cs2cfg/web/index.html'),'utf8').rep
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const slice=(from,to)=>{const at=source.indexOf(from),end=source.indexOf(to,at);assert(at>=0&&end>at,from);return source.slice(at,end);};
 for(const script of source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);
+const workshopFixture=require('./prism_merge_fixture.cjs')({stats:{statsReply:()=>({matches:[]}),api:async()=>({ok:true})}}).model;
 let runtime=read('tests/stats_merge_browser.js').split('async function choose(')[0];
 runtime+=`
 let musicNow=null,gpuData={},skinsToolStatus=true,skinsData={},cfgSettings=null;
@@ -25,7 +26,7 @@ function loadSetups(){}function loadCrosshairX(){}function loadCompanions(){}fun
 function rememberPrefs(){calls.push({route:'remember',body:{tab:activeTab,ui_mode:window.PrismShell?.mode}})}
 function renderFps(){}function paintIntent(){}function setStretchMode(){}function loadFavourites(){}function kbLoadFocus(){}function kbLoadProfileIcons(){}function renderKbSwitcher(){}function renderCrosshairX(){}function renderMachine(){}function renderThemes(){}function loadOverlay(){}
 const currentAccount=()=> 'test';
-const originalApi=api;api=async(route,body={})=>{if(route==='/api/prefs'){calls.push({route,body});if(window.failPrefs)throw Error('offline');return {ui:{...prefsNow,...body}}}return originalApi(route,body)};
+const originalApi=api;api=async(route,body={})=>{if(route==='/api/workshop')return ${JSON.stringify(workshopFixture)};if(route==='/api/prefs'){calls.push({route,body});if(window.failPrefs)throw Error('offline');return {ui:{...prefsNow,...body}}}return originalApi(route,body)};
 `;
 runtime+=read('cs2cfg/web/assets/hardware/icons.js')+'\n';
 runtime+=slice('function ring(value','function meter(');
@@ -54,6 +55,7 @@ dockSteam={linked:true,state:'linked',found:12};renderAccountsDock();
 `;
 runtime+=read('cs2cfg/web/assets/prism/shell.js')+'\n';
 runtime+=read('cs2cfg/web/assets/prism/icons.js')+'\n';
+runtime+=read('cs2cfg/web/workshop.js')+'\n';
 runtime+=read('cs2cfg/web/assets/prism/components.js')+'\n';
 runtime+=read('cs2cfg/web/assets/prism/tooltips.js')+'\n';
 runtime+=read('cs2cfg/web/assets/prism/motion.js')+'\n';
@@ -79,7 +81,7 @@ async function navigate(query=''){await command('Page.navigate',{url:pathToFileU
  await command('Page.enable');await command('Runtime.enable');
  await command('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:2,mobile:false});
  await navigate();
- await check('twelve unique original data-tab targets','new Set([...document.querySelectorAll(".tabs [data-tab]")].map(b=>b.dataset.tab)).size===12 && document.querySelectorAll(".tabs [data-tab]").length===12');
+ await check('thirteen unique data-tab targets including Workshop','new Set([...document.querySelectorAll(".tabs [data-tab]")].map(b=>b.dataset.tab)).size===13 && document.querySelectorAll(".tabs [data-tab]").length===13');
  await check('Simple initially exposes Play, Stats and gear','document.querySelectorAll("#prism-main-tabs > button:not([hidden])").length===2 && !!document.querySelector(".prism-gear[data-tab=settings]")');
  for(const theme of ['dark','day']) {
    await evaluate(`applyPrefs({ui_mode:'simple',tab:'launcher',theme:'${theme==='dark'?'violet':'daylight'}'})`);await delay(850);
@@ -116,7 +118,7 @@ async function navigate(query=''){await command('Page.navigate',{url:pathToFileU
  await evaluate(`document.querySelector('#fixture-dynamic-icon').remove();setTab('launcher')`);await delay(30);
  await check('navigation dismisses icon tooltip',`!document.querySelector('#prism-tooltip').matches(':popover-open')`);
  // Deep links and lazy loading remain on the production navigation path.
- for(const tab of ['launcher','faceit','inventory','skins','cs2','gpu','keyboard','scripts','builder','files','fix','settings']) {
+ for(const tab of ['launcher','faceit','inventory','skins','cs2','gpu','keyboard','scripts','builder','workshop','files','fix','settings']) {
    await evaluate(`selectTab('${tab}')`);
    await check('selectTab '+tab,`document.querySelector('.tab-panel:not(.hidden)').dataset.panel==='${tab}'`);
  }

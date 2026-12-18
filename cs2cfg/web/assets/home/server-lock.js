@@ -83,8 +83,13 @@ function createServerRegionLock({panel, chip, api, esc, tone, changed}) {
   async function poll() {
     clearTimeout(timer);
     if(document.hidden) return;
-    try {state=await api('/api/servers/lock');changed();}
-    catch(e) {message=e.message;messageError=true;changed();}
+    try {
+      const next=await api('/api/servers/lock');
+      const different=JSON.stringify(state)!==JSON.stringify(next);
+      state=next;
+      if(different) changed();
+    }
+    catch(e) {if(message!==e.message||!messageError){message=e.message;messageError=true;changed();}}
     timer=setTimeout(poll,state.busy?1200:10000);
   }
   async function prepare(code) {

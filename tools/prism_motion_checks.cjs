@@ -12,7 +12,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
   }
   const motion=()=>e(`document.getAnimations().filter(a=>a.playState==='running').map(a=>({target:a.effect?.target?.id||a.effect?.target?.getAttribute('class'),frames:a.effect.getKeyframes(),timing:a.effect.getTiming()}))`);
   const props=frames=>frames.every(f=>Object.keys(f).every(k=>['offset','computedOffset','easing','composite','transform','opacity'].includes(k)));
-  await check('motion controller loaded and existing panels preserved',`!!PrismMotion&&document.querySelectorAll('.tab-panel').length===12`);
+  await check('motion controller loaded and existing panels preserved',`!!PrismMotion&&document.querySelectorAll('.tab-panel').length===13`);
   await delay(700);await e('status.clear()');
   await go('cs2');await delay(40);
   let running=await motion();audits.push({name:'first tool entrance',animations:running});
@@ -24,7 +24,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
   await go('launcher');await delay(30);await e(`selectTab('fix')`);await delay(40);
   const wave=await motion();audits.push({name:'first Fix It wave',animations:wave});
   await check('first tool uses non-uniform overlapping support delays',wave.some(a=>a.timing.delay===40)&&wave.some(a=>a.timing.delay===70)&&wave.every(a=>a.timing.delay+a.timing.duration<300));
-  for(const tab of ['inventory','skins','cs2','keyboard','builder','files','fix','faceit','launcher']) {await go(tab);await delay(15);}
+  for(const tab of ['inventory','skins','cs2','keyboard','builder','workshop','files','fix','faceit','launcher']) {await go(tab);await delay(15);}
   await delay(400);
   await check('rapid navigation leaves one panel and no old flights',`document.querySelectorAll('.tab-panel:not(.hidden)').length===1&&activeTab==='launcher'&&PrismMotion.active===0&&document.getAnimations().every(a=>a.playState!=='running')`);
   await go('cs2');await delay(40);
@@ -98,7 +98,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
   await click('.pd-direct [data-pick=quality]');await delay(30);
   running=await motion();await check('profile picker uses bounded transform and opacity only',running.every(a=>props(a.frames)&&a.timing.duration<=300));
   // Every changed screen, gear subsection and floating surface, dark and day.
-  const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['files','files'],['fixit','fix'],['gear','settings']];
+  const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['workshop','workshop'],['files','files'],['fixit','fix'],['gear','settings']];
   for(const [name,tab] of screens) {
     await go(tab);await delay(350);
     const result=await e(`(async()=>{const p=document.querySelector('.tab-panel:not(.hidden)'),owners=new Set([...p.querySelectorAll('svg,.ic,.hw-icon,.prism-icon,.glyph')].filter(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.width<=72&&r.height>0&&r.height<=72&&!el.closest('.hero-scene,.fc-plot,.fc-mini,.ms-svg,.aim-scene,.aim-target,.fix-wallpaper')}).map(el=>el.closest('button,a[href],input,select,textarea,[tabindex]')).filter(Boolean)),failures=[];for(const el of owners){if(el.disabled)continue;el.focus({preventScroll:true});await new Promise(r=>setTimeout(r,20));const t=document.querySelector('#prism-tooltip'),r=el.getBoundingClientRect();if(r.bottom>0&&r.top<innerHeight&&(!t.matches(':popover-open')||!/[a-z]{2}/i.test(t.textContent)))failures.push({el:el.outerHTML,tip:t.outerHTML,rect:{top:r.top,bottom:r.bottom},icons:[...el.querySelectorAll('svg,.prism-icon')].map(i=>({html:i.outerHTML.slice(0,200),rect:i.getBoundingClientRect().toJSON()}))});}document.activeElement?.blur();return {owners:owners.size,failures}})()`);

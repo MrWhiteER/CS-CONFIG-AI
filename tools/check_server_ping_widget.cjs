@@ -102,6 +102,12 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
     };
     let checks = 0;
     const check = (message, ok) => { assert(ok, message); checks++; };
+    await evaluate(`window.lockProbe={paints:0,reply:{firewall:{status:'off'},history:[]}};const probePanel=document.createElement('div');probePanel.style.display='none';probePanel.innerHTML='<div class="sp-list"></div>';document.body.append(probePanel);createServerRegionLock({panel:probePanel,chip:document.createElement('button'),api:async()=>lockProbe.reply,esc,tone:()=>'',changed:()=>lockProbe.paints++});document.dispatchEvent(new Event('cs2cfg:ready'))`);await delay(80);
+    check('initial region state renders once',await evaluate(`lockProbe.paints===1`));
+    await evaluate(`document.dispatchEvent(new Event('visibilitychange'))`);await delay(80);
+    check('unchanged region poll does not request a repaint',await evaluate(`lockProbe.paints===1`));
+    await evaluate(`lockProbe.reply={firewall:{status:'missing'},history:[]};document.dispatchEvent(new Event('visibilitychange'))`);await delay(80);
+    check('changed region poll still renders',await evaluate(`lockProbe.paints===2`));
     const checkLayout = (g, label) => {
       check(label+': remains open', g.open);
       check(label+': gap below actual top bar', g.panel.top >= g.bar.bottom+14-0.1);

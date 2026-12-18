@@ -2,13 +2,15 @@
    node tools/prism_components_capture.cjs. Chrome/CDP, no npm dependencies. */
 'use strict';
 const fs=require('fs'),path=require('path'),cp=require('child_process'),http=require('http'),vm=require('vm'),assert=require('assert');
-const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP11?'tmp/prism-step11':process.env.PRISM_STEP10?'tmp/prism-step10':process.env.PRISM_STEP9?'tmp/prism-step9':process.env.PRISM_STEP8?'tmp/prism-step8':process.env.PRISM_STEP7?'tmp/prism-step7':process.env.PRISM_STEP6?'tmp/prism-step6':process.env.PRISM_STEP5?'tmp/prism-step5':process.env.PRISM_STEP4?'tmp/prism-step4':process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
+const root=path.resolve(__dirname,'..'),web=path.join(root,'cs2cfg/web'),out=path.join(root,'docs/redesign/liquid-glass/build'),work=path.join(root,process.env.PRISM_STEP12?'tmp/prism-step12':process.env.PRISM_STEP11?'tmp/prism-step11':process.env.PRISM_STEP10?'tmp/prism-step10':process.env.PRISM_STEP9?'tmp/prism-step9':process.env.PRISM_STEP8?'tmp/prism-step8':process.env.PRISM_STEP7?'tmp/prism-step7':process.env.PRISM_STEP6?'tmp/prism-step6':process.env.PRISM_STEP5?'tmp/prism-step5':process.env.PRISM_STEP4?'tmp/prism-step4':process.env.PRISM_STEP3?'tmp/prism-step3':'tmp/prism-step2');
 fs.mkdirSync(out,{recursive:true});fs.mkdirSync(work,{recursive:true});
 const read=f=>fs.readFileSync(path.join(root,f),'utf8').replace(/\r\n/g,'\n');
 const source=read('cs2cfg/web/index.html');
+const releaseVersion=read('cs2cfg/__init__.py').match(/__version__\s*=\s*"([^"]+)"/)[1];
 const part=(s,a,b)=>{const at=s.indexOf(a),end=s.indexOf(b,at);assert(at>=0&&end>at,a);return s.slice(at,end)};
 // Reuse the same server samples as the feature checks, with no test actions.
-const stats=vm.runInNewContext(read('tests/stats_merge_browser.js').split('async function choose(')[0]+'\n({fixture,summaries,scoreboard,disk,statsReply})',{structuredClone,document:{},window:{}});
+const stats=vm.runInNewContext(read('tests/stats_merge_browser.js').split('async function choose(')[0]+'\n({fixture,summaries,scoreboard,disk,statsReply,api})',{structuredClone,document:{},window:{}});
+const merge=require('./prism_merge_fixture.cjs')({stats});
 stats.scoreboard.teams.forEach((team,i)=>Object.assign(team,{first_half:i?4:8,second_half:5}));
 const graphicsText=read('tools/check_graphics_workspace.cjs');
 const gfx=vm.runInNewContext(part(graphicsText,'const setting=', 'let answer=')+'\nfixture');
@@ -81,7 +83,7 @@ function reply(route,body={}) {
  if(route==='/api/servers/ping')return {regions:[{code:'dxb',city:'Dubai',country:'United Arab Emirates',ping_ms:8,status:'good',loss:0},{code:'fra',city:'Frankfurt',country:'Germany',ping_ms:81,status:'good',loss:0}],updated_at:Date.now()/1000,running:false};
  if(route==='/api/servers/lock')return {firewall:{status:'off'},history:[]};
  if(route==='/api/wingraphics')return {supported:true,parts:{cpu:{name:hardware.cpu.name},gpu:{name:hardware.gpu.name}}};
- if(route==='/api/update'||route==='/api/update/status')return {current:'1.27.12',latest:'1.27.12',state:'current',available:false};
+ if(route==='/api/update'||route==='/api/update/status')return {current:releaseVersion,latest:releaseVersion,state:'current',available:false};
  if(route==='/api/tools/benchmarks')return {plan:{},context:{preset:'Balanced'},runs:[]};
  if(route==='/api/tools/practice')return {session:{},options:{setups:[],maps:[]},lineups:[]};
  unknown.add(route);return fallback;
@@ -107,6 +109,7 @@ async function idle(name){
  server=http.createServer(async(req,res)=>{try{
    const route=new URL(req.url,'http://localhost').pathname;
    if(route.startsWith('/item-art/')){res.writeHead(200,{'Content-Type':'image/svg+xml'});res.end(decodeURIComponent(icon.split(',')[1]));return;}
+   if(route.startsWith('/map-logo/')){res.writeHead(200,{'Content-Type':'image/svg+xml'});res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><path d="m20 3 15 9v16l-15 9-15-9V12z" fill="#293a42" stroke="#e2d4b6" stroke-width="2"/><path d="m10 27 8-15 4 8 3-4 6 11z" fill="#e2d4b6"/></svg>');return;}
    if(route.startsWith('/api/')){let raw='';for await(const chunk of req)raw+=chunk;const body=raw?JSON.parse(raw):{};
      if(process.env.PRISM_STEP6&&(route==='/api/cfg/settings/apply'||route==='/api/cfg/settings')) {
        calls.push({route,body,method:req.method});const mock=structuredClone(simpleMock[route]||{});
@@ -134,7 +137,11 @@ async function idle(name){
        if(mock.disconnect){res.destroy();return;}
        res.writeHead(mock.status||200,{'Content-Type':'application/json'});res.end(mock.raw??JSON.stringify(mock.reply));return;
      }
-     const result=reply(route,body);res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(result));return;}
+     let result;
+     if(route==='/api/prefs'&&req.headers.referer?.includes('/brightness.html'))result={ok:true,ui:{theme:merge.popupTheme}};
+     else if(route==='/api/workshop'||route.startsWith('/api/stats/')||route.startsWith('/api/brightness/')){calls.push({route,body,method:req.method});result=await merge.reply(route,body);}
+     else result=reply(route,body);
+     res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify(result));return;}
    if(route.startsWith('/mode-icon/')||route.startsWith('/companion-icon/')){res.writeHead(200,{'Content-Type':'image/svg+xml'});res.end('<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><path d="M4 4h24v24H4z" fill="none" stroke="#efbc94"/></svg>');return;}
    const target=path.resolve(web,'.'+decodeURIComponent(route==='/'?'/index.html':route));if(!target.startsWith(web+path.sep))throw Error('Outside fixture');
    const data=route==='/'||route==='/index.html'?page:fs.readFileSync(target);const ext=path.extname(target);
@@ -145,17 +152,22 @@ async function idle(name){
  browser=cp.spawn(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir='+path.join(work,'chrome-'+Date.now()),'about:blank'],{stdio:['ignore','ignore','pipe'],windowsHide:true});
  const endpoint=await new Promise((resolve,reject)=>{let str='';const timer=setTimeout(()=>reject(Error('Chrome timeout')),15000);browser.stderr.on('data',chunk=>{str+=chunk;const m=str.match(/DevTools listening on (ws:\/\/[^\s]+)/);if(m){clearTimeout(timer);resolve(m[1])}});browser.on('error',reject)});
  socket=new WebSocket(endpoint);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j});let id=0;const pending=new Map();
- socket.onmessage=event=>{const r=JSON.parse(event.data);if(r.method==='Tracing.tracingComplete')traceComplete?.(r.params);if(r.method==='Runtime.exceptionThrown')errors.push(r.params.exceptionDetails.exception?.description||r.params.exceptionDetails.text);if(r.method==='Runtime.consoleAPICalled'&&r.params.type==='error')errors.push(r.params.args.map(x=>x.value||x.description).join(' '));if(r.id){const p=pending.get(r.id);pending.delete(r.id);r.error?p.reject(Error(JSON.stringify(r.error))):p.resolve(r.result)}};
+ socket.onmessage=event=>{const r=JSON.parse(event.data);if(r.method==='Fetch.requestPaused'){send('Fetch.fulfillRequest',{requestId:r.params.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'image/svg+xml'}],body:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect width="72" height="72" fill="#3b5268"/><path d="M8 72c0-28 56-28 56 0" fill="#cad6d7"/><ellipse cx="36" cy="28" rx="15" ry="20" fill="#d9ad89"/><path d="M20 26C16-2 62 0 51 29l-4-11-21 2z" fill="#262e3d"/></svg>').toString('base64')}).catch(error=>errors.push(error.message));return;}if(r.method==='Tracing.tracingComplete')traceComplete?.(r.params);if(r.method==='Runtime.exceptionThrown')errors.push(r.params.exceptionDetails.exception?.description||r.params.exceptionDetails.text);if(r.method==='Runtime.consoleAPICalled'&&r.params.type==='error')errors.push(r.params.args.map(x=>x.value||x.description).join(' '));if(r.id){const p=pending.get(r.id);pending.delete(r.id);r.error?p.reject(Error(JSON.stringify(r.error))):p.resolve(r.result)}};
  const raw=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params,sessionId}))});
  const {targetId}=await raw('Target.createTarget',{url:'about:blank'}),{sessionId}=await raw('Target.attachToTarget',{targetId,flatten:true});send=(method,params)=>raw(method,params,sessionId);
  await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:2,mobile:false});
  if(process.env.PRISM_STEP4)await send('Page.addScriptToEvaluateOnNewDocument',{source:require('./prism_sounds_checks.cjs').bootstrap});
+ await send('Fetch.enable',{patterns:[{urlPattern:'https://fixture.invalid/*'}]});
  await send('Page.navigate',{url:base});
  for(let n=0;n<300;n++){if(await evaluate('typeof PrismGlass!=="undefined" && typeof startup!=="undefined" && startup.finished'))break;await delay(50);}
  await evaluate('status.clear()');
  fs.writeFileSync(path.join(work,'boot.json'),JSON.stringify({errors,unknown:[...unknown],calls},null,2));
  console.log('Boot:',JSON.stringify({errors,unknown:[...unknown]}));
  await check('full production page boots',`typeof PrismGlass!=='undefined'&&startup.finished`);
+ if(process.env.PRISM_STEP12){
+   await require(process.env.PRISM_MERGE_REFRESH?'./prism_merge_refresh.cjs':process.env.PRISM_MERGE_FILM?'./prism_merge_motion.cjs':'./prism_merge_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out,model:merge.model,setBrightness:merge.setBrightness,setPopupTheme:merge.setPopupTheme});
+   console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
+ }
  if(process.env.PRISM_STEP11){
    await require('./prism_picker_checks.cjs')({evaluate,check,shot,idle,send,delay,calls,errors,audits,screenshots,out});
    console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,errors}));return;
@@ -205,7 +217,7 @@ async function idle(name){
    }
    await check('supplement has no browser errors',errors.length===0);console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length}));return;
  }
- const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['files','files'],['fixit','fix'],['gear','settings']];
+ const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['workshop','workshop'],['files','files'],['fixit','fix'],['gear','settings']];
  for(const theme of ['dark','day']){
    await evaluate(`applyTheme('${theme==='dark'?'violet':'daylight'}')`);
    for(const [name,tab] of screens){
@@ -279,6 +291,6 @@ async function idle(name){
  await check('no production browser errors',errors.length===0);
  console.log(JSON.stringify({checks:checks.length,failures:checks.filter(c=>!c.ok),screenshots:screenshots.length,unknown:[...unknown],errors}));
 })().catch(error=>{console.error(error);process.exitCode=1}).finally(()=>{
- fs.writeFileSync(process.env.PRISM_STEP11?path.join(out,'step11-checks.json'):process.env.PRISM_STEP10?path.join(out,process.env.PRISM_SEGMENTS_BASELINE?'step10-baseline.json':'step10-checks.json'):process.env.PRISM_STEP9?path.join(out,process.env.PRISM_GAP_BEFORE?'step9-before-checks.json':process.env.PRISM_GAP_GEAR_CAPTURE?'step9-gear-capture-checks.json':'step9-checks.json'):process.env.PRISM_STEP8?path.join(out,process.env.PRISM_HEADER_BEFORE?'step8-before-checks.json':process.env.PRISM_HEADER_CROPS?'step8-crops-checks.json':process.env.PRISM_HEADER_COMPACT?'step8-compact-checks.json':process.env.PRISM_HEADER_DETAILS?'step8-detail-checks.json':'step8-checks.json'):process.env.PRISM_STEP7?path.join(out,'step7-checks.json'):process.env.PRISM_STEP6?path.join(out,'step6-checks.json'):process.env.PRISM_STEP5_REFRESH?path.join(out,'step5-refresh-checks.json'):process.env.PRISM_STEP5?path.join(out,'step5-checks.json'):process.env.PRISM_STEP4?path.join(out,'step4-checks.json'):process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
+ fs.writeFileSync(process.env.PRISM_MERGE_REFRESH?path.join(out,'step12-refresh-checks.json'):process.env.PRISM_MERGE_FILM?path.join(out,'step12-motion-checks.json'):process.env.PRISM_MERGE_WORKSHOP_ONLY?path.join(out,'step12-workshop-checks.json'):process.env.PRISM_MERGE_RELEASE_ONLY?path.join(out,'step12-release-browser-checks.json'):process.env.PRISM_STEP12?path.join(out,'step12-checks.json'):process.env.PRISM_STEP11?path.join(out,'step11-checks.json'):process.env.PRISM_STEP10?path.join(out,process.env.PRISM_SEGMENTS_BASELINE?'step10-baseline.json':'step10-checks.json'):process.env.PRISM_STEP9?path.join(out,process.env.PRISM_GAP_BEFORE?'step9-before-checks.json':process.env.PRISM_GAP_GEAR_CAPTURE?'step9-gear-capture-checks.json':'step9-checks.json'):process.env.PRISM_STEP8?path.join(out,process.env.PRISM_HEADER_BEFORE?'step8-before-checks.json':process.env.PRISM_HEADER_CROPS?'step8-crops-checks.json':process.env.PRISM_HEADER_COMPACT?'step8-compact-checks.json':process.env.PRISM_HEADER_DETAILS?'step8-detail-checks.json':'step8-checks.json'):process.env.PRISM_STEP7?path.join(out,'step7-checks.json'):process.env.PRISM_STEP6?path.join(out,'step6-checks.json'):process.env.PRISM_STEP5_REFRESH?path.join(out,'step5-refresh-checks.json'):process.env.PRISM_STEP5?path.join(out,'step5-checks.json'):process.env.PRISM_STEP4?path.join(out,'step4-checks.json'):process.env.PRISM_STEP3?path.join(out,'step3-checks.json'):process.env.PRISM_PATCH_CAPTURE?path.join(out,'step2-supplement-checks.json'):process.env.PRISM_NO_CAPTURE?path.join(work,'components-checks.json'):path.join(out,'step2-checks.json'),JSON.stringify({viewport:[1440,900],deviceScaleFactor:2,fixture:'Full production page and handlers, synthetic HTTP API, no live service',checks,errors,audits,screenshots,unknown:[...unknown]},null,2));
  socket?.close();browser?.kill();server?.close();
 });

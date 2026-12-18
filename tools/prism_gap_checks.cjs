@@ -11,7 +11,7 @@ module.exports=async({evaluate:e,check,shot,idle,send,delay,errors,audits,screen
    await crop(`step9-play-${process.env.PRISM_GAP_BEFORE?'before':'after'}-crop-${palette}.png`);
  }
  if(process.env.PRISM_GAP_BEFORE)return;
- const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['files','files'],['fixit','fix'],['gear','settings'],['nvidia','nvidia']];
+ const screens=[['play','launcher'],['stats','faceit'],['inventory','inventory'],['skins','skins'],['advanced','cs2'],['graphics','gpu'],['controls','keyboard'],['scripts','scripts'],['builder','builder'],['workshop','workshop'],['files','files'],['fixit','fix'],['gear','settings'],['nvidia','nvidia']];
  const visit=async tab=>{await go(tab==='nvidia'?'gpu':tab);if(tab==='nvidia'){await e(`document.querySelector('[data-settings-sub=nvidia]').click();document.activeElement?.blur();document.querySelector('.scroll').scrollTop=0`);await delay(330)}};
  const resize=async width=>{await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:2,mobile:false});await delay(80)};
  if(process.env.PRISM_GAP_GEAR_CAPTURE){
