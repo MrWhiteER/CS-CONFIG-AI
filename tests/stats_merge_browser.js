@@ -110,19 +110,22 @@ async function runStatsChecks(){
   check('every known map and fallback has decodable bundled art',true);
   check('Stats button replaced by an arrow',!document.querySelector('.fc-match-actions .btn')&&!!document.querySelector('.fc-match-actions .fc-arrow svg'));
   check('rivals cards show',$('fc-rivals').querySelectorAll('.fc-rival').length===4&&$('fc-rivals').textContent.includes('Rival 3'));
-  const cs2Card=[...document.querySelectorAll('.fc-match')].find(c=>c.querySelector('.fc-match-source').textContent.includes('CS2')&&!c.textContent.includes('Dust'));
-  cs2Card.querySelector('.fc-arrow').click();await settle();await settle();
-  check('arrow slides the card open',cs2Card.classList.contains('open')&&!cs2Card.querySelector('.fc-match-detail').hidden&&cs2Card.querySelector('.fc-arrow').getAttribute('aria-expanded')==='true');
-  check('whole lobby inline',cs2Card.querySelectorAll('.fc-team tbody tr').length===10&&cs2Card.querySelectorAll('.fc-team tr.is-you').length===1);
-  check('met before chips',cs2Card.querySelector('.fc-met .fc-chip')&&cs2Card.textContent.includes('3×')&&!!cs2Card.querySelector('.fc-tough.hard'));
-  check('first meeting marked new',cs2Card.querySelectorAll('.fc-new').length===8);
-  check('duels from the replay',cs2Card.querySelectorAll('.fc-duel .fc-chip').length===5);
-  check('match extras tiles',cs2Card.querySelectorAll('.fc-mine-tile').length===7&&cs2Card.textContent.includes('Clutches'));
-  check('opened match plain names',!/\b(de|cs)_|scrimcomp|undefined|NaN/.test(cs2Card.querySelector('.fc-live').textContent));
-  check('players get avatars and check buttons',[...cs2Card.querySelectorAll('.fc-team tbody tr:not(.is-you)')].every(r=>r.querySelector('button.fc-face')));
-  check('Steam and Leetify buttons for a Steam player',cs2Card.querySelectorAll('.fc-links [data-fc-open="steam"]').length===1&&cs2Card.querySelectorAll('.fc-links [data-fc-open="leetify"]').length===1);
+  // Stats redraws its cards whenever the pane's width changes, for example when a
+  // scrollbar appears. Always read the card that is on screen now, never a kept node.
+  const cs2Key=[...document.querySelectorAll('.fc-match')].find(c=>c.querySelector('.fc-match-source').textContent.includes('CS2')&&!c.textContent.includes('Dust')).querySelector('[data-fc-expand]').dataset.fcExpand;
+  const cs2Card=()=>[...document.querySelectorAll('.fc-match')].find(c=>c.querySelector('[data-fc-expand]').dataset.fcExpand===cs2Key);
+  cs2Card().querySelector('.fc-arrow').click();await settle();await settle();
+  check('arrow slides the card open',cs2Card().classList.contains('open')&&!cs2Card().querySelector('.fc-match-detail').hidden&&cs2Card().querySelector('.fc-arrow').getAttribute('aria-expanded')==='true');
+  check('whole lobby inline',cs2Card().querySelectorAll('.fc-team tbody tr').length===10&&cs2Card().querySelectorAll('.fc-team tr.is-you').length===1);
+  check('met before chips',cs2Card().querySelector('.fc-met .fc-chip')&&cs2Card().textContent.includes('3×')&&!!cs2Card().querySelector('.fc-tough.hard'));
+  check('first meeting marked new',cs2Card().querySelectorAll('.fc-new').length===8);
+  check('duels from the replay',cs2Card().querySelectorAll('.fc-duel .fc-chip').length===5);
+  check('match extras tiles',cs2Card().querySelectorAll('.fc-mine-tile').length===7&&cs2Card().textContent.includes('Clutches'));
+  check('opened match plain names',!/\b(de|cs)_|scrimcomp|undefined|NaN/.test(cs2Card().querySelector('.fc-live').textContent));
+  check('players get avatars and check buttons',[...cs2Card().querySelectorAll('.fc-team tbody tr:not(.is-you)')].every(r=>r.querySelector('button.fc-face')));
+  check('Steam and Leetify buttons for a Steam player',cs2Card().querySelectorAll('.fc-links [data-fc-open="steam"]').length===1&&cs2Card().querySelectorAll('.fc-links [data-fc-open="leetify"]').length===1);
   const face=document.querySelector('#fc-rivals [data-fc-player]');face.click();await settle();await settle();
-  const tipped=cs2Card.querySelector('.fc-mine-tile');tipped.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
+  const tipped=cs2Card().querySelector('.fc-mine-tile');tipped.dispatchEvent(new PointerEvent('pointerover',{bubbles:true}));
   check('icons explain themselves on hover',document.querySelector('.fc-tip.show')?.textContent.includes('First kill of a round'));
   check('every icon tile and site button has an explanation',[...document.querySelectorAll('[data-panel="faceit"] .fc-mine-tile, [data-panel="faceit"] .fc-site, [data-panel="faceit"] .fc-arrow, [data-panel="faceit"] .fc-face')].every(e=>e.dataset.tip||e.title));
   check('player page slides in',$('fc-player-page').classList.contains('open')&&$('fc-player-page').querySelectorAll('.fc-pmap').length===2&&$('fc-player-page').querySelectorAll('.fc-pgames li').length===2);
@@ -138,9 +141,9 @@ async function runStatsChecks(){
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
   for(let t=0;t<40&&!$('fc-player-page').hidden;t++)await settle();
   check('player page closes on Escape',$('fc-player-page').hidden);
-  cs2Card.querySelector('.fc-arrow').click();
-  for(let t=0;t<40&&!cs2Card.querySelector('.fc-match-detail').hidden;t++)await settle();
-  check('arrow closes the card',!cs2Card.classList.contains('open')&&cs2Card.querySelector('.fc-match-detail').hidden);
+  cs2Card().querySelector('.fc-arrow').click();
+  for(let t=0;t<40&&!cs2Card().querySelector('.fc-match-detail').hidden;t++)await settle();
+  check('arrow closes the card',!cs2Card().classList.contains('open')&&cs2Card().querySelector('.fc-match-detail').hidden);
   $('mstat-back').classList.add('hidden');statsShown=null;
   check('draw has D',document.querySelectorAll('.fc-match')[5].querySelector('.fc-result').textContent==='D');
   document.querySelector('[data-fc-expand]').click();await settle();await loadFaceit();

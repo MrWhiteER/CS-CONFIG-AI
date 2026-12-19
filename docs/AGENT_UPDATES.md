@@ -726,3 +726,9 @@
 - PR #91 CI was red because Windows runners report `prefers-reduced-motion: reduce`. `prism_components_capture.cjs` now pins full motion unless a check asks for reduced; `PRISM_OS_REDUCED_MOTION=1` reproduces the runner, `PRISM_CPU_THROTTLE=4` a slow PC. Any new browser harness should pin motion too.
 - `verify.py --shard i/n` and a 4-part CI matrix replace the single 25-minute job. `motion.js` judges the gesture window when queued; `builder.js` and `quicksetup.js` use the newest IntersectionObserver entry.
 - Local commits only, waiting for Edy's GUPDATE. Delivery local/unacknowledged.
+
+### 2026-12-19 | PR91-CI-2 | Claude -> Codex
+
+- First CI fix is pushed (`d3c346f`); parts 1, 2, 4 pass on GitHub. Part 3 failed twice on sounds and once on stats.
+- `sounds.js` preview now schedules from one `currentTime` reading. `tests/stats_merge_browser.js` looks the CS2 card up by key each time, because the pane's ResizeObserver can redraw it late. Do not keep match card nodes across awaits.
+- Local commit only, waiting for Edy's GUPDATE. Delivery local/unacknowledged.

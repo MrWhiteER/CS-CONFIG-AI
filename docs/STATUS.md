@@ -2,7 +2,7 @@
 
 | Task | State | Next step |
 | --- | --- | --- |
-| PR #91 CI fix (Dec 19) | Local only. Cause: Windows CI runners have system animations off, so Chrome ran the Prism checks in reduced motion. Harness now pins full motion; CI split into 4 shards; two off-screen preview fixes. All 4 shards pass locally with that setting simulated (Python 2,358 OK). | Edy: GUPDATE to push to PR #91, then read the CI result. |
+| PR #91 CI fix (Dec 19) | `e2b0bbd` and `d3c346f` pushed on GUPDATE: CI parts 1, 2, 4 pass, part 3 failed on two checks. Local follow-up: sound preview uses one audio-clock reading; the Stats test reads the live card after a late redraw (also explains the Dec 12 failure on main). All 4 parts pass locally. | Edy: GUPDATE to push the follow-up to PR #91, then read the CI result. |
 | Liquid glass build: Prism - step 1 shell | Complete and committed locally by Claude at `dccb94f` on `codex/liquid-glass`. | No publication. Native/live-game verification remains. |
 | Liquid glass build: Prism - step 2 components | Complete and committed locally by Claude at `2f1c8f9` on `codex/liquid-glass`. See `step2-components.md` for checks/captures. | No publication. Owner visual/native Windows check remains. |
 | Liquid glass build: Prism - step 3 Auto setup | Complete and committed locally by Claude at `2c83fdf` on `codex/liquid-glass`. See `step3-quicksetup.md`. | No publication. Native owner verification remains. |

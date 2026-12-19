@@ -28,6 +28,13 @@ async function run({evaluate:e,check,shot,idle,send,delay,calls,errors,audits,co
   await check('one-shot voices end and disconnect naturally',`__soundProbe.starts.every(s=>s.ended&&s.disconnected)`);
   const repeat=await count();await click('#ui-sound-preview');await delay(100);await click('#ui-sound-preview');await delay(1250);
   await check('repeated preview replaces its old scheduled tail',`__soundProbe.starts.slice(${repeat}).every(s=>s.ended&&s.disconnected)&&__soundProbe.contexts.length===1`);
+  // The audio clock may advance between any two reads (it did on a CI runner).
+  // Make every read advance it, then the notes must still keep their exact spacing.
+  const ticking=await count();
+  await e(`(()=>{const ctx=__soundProbe.contexts[0].ctx;let at=ctx.currentTime;Object.defineProperty(ctx,'currentTime',{configurable:true,get:()=>at+=.005})})()`);
+  await click('#ui-sound-preview');
+  await check('preview keeps its spacing while the audio clock advances',`(()=>{const s=__soundProbe.starts.slice(${ticking});return s.length===9&&Math.abs(s[2].at-s[0].at-.15)<.001&&Math.abs(s[3].at-s[0].at-.28)<.001})()`);
+  await e(`delete __soundProbe.contexts[0].ctx.currentTime`);await delay(1250);
   // Text input uses real trusted input, including deletion. Pasted/programmatic
   // changes, sliders, password fields and composition never become typewriter noise.
   await e(`setSettingsSub('config');document.querySelector('#config-advanced').open=true`);await click('#cfg-folder');

@@ -53,9 +53,9 @@
       osc.start(t);osc.stop(t+dur+.015);
     } catch(error) { try{osc.stop();}catch(_){}voice.clean();throw error; }
   }
-  function synth(kind,at=0,tag=kind) {
+  function synth(kind,at=0,tag=kind,start=ctx.currentTime) {
     if(!allowed(kind))return;
-    const base=ctx.currentTime+.004+at;
+    const base=start+.004+at;
     const note=(freq,options)=>tone(kind,tag,base,freq,options);
     if(kind==='click') {
       note(1760,{dur:.035,type:'square',amp:.045,cutoff:4200,to:1100});
@@ -144,7 +144,8 @@
   function preview(event) {
     if(!event.isTrusted||!audible()||now()-lastPreview<180)return;
     lastPreview=now();unlock(event);stopVoices(v=>v.tag==='preview');
-    const played=perform(()=>{synth('click',0,'preview');synth('tick',.15,'preview');synth('launch',.28,'preview');},300);
+    // One clock reading for all three: the audio clock can move on between calls.
+    const played=perform(()=>{const start=ctx.currentTime;synth('click',0,'preview',start);synth('tick',.15,'preview',start);synth('launch',.28,'preview',start);},300);
     if(!played&&!resuming)control('ui-sound-preview-note').textContent='Sounds are not available in this browser.';
   }
   function beginLaunch() {
