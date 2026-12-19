@@ -3,6 +3,24 @@
   let comparison = null, diagnosticToken = '', debugEvents = [], debugSpec = '';
   const byId = id => document.getElementById(id);
   const text = value => esc(String(value == null ? 'Unknown' : value));
+  // This tool can also be embedded by the offline checks. Keep its line art self-contained.
+  const icon = (name, label) => {
+    const paths = {
+      edit:'<path d="m15 4 5 5M4 20l5-1L21 7l-5-5L4 14z"/>',
+      display:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+      cloud:'<path d="M7 18a5 5 0 0 1-1-9 6 6 0 0 1 11-1 5 5 0 0 1 1 10z"/>',
+      laptop:'<path d="M5 17V5h14v12M2 17h20l-2 3H4z"/>',
+      lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>',
+      wait:'<path d="M6 3h12M6 21h12M7 3v4l10 10v4M17 3v4L7 17v4"/>',
+      warning:'<path d="m12 3 10 18H2zM12 9v5M12 17v.1"/>',
+      check:'<path d="m5 12 4 4L19 6"/>',
+      settings:'<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.5"/><circle cx="10" cy="17" r="2.5"/>',
+      file:'<path d="M14 3H5v18h14V8zM14 3v5h5M8 12h8M8 16h6"/>',
+      upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 16v5h16v-5"/>',
+      download:'<path d="M12 3v13m-5-5 5 5 5-5M4 16v5h16v-5"/>'
+    };
+    return `<span class="prism-icon" data-tooltip="${text(label)}"><svg viewBox="0 0 24 24" aria-hidden="true">${paths[name] || paths.file}</svg></span>`;
+  };
   const button = (action, label, extra = '') => `<button class="btn" type="button" data-tools-action="${action}" ${extra}>${label}</button>`;
   const pretty = value => `<pre style="white-space:pre-wrap;overflow:auto;max-height:380px">${text(JSON.stringify(value, null, 2))}</pre>`;
   const note = (id, message) => { if (byId(id)) byId(id).textContent = message; };
@@ -38,19 +56,19 @@
     }
     comparison = result.comparison;
     const d = comparison;
-    const mark = {'different':'✏️', 'only on this PC':'🖥️', 'only in cloud':'☁️'};
+    const mark = {'different':icon('edit','Changed in both copies'), 'only on this PC':icon('display','Only on this PC'), 'only in cloud':icon('cloud','Only in cloud')};
     const val = v => v == null ? '—' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
     const other = d.same_pc ? 'Cloud' : d.source;
     byId('tools-sync').innerHTML =
-      `<p class="sync-pcs"><b>🖥️ ${text(d.this_pc)}</b> ⇄ <b>${d.same_pc ? '☁️' : '💻'} ${text(other)}</b></p>` +
+      `<p class="sync-pcs"><b>${icon('display','This PC')} ${text(d.this_pc)}</b> ⇄ <b>${icon(d.same_pc ? 'cloud' : 'laptop',d.same_pc ? 'Cloud copy' : 'Other PC')} ${text(other)}</b></p>` +
       (d.say ? `<p><b>${text(d.say)}</b></p>` : '') +
-      `<p class="sub">🔒 ${text(d.per_pc)}</p>` +
-      (d.pending ? '<p class="warn">⏳ Download waiting. Upload is off until it lands.</p>' : '') +
-      (d.failed.length ? `<ul>${d.failed.map(f => `<li>⚠️ ${text(f.path)}: ${text(f.error)}</li>`).join('')}</ul>` : '') +
-      (!d.files.length && !d.prefs.length ? '<p>✅ Nothing to move.</p>' : '') +
-      (d.prefs.length ? `<ul class="sync-prefs">${d.prefs.map(p => `<li>⚙️ <b>${text(p.label)}</b>: ${text(val(p.local))} → ${text(val(p.remote))}</li>`).join('')}</ul>` : '') +
-      d.files.map(f => `<details><summary>${mark[f.status] || '📄'} ${text(f.label)} <span class="sub">${text(f.path)}</span></summary><pre style="white-space:pre-wrap;max-height:320px;overflow:auto">${text(f.diff)}</pre></details>`).join('') +
-      `<div class="actions">${button('sync-push', '⬆️ Keep this PC', d.pending ? 'disabled' : '')}${button('sync-pull', '⬇️ Use ' + text(other), d.remote_hash ? '' : 'disabled')}</div>`;
+      `<p class="sub">${icon('lock','Kept on this PC')} ${text(d.per_pc)}</p>` +
+      (d.pending ? `<p class="warn">${icon('wait','Download waiting')} Download waiting. Upload is off until it lands.</p>` : '') +
+      (d.failed.length ? `<ul>${d.failed.map(f => `<li>${icon('warning','Sync needs attention')} ${text(f.path)}: ${text(f.error)}</li>`).join('')}</ul>` : '') +
+      (!d.files.length && !d.prefs.length ? `<p>${icon('check','Copies match')} Nothing to move.</p>` : '') +
+      (d.prefs.length ? `<ul class="sync-prefs">${d.prefs.map(p => `<li>${icon('settings','Saved preference')} <b>${text(p.label)}</b>: ${text(val(p.local))} → ${text(val(p.remote))}</li>`).join('')}</ul>` : '') +
+      d.files.map(f => `<details><summary>${mark[f.status] || icon('file','Config file')} ${text(f.label)} <span class="sub">${text(f.path)}</span></summary><pre style="white-space:pre-wrap;max-height:320px;overflow:auto">${text(f.diff)}</pre></details>`).join('') +
+      `<div class="actions">${button('sync-push', icon('upload','Use this PC as the cloud copy')+' Keep this PC', d.pending ? 'disabled' : '')}${button('sync-pull', icon('download','Download the other copy')+' Use ' + text(other), d.remote_hash ? '' : 'disabled')}</div>`;
   }
 
   async function loadBench() {

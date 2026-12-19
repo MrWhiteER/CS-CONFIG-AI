@@ -1,0 +1,104 @@
+/* Main 1.27.13/14 inside Prism. Existing feature handlers own the data. */
+/* Contain the frame's outer margin: focusing an inline match must only scroll
+   its workspace, rather than moving the whole window by that margin. */
+body:has(#prism-app) { display:flow-root; }
+#prism-app #prism-advanced-tabs { max-width:100%; flex-wrap:wrap; }
+#prism-app #prism-advanced-tabs > button { flex:1 1 auto; }
+@media (max-width:1100px) {
+  #prism-app #prism-advanced-tabs .tx { display:none; }
+  #prism-app #prism-advanced-tabs > button { min-width:42px; }
+}
+@media (max-width:480px) {
+  #prism-app #prism-advanced-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
+#workshop-root { display:grid; gap:18px; min-width:0; }
+#workshop-root :is(button,select) { color:var(--ink); font:inherit; }
+#workshop-root button { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+#workshop-root .ws-search { display:flex; align-items:center; gap:12px; max-width:420px; }
+#workshop-root .ws-search input { min-width:0; width:100%; padding:12px 14px; font:inherit; }
+#workshop-root .prism-icon { color:var(--accent); flex:none; }
+#workshop-root .ws-maps { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr)); gap:14px; }
+#workshop-root .ws-map-wrap { position:relative; min-width:0; }
+html body #workshop-root .ws-map { position:relative; isolation:isolate; display:block; width:100%; padding:0; aspect-ratio:16/10; overflow:hidden; border:1px solid var(--glass-edge); border-radius:18px !important; }
+#workshop-root .ws-map-pic { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+#workshop-root .ws-map-name { position:absolute; inset:auto 0 0; display:flex; align-items:center; gap:8px; padding:30px 14px 14px; color:#fff; background:linear-gradient(transparent,#080b16e8); font-size:13px; font-weight:650; letter-spacing:.04em; text-transform:uppercase; text-align:left; }
+#workshop-root .ws-map-logo { width:26px; height:26px; object-fit:contain; flex:none; }
+html body #workshop-root .ws-star { position:absolute; top:10px; right:10px; width:34px; height:34px; padding:7px; border:1px solid var(--glass-edge); border-radius:50% !important; --glass-control:var(--panel-2); }
+#workshop-root .ws-star.on .prism-icon { color:var(--accent); }
+#workshop-root .ws-star.on svg { fill:color-mix(in srgb,var(--accent) 32%,transparent); }
+:root:is([data-theme="daylight"],[data-theme="paper"]) #workshop-root .ws-map { border-color:color-mix(in srgb,var(--ink) 36%,transparent) !important; border-top-color:var(--glass-specular) !important; }
+#workshop-root :is(.ws-head,.ws-row,.ws-bind,.ws-live) { display:flex; align-items:center; gap:10px; flex-wrap:wrap; min-width:0; }
+#workshop-root .ws-picked { display:flex; align-items:center; gap:10px; font-size:18px; font-weight:650; }
+#workshop-root .ws-modes { display:flex; flex-wrap:wrap; gap:12px; }
+#workshop-root .ws-mode-wrap { display:flex; position:relative; }
+#workshop-root .ws-mode { flex-direction:column; min-width:150px; min-height:96px; padding:16px 28px; border:1px solid var(--glass-edge); cursor:pointer; }
+#workshop-root .ws-mode-icon .prism-icon { width:28px; height:28px; }
+#workshop-root .ws-mode-del { position:absolute; top:6px; right:6px; padding:5px; min-width:26px; }
+#workshop-root .ws-card { display:grid; gap:18px; padding:22px; min-width:0; }
+#workshop-root .ws-card h2 { display:flex; align-items:center; gap:10px; margin:0; font-size:16px; text-transform:none; letter-spacing:0; }
+#workshop-root .ws-card h2::after { display:none; }
+#workshop-root .ws-card h2::before { display:none; }
+#workshop-root .ws-card h2 > .hi { display:none; }
+#workshop-root .ws-options { display:grid; gap:12px; }
+#workshop-root .ws-choice { justify-content:flex-start; gap:18px; }
+#workshop-root .ws-option-label { display:flex; align-items:center; gap:10px; min-width:180px; font-size:12px; }
+#workshop-root .ws-values { display:flex; flex-wrap:wrap; gap:6px; padding:6px; border:1px solid var(--glass-edge); border-radius:15px; }
+#workshop-root .ws-values button { min-width:44px; }
+#workshop-root .ws-toggle { min-height:38px; text-align:left; }
+#workshop-root .ws-profile { padding-block:16px; border-block:1px solid var(--glass-edge); }
+#workshop-root .ws-profile select { min-width:0; max-width:100%; flex:1 1 180px; }
+#workshop-root .ws-binds { display:grid; gap:12px; }
+#workshop-root .ws-key { min-width:110px; }
+#workshop-root .ws-bind select { min-width:0; flex:1 1 220px; }
+#workshop-root .ws-note { display:inline-flex; align-items:center; gap:8px; color:var(--muted); font-size:11px; }
+#workshop-root .ws-warn { display:flex; gap:8px; color:var(--warn); margin:0; }
+#workshop-root .ws-go { justify-self:start; min-width:120px; min-height:44px; }
+#workshop-root .ws-live { padding:16px; border:1px solid var(--glass-edge); border-radius:18px; }
+#workshop-root .ws-live .sub { flex:1 1 240px; }
+#workshop-root .ws-empty { display:flex; gap:10px; align-items:center; }
+@media (hover:none), (pointer:coarse) {
+  #prism-app .fc-face:hover:not(:active) { transform:none !important; }
+}
+/* Map imagery keeps a local dark scrim; the rest of each card uses theme ink. */
+#prism-app [data-panel="faceit"] .fc-match-toggle { min-width:0; overflow:hidden; }
+#prism-app [data-panel="faceit"] .fc-map-art { z-index:-1; filter:brightness(.55); transform:none; transition:none; }
+#prism-app [data-panel="faceit"] .fc-match-map { position:relative; isolation:isolate; color:#fff; }
+#prism-app [data-panel="faceit"] .fc-match-map::before { content:''; position:absolute; inset:-22px -12px; background:linear-gradient(90deg,#080b16c9,#080b1666 75%,transparent); z-index:-1; }
+#prism-app [data-panel="faceit"] .fc-match-map :is(b,small,.fc-match-source) { color:#fff; }
+#prism-app [data-panel="faceit"] .fc-arrow svg { animation:none; transition:transform 180ms var(--ease-out); }
+#prism-app [data-panel="faceit"] .fc-match-detail { display:block; transition:none; background:transparent; }
+#prism-app [data-panel="faceit"] .fc-match-detail[hidden] { display:none; }
+#prism-app [data-panel="faceit"] .fc-detail-inner { transition:opacity 180ms var(--ease-out),transform 180ms var(--ease-out); }
+#prism-app [data-panel="faceit"] .fc-tough i::after { animation:none; }
+#prism-app [data-panel="faceit"] :is(.fc-detail-tiles,.fc-live) { padding:16px; }
+#prism-app [data-panel="faceit"] .fc-detail-tiles { gap:18px; padding-bottom:0; }
+#prism-app [data-panel="faceit"] .fc-lobby { overflow-x:auto; padding-bottom:4px; }
+#prism-app [data-panel="faceit"] .fc-team { min-width:720px; }
+#prism-app [data-panel="faceit"] .fc-team col.c-name { width:34%; }
+#prism-app [data-panel="faceit"] .fc-team .fc-duel { display:table-cell; }
+#prism-app [data-panel="faceit"] .fc-team col.c-duel { display:table-column; width:14%; }
+#prism-app [data-panel="faceit"] .fc-team thead th:last-child { display:table-cell; }
+#prism-app [data-panel="faceit"] .fc-who .fc-links { flex:none; }
+#prism-app [data-panel="faceit"] .fc-nemesis { display:inline-flex; color:var(--bad); }
+#prism-app [data-panel="faceit"] .fc-nemesis .prism-icon { width:14px; height:14px; }
+#prism-app [data-panel="faceit"] .fc-mine-tile { min-width:0; }
+#prism-app [data-panel="faceit"] .fc-rivals { gap:12px; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); }
+#prism-app [data-panel="faceit"] .fc-rival li { display:grid; grid-template-columns:28px minmax(0,1fr) auto; gap:6px; }
+#prism-app [data-panel="faceit"] .fc-rival .fc-face.small { width:28px; height:28px; }
+#prism-app [data-panel="faceit"] .fc-rival .fc-links { grid-column:2; display:flex; gap:6px; }
+#prism-app [data-panel="faceit"] .fc-rival li b { grid-column:3; grid-row:1; }
+#prism-app [data-panel="faceit"] .fc-rival-name { min-width:0; height:28px; padding:3px 7px; overflow:hidden; text-overflow:ellipsis; }
+/* Native top-layer player sheet, so the rounded app frame cannot clip it. */
+#prism-app .fc-drawer-wrap { margin:0; padding:0; width:100vw; height:100dvh; border:0; background:transparent; color:var(--ink); max-width:none; max-height:none; }
+#prism-app .fc-drawer-wrap::backdrop { background:transparent; }
+#prism-app .fc-drawer { border:1px solid var(--glass-edge); border-radius:24px 0 0 24px !important; padding:28px; gap:18px; width:min(740px,96vw); transition:transform 220ms var(--ease-out) !important; }
+#prism-app .fc-drawer-back { transition:opacity 180ms var(--ease-out) !important; }
+#prism-app .fc-phead { position:static; min-height:72px; margin:0; }
+#prism-app .fc-pgames { overflow-x:auto; }
+#prism-app .fc-pgames li { min-width:560px; }
+@media (prefers-reduced-motion:reduce) {
+  #prism-app .fc-drawer,#prism-app .fc-detail-inner,#prism-app .fc-arrow svg,#workshop-root .ws-map:hover { transform:none !important; }
+  #prism-app .fc-drawer { transition-property:opacity !important; }
+}
+html:is([data-prism-input="keyboard"],[data-prism-hidden]) #prism-app .fc-drawer,
+html:is([data-prism-input="keyboard"],[data-prism-hidden]) #prism-app .fc-drawer-back { transition:none !important; }

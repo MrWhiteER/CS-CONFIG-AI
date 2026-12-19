@@ -228,7 +228,7 @@ function fcLobby(m,info){
     const e=players[p.key];
     return '<tr class="'+(p.you?'is-you':'')+(info?.nemesis&&e&&p.account===info.nemesis?' is-nemesis':'')+'"><th scope="row"><div class="fc-who">'+
       (p.you?'<span class="fc-face" data-tip="You"><span>'+esc(String(p.name||'?').slice(0,1).toUpperCase())+'</span>'+(/^https:\/\//.test(p.avatar||'')?'<img src="'+esc(p.avatar)+'" alt="" onerror="this.remove()">':'')+'</span>':fcFace(p))+
-      '<span class="fc-name">'+esc(p.name||'Player')+'</span>'+(p.you?'':'<span class="fc-links">'+fcQuickLinks(p)+'</span>')+'</div></th><td>'+fcValue(p.kills)+'</td><td>'+fcValue(p.deaths)+'</td><td>'+fcValue(p.assists)+'</td><td>'+fcValue(kd,2)+'</td>'+
+      '<span class="fc-name">'+esc(p.name||'Player')+'</span>'+(info?.nemesis===p.steam64&&window.PrismIcons?'<span class="fc-nemesis">'+PrismIcons.icon('skull','The player who killed you most this game')+'</span>':'')+'<span class="fc-links">'+fcQuickLinks(p)+'</span></div></th><td>'+fcValue(p.kills)+'</td><td>'+fcValue(p.deaths)+'</td><td>'+fcValue(p.assists)+'</td><td>'+fcValue(kd,2)+'</td>'+
       (p.you?'<td class="fc-met"></td><td class="fc-duel"></td>':fcMetCell(e)+fcDuelCell(e))+'</tr>';
   };
   const sorted=t=>[...t].sort((a,b)=>(b.kills||0)-(a.kills||0));
@@ -261,15 +261,26 @@ function fcPanel(m){
 async function fcOpenMatch(m,tries=0){
   const key=fcKeyOf(m);
   clearTimeout(fcMatchTimers.get(key));
+  if(document.hidden||document.querySelector('[data-panel="faceit"]')?.classList.contains('hidden'))return;
   let info;
   try { info=await api('/api/stats/match',{source:m.source,match_id:m.match_id}); } catch(_) { info=null; }
   if(!info||info.ok===false) info={players:{},board:info?.error?{error:info.error}:null};
   fcMatchInfo.set(key,info);
   document.querySelectorAll('[data-fc-live]').forEach(el=>{if(el.dataset.fcLive===key) el.innerHTML=fcPanel(m);});
   const open=[...document.querySelectorAll('[data-fc-expand]')].some(b=>b.dataset.fcExpand===key&&b.getAttribute('aria-expanded')==='true');
-  if(open&&tries<30&&(info.reading||info.replay?.job?.state==='downloading'))
+  if(open&&!document.hidden&&!document.querySelector('[data-panel="faceit"]')?.classList.contains('hidden')&&tries<30&&(info.reading||info.replay?.job?.state==='downloading'))
     fcMatchTimers.set(key,setTimeout(()=>fcOpenMatch(m,tries+1),2500));
 }
+function fcFollowMatches(){
+  fcMatchTimers.forEach(clearTimeout);fcMatchTimers.clear();
+  if(document.hidden||document.querySelector('[data-panel="faceit"]')?.classList.contains('hidden'))return;
+  for(const m of statsData?.matches||[]){
+    const key=fcKeyOf(m),info=fcMatchInfo.get(key);
+    if((info?.reading||info?.replay?.job?.state==='downloading')&&[...document.querySelectorAll('[data-fc-expand]')].some(b=>b.dataset.fcExpand===key&&b.getAttribute('aria-expanded')==='true'))fcOpenMatch(m);
+  }
+}
+document.addEventListener('visibilitychange',fcFollowMatches);
+document.addEventListener('cs2cfg:tabchange',fcFollowMatches);
 function fcToggleMatch(key,open){
   document.querySelectorAll('[data-fc-expand]').forEach(b=>{if(b.dataset.fcExpand===key)b.setAttribute('aria-expanded',String(open));});
   const button=[...document.querySelectorAll('[data-fc-expand]')].find(b=>b.dataset.fcExpand===key);
@@ -285,7 +296,7 @@ function fcToggleMatch(key,open){
   } else {
     card.classList.remove('open');
     const done=()=>{if(!card.classList.contains('open')) panel.hidden=true;};
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done,320);
+    if(window.PrismShell||matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done,320);
   }
 }
 async function fcLoadRivals(){
@@ -294,7 +305,7 @@ async function fcLoadRivals(){
 function fcRivalsHtml(){
   const r=fcRivals||{};
   const tips={'Met most':'Players you shared the most games with','Toughest':'Opponents you lose to most often','Best partners':'Teammates you win with most','Nemesis':'Players who killed you most (from replays on this PC)'};
-  const card=(icon,title,list,value)=>list&&list.length?'<section class="fc-rival fc-surface"><h4 data-tip="'+tips[title]+'">'+icon+title+'</h4><ol>'+list.slice(0,3).map(p=>'<li>'+fcFace(p,'small')+'<button type="button" class="fc-rival-name" data-fc-player="'+esc(p.key)+'">'+esc(p.name||'Player')+'</button><b>'+value(p)+'</b></li>').join('')+'</ol></section>':'';
+  const card=(icon,title,list,value)=>list&&list.length?'<section class="fc-rival fc-surface"><h4 data-tip="'+tips[title]+'">'+icon+title+'</h4><ol>'+list.slice(0,3).map(p=>'<li>'+fcFace(p,'small')+'<button type="button" class="fc-rival-name" data-fc-player="'+esc(p.key)+'">'+esc(p.name||'Player')+'</button><b>'+value(p)+'</b><span class="fc-links">'+fcQuickLinks(p)+'</span></li>').join('')+'</ol></section>':'';
   const html=card(FC_ICON.met,'Met most',r.met_most,p=>p.games+'×')+card(FC_ICON.flame,'Toughest',r.toughest,p=>(p.tough??'—')+'%')+
     card(FC_ICON.team,'Best partners',r.best_partners,p=>p.with_wins+'–'+(p.with-p.with_wins))+card(FC_ICON.skull,'Nemesis',r.nemesis,p=>p.killed_me+' '+FC_ICON.skull);
   return '<div id="fc-rivals" class="fc-rivals fc-entry">'+html+'</div>';
@@ -321,24 +332,38 @@ function fcQuickLinks(p){
   if(p.steam64) return fcSiteButton('steam',p)+fcSiteButton('leetify',p);
   return p.faceit?fcSiteButton('faceit',p):'';
 }
-let fcPlayerOpen=null, fcPlayerFocus=null;
+let fcPlayerOpen=null, fcPlayerFocus=null, fcPlayerRequest=0, fcPlayerInert=[];
+function fcPlayerLock(page) {
+  if(fcPlayerInert.length) return;
+  for(let node=page;node.parentElement;node=node.parentElement) {
+    for(const el of node.parentElement.children) if(el!==node&&!el.inert&&!['SCRIPT','STYLE','LINK'].includes(el.tagName)&&el.id!=='prism-tooltip') { el.inert=true;fcPlayerInert.push(el); }
+    if(node.parentElement===document.body) break;
+  }
+}
 async function fcOpenPlayer(key,from){
-  fcPlayerFocus=from||document.activeElement;fcPlayerOpen=key;
+  if(fcPlayerOpen===key){document.querySelector('#fc-player-page .fc-drawer-close')?.focus();return;}
+  const request=++fcPlayerRequest;
+  if(fcPlayerOpen===null)fcPlayerFocus=from||document.activeElement;
+  fcPlayerOpen=key;
   let page=$('fc-player-page');
   if(!page){page=document.createElement('div');page.id='fc-player-page';page.className='fc-drawer-wrap';document.querySelector('[data-panel="faceit"]').appendChild(page);}
   page.innerHTML='<div class="fc-drawer-back" data-fc-player-close></div><aside class="fc-drawer" role="dialog" aria-modal="true" aria-label="Player"><button type="button" class="fc-drawer-close" data-fc-player-close aria-label="Close">'+FC_ICON.close+'</button><p class="fc-loading"><span class="fc-spin"></span></p></aside>';
-  page.hidden=false;void page.offsetHeight;page.classList.add('open');
+  page.hidden=false;page.inert=false;
+  if(window.PrismShell) { page.setAttribute('popover','manual');if(!page.matches(':popover-open'))page.showPopover(); }
+  fcPlayerLock(page);void page.offsetHeight;page.classList.add('open');
   page.querySelector('.fc-drawer-close').focus();
   let r;try{r=await api('/api/stats/player',{key});}catch(e){r={ok:false,error:String(e.message||e)};}
-  if(fcPlayerOpen!==key) return;
+  if(fcPlayerOpen!==key||request!==fcPlayerRequest) return;
   page.querySelector('.fc-drawer').innerHTML='<button type="button" class="fc-drawer-close" data-fc-player-close aria-label="Close">'+FC_ICON.close+'</button>'+(r&&r.ok!==false?fcPlayerHtml(r):'<p class="fc-caption">'+esc(r?.error||'No games with this player')+'</p>');
   page.querySelector('.fc-drawer-close').focus();
 }
 function fcClosePlayer(){
   const page=$('fc-player-page');if(!page||page.hidden)return;
   fcPlayerOpen=null;page.classList.remove('open');
-  setTimeout(()=>{if(!page.classList.contains('open'))page.hidden=true;},matchMedia('(prefers-reduced-motion: reduce)').matches?0:300);
-  if(fcPlayerFocus&&fcPlayerFocus.isConnected)fcPlayerFocus.focus();
+  fcPlayerRequest++;fcPlayerInert.forEach(el=>el.inert=false);fcPlayerInert=[];
+  page.inert=true;
+  setTimeout(()=>{if(!page.classList.contains('open')){if(page.matches(':popover-open'))page.hidePopover();page.hidden=true;page.inert=false;}},matchMedia('(prefers-reduced-motion: reduce)').matches||document.documentElement.dataset.prismInput==='keyboard'?0:220);
+  if(fcPlayerFocus&&fcPlayerFocus.isConnected)fcPlayerFocus.focus({preventScroll:true});
 }
 function fcPlayerHtml(r){
   const p={...r};
@@ -364,11 +389,21 @@ document.addEventListener('click',e=>{
   const site=e.target.closest('[data-fc-open]');
   if(site){api('/api/stats/open',{site:site.dataset.fcOpen,steam64:site.dataset.steam64,nickname:site.dataset.nick}).then(r=>{if(r&&r.ok===false)status(r.error,{kind:'error'});});}
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&fcPlayerOpen!==null)fcClosePlayer();});
+document.addEventListener('keydown',e=>{
+  if(fcPlayerOpen===null)return;
+  if(e.key==='Escape'){e.preventDefault();fcClosePlayer();}
+  if(e.key==='Tab'){
+    const buttons=[...document.querySelectorAll('#fc-player-page button,#fc-player-page a[href],#fc-player-page [tabindex="0"]')].filter(el=>el.getClientRects().length&&!el.disabled&&!el.closest('[inert]'));
+    const at=buttons.indexOf(document.activeElement);
+    if(buttons.length&&(e.shiftKey?at<=0:at===buttons.length-1)){e.preventDefault();buttons[e.shiftKey?buttons.length-1:0].focus();}
+  }
+});
+document.addEventListener('cs2cfg:tabchange',()=>{if(fcPlayerOpen!==null&&typeof activeTab==='string'&&activeTab!=='faceit')fcClosePlayer();});
 /* Hover or focus any icon in Stats: a short plain explanation (Edy's rule).
    title attributes are turned into the same bubble, so nothing is missed. */
 let fcTipEl=null, fcTipFor=null;
 function fcTipShow(el){
+  if(window.PrismShell) return; // Prism owns the delayed top-layer explanation.
   if(el.hasAttribute('title')){el.dataset.tip=el.dataset.tip||el.getAttribute('title');el.removeAttribute('title');}
   const text=el.dataset.tip; if(!text) return;
   if(!fcTipEl){fcTipEl=document.createElement('div');fcTipEl.className='fc-tip';fcTipEl.setAttribute('role','tooltip');document.body.appendChild(fcTipEl);}

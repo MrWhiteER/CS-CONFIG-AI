@@ -21,7 +21,7 @@ async function api(route,body){calls.push({route,body});if(route==='/api/fix/sur
 document.documentElement.dataset.boot='ready';document.querySelector('.boot-screen')?.remove();document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!=='fix'));
 const tile=id=>document.querySelector('[data-tool="'+id+'"]'),btn=id=>document.querySelector('[data-fix="'+id+'"]');
 (async()=>{try{
-await loadFixes();check('16 tools rendered',document.querySelectorAll('.fix-tile').length===16);check('all tools have idle state',document.querySelectorAll('[data-state="idle"]').length===16);
+await loadFixes();check('16 tools rendered',document.querySelectorAll('.fix-tile').length===16);check('all tools have idle state',document.querySelectorAll('.fix-tile[data-state="idle"]').length===16);
 check('literal unique illustrations',new Set([...document.querySelectorAll('.fix-ic svg')].map(s=>s.innerHTML)).size===16);
 check('full explanation expandable',tile('net.restart').querySelector('.fix-details p').textContent.includes('Backend explanation'));
 check('admin and match chips',tile('net.restart').querySelectorAll('.fix-chip svg').length===2);check('GPU allowed in game',!tile('gpu.restart').querySelector('.fix-chip'));

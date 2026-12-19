@@ -1,0 +1,13 @@
+/* Small native brightness window: same ten palette tokens as index.html.
+   Browser integration verifies these against the main window. */
+:root { --font:system-ui,"Segoe UI",sans-serif; --mono:Consolas,monospace; --ease-out:cubic-bezier(.23,1,.32,1); --good:#35d07f; --warn:#f0b44c; --bad:#ff5c71; }
+:root { --ink:#ece8f7; --muted:rgba(236, 232, 247, .68); --line:rgba(167, 139, 250, .19); --bg:#07050d; --panel:rgba(19, 12, 31, .82); --panel-2:rgba(26, 17, 42, .88); --accent:#8b5cf6; --good:#35d07f; --warn:#ffb43a; --bad:#ff5468; }
+:root[data-theme="ember"] { --ink:#f8efe3; --muted:rgba(248, 239, 227, .68); --line:rgba(245, 165, 36, .20); --bg:#0a0704; --panel:rgba(30, 19, 9, .62); --panel-2:rgba(42, 27, 13, .72); --accent:#f5a524; }
+:root[data-theme="carbon"] { --ink:#eaeef4; --muted:rgba(234, 238, 244, .68); --line:rgba(196, 211, 229, .16); --bg:#060709; --panel:rgba(19, 22, 27, .66); --panel-2:rgba(28, 32, 39, .74); --accent:#c3d0de; }
+:root[data-theme="acid"] { --ink:#e2f7e7; --muted:rgba(226, 247, 231, .68); --line:rgba(57, 255, 136, .18); --bg:#040706; --panel:rgba(9, 22, 14, .64); --panel-2:rgba(13, 32, 20, .72); --accent:#39ff88; }
+:root[data-theme="crimson"] { --ink:#f7e9ea; --muted:rgba(247, 233, 234, .52); --line:rgba(227, 24, 55, .19); --bg:#080405; --panel:rgba(28, 10, 13, .62); --panel-2:rgba(40, 14, 18, .72); --accent:#e31837; }
+:root[data-theme="frost"] { --ink:#e6f4fb; --muted:rgba(230, 244, 251, .52); --line:rgba(0, 184, 252, .19); --bg:#04080d; --panel:rgba(10, 20, 32, .62); --panel-2:rgba(14, 28, 44, .72); --accent:#00b8fc; }
+:root[data-theme="neon"] { --ink:#f3e8f7; --muted:rgba(243, 232, 247, .52); --line:rgba(236, 72, 153, .19); --bg:#0b0614; --panel:rgba(24, 10, 38, .62); --panel-2:rgba(34, 14, 52, .72); --accent:#ec4899; }
+:root[data-theme="daylight"] { color-scheme:light; --ink:#14161b; --muted:rgba(20, 22, 27, .68); --line:rgba(20, 22, 27, .14); --bg:#eef0f4; --panel:rgba(255, 255, 255, .78); --panel-2:rgba(255, 255, 255, .92); --accent:#6d28d9; --good:#0f8a4d; --warn:#a66200; --bad:#c62337; }
+:root[data-theme="pro"] { --ink:#f1f1f1; --muted:rgba(241, 241, 241, .68); --line:rgba(241, 241, 241, .09); --bg:#121212; --panel:rgba(241, 241, 241, .05); --panel-2:rgba(241, 241, 241, .08); --accent:#ff5500; }
+:root[data-theme="paper"] { color-scheme:light; --ink:#1c1a17; --muted:rgba(28, 26, 23, .68); --line:rgba(28, 26, 23, .15); --bg:#f4f1ea; --panel:rgba(255, 253, 248, .8); --panel-2:rgba(255, 254, 251, .93); --accent:#9a5b00; --good:#2f7a33; --warn:#9a5b00; --bad:#b3261e; }

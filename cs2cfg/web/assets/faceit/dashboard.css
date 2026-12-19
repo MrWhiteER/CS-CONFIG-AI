@@ -252,7 +252,6 @@
 [data-panel="faceit"] .fc-team .fc-met { white-space:normal; }
 
 [data-panel="faceit"] .fc-team tr.is-you { background:var(--accent-dim); }
-[data-panel="faceit"] .fc-team tr.is-nemesis .fc-name::after { content:" ☠"; color:var(--bad); }
 [data-panel="faceit"] .fc-team .fc-met, [data-panel="faceit"] .fc-team .fc-duel { font-family:inherit; }
 [data-panel="faceit"] .fc-chip { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; margin:0 4px 2px 0; border-radius:999px; background:var(--panel); border:1px solid var(--line); font-size:11px; }
 [data-panel="faceit"] .fc-chip svg { width:12px; height:12px; color:var(--muted); }

@@ -1,0 +1,181 @@
+/* Prism material. Geometry and behaviour still belong to the feature components.
+   The light coordinates do not inherit: moving over a panel never restyles its text. */
+@property --prism-light-x { syntax:'<length-percentage>'; inherits:false; initial-value:50%; }
+@property --prism-light-y { syntax:'<length-percentage>'; inherits:false; initial-value:0%; }
+:root {
+  --glass-blur:14px;
+  --glass-saturation:150%;
+  --glass-edge:color-mix(in srgb,var(--ink) 16%,transparent);
+  --glass-specular:color-mix(in srgb,#fff 44%,transparent);
+  --glass-fill:color-mix(in srgb,var(--panel) 80%,transparent);
+  --glass-control:color-mix(in srgb,var(--panel-2) 60%,transparent);
+  --glass-light:color-mix(in srgb,var(--accent) 13%,transparent);
+  --glass-shade:color-mix(in srgb,var(--bg) 38%,transparent);
+  --glass-shadow:0 8px 24px -16px #0006;
+  --glass-inner:inset 0 1px 0 #ffffff19,inset 0 -1px 3px #0002;
+  --glass-radius:18px;
+  --glass-control-radius:11px;
+  --glass-press:160ms;
+  --component-motion:160ms var(--ease-out);
+}
+:root,:root[data-theme] { --violet:var(--accent); --violet-soft:var(--accent); --hot:var(--accent); --neon-cyan:var(--accent); }
+:root:is([data-theme="daylight"],[data-theme="paper"]) {
+  --glass-specular:#fff;
+  --glass-control:color-mix(in srgb,var(--panel-2) 74%,transparent);
+  --glass-light:color-mix(in srgb,var(--accent) 9%,transparent);
+  --glass-inner:inset 0 1px 1px #fff9,inset 0 -1px 3px #57433212;
+  --glass-shadow:0 9px 26px -18px #49301e45;
+}
+/* Including Pro: all ten palettes use the same material, with their own ink/accent. */
+html body :where([data-prism-glass],button,.btn,input:not([type="hidden"]):not([type="range"]),select,textarea,[role="button"]:not(svg *)) {
+  background:radial-gradient(ellipse 180px 110px at var(--prism-light-x) var(--prism-light-y),var(--glass-light),transparent 100%),
+    linear-gradient(165deg,#ffffff09,transparent 54%),var(--glass-control) !important;
+  border-color:var(--glass-edge) !important;
+  border-top-color:var(--glass-specular) !important;
+  border-radius:var(--glass-control-radius) !important;
+  box-shadow:var(--glass-shadow),var(--glass-inner) !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-saturation)) !important;
+  backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-saturation)) !important;
+  clip-path:none !important;
+  text-shadow:none !important;
+  transition:transform var(--glass-press) var(--ease-out),opacity 125ms var(--ease-out) !important;
+}
+html body [data-prism-glass="panel"],html body [data-prism-glass="floating"] {
+  --glass-control:var(--glass-fill);
+  --glass-blur:20px;
+  border-radius:var(--glass-radius) !important;
+  transition:none !important;
+}
+html body [data-prism-glass="floating"] {
+  --glass-fill:color-mix(in srgb,var(--panel) 94%,transparent);
+  box-shadow:0 22px 65px -24px #0007,var(--glass-inner) !important;
+}
+html body [data-prism-glass="chip"] { border-radius:8px !important; }
+html body :is(button,.btn,[role="button"]):not(svg *):not(:disabled) { filter:none !important; }
+html body :is(button,.btn,input,select,textarea,[role="button"]):focus-visible {
+  outline:2px solid var(--accent) !important; outline-offset:3px;
+}
+html body :is(input,select,textarea) { color:var(--ink); caret-color:var(--accent); }
+html body :is(input,textarea)::placeholder { color:var(--muted); opacity:.8; }
+html body select option { background:var(--panel-2); color:var(--ink); }
+html body :is(button,.btn,input,select,textarea):disabled { opacity:.46; cursor:default; }
+/* State is expressed through the material's tint, without sacrificing legible ink. */
+html body :is(button,.btn):is(.primary,.btn-play,#apply,[aria-pressed="true"],[aria-selected="true"],.active,.picked) {
+  --glass-control:color-mix(in srgb,var(--accent) 19%,var(--glass-fill));
+  border-color:color-mix(in srgb,var(--accent) 48%,var(--glass-edge)) !important;
+  border-top-color:var(--glass-specular) !important;
+  color:var(--ink) !important;
+}
+html body :is(.btn-play,#apply) { --glass-control:color-mix(in srgb,var(--accent) 32%,var(--glass-fill)); }
+html body :is(button,.btn).danger { color:var(--bad) !important; --glass-light:color-mix(in srgb,var(--bad) 13%,transparent); }
+/* The shell's indicator stays visible through its individual glass buttons. */
+html body .prism-segments>button { --glass-control:transparent; --glass-shadow:0 0 transparent; --glass-inner:inset 0 1px 0 #ffffff08; }
+html body .prism-segments>button:is([aria-selected="true"],[aria-pressed="true"]) { --glass-control:transparent; border-color:transparent !important; }
+html body #prism-app .prism-segments { border-radius:100px !important; }
+html body #prism-app .prism-segments>button { border-radius:99px !important; }
+html body .prism-gear { border-radius:50% !important; }
+html body .prism-bubble { --glass-control:color-mix(in srgb,var(--ink) 9%,transparent); border-radius:30px !important; }
+html body .prism-bubble { transition:none !important; }
+html body .seg-thumb { --glass-control:color-mix(in srgb,var(--accent) 15%,transparent); }
+/* A consistent gutter keeps neighbouring glass edges distinct in every theme.
+   Bordered tracks use the same inset on all four sides; unframed rows keep
+   their existing layout and gain only the missing space between controls. */
+html body :is(.segbar,.segbar.mini,.fc-sources,.kb-mode,.chg-pick,.chist-filter) { gap:6px; padding:6px; }
+html body :is(.subtabs,#plug-tabs,.fc-metric,.kbsw-row,.ms-pick,.aim-fill) { gap:6px; }
+html body .themes { padding:6px; }
+html body .settings-box .bias { gap:6px; padding:6px; }
+html body .settings-box .bias .bias-thumb {
+  top:6px; bottom:6px; left:6px; width:calc((100% - 24px)/3);
+  transform:translateX(calc(var(--bias-index) * (100% + 6px)));
+}
+/* Real checkboxes retain their hit target, form semantics and all existing handlers. */
+html body input:is([type="checkbox"],[type="radio"]) {
+  appearance:none; -webkit-appearance:none; position:relative; display:inline-grid; place-items:center;
+  box-sizing:border-box; flex:none; width:18px; height:18px; min-width:18px; padding:0;
+  border:1px solid var(--glass-edge); border-radius:6px !important; vertical-align:middle; cursor:pointer;
+}
+html body input[type="checkbox"]::after {
+  content:'' !important; position:absolute !important; left:4px !important; top:4px !important;
+  width:8px !important; height:5px !important; border:0 !important; border-left:1.8px solid var(--ink) !important;
+  border-bottom:1.8px solid var(--ink) !important; border-radius:0 !important; background:none !important;
+  clip-path:none !important; transform:rotate(-45deg) !important; opacity:0;
+  transition:opacity 125ms var(--ease-out) !important;
+}
+html body input:checked { --glass-control:color-mix(in srgb,var(--accent) 25%,var(--glass-fill)); border-color:var(--accent) !important; }
+html body input[type="checkbox"]:checked::after { opacity:1; }
+html body input[type="radio"] { border-radius:50% !important; }
+html body input[type="radio"]::after { content:''; width:8px; height:8px; border-radius:50%; background:var(--accent); opacity:0; }
+html body input[type="radio"]:checked::after { opacity:1; }
+html body :is(.switch,.setup-toggle,.updc-opt) input[type="checkbox"],html body input[role="switch"] {
+  width:38px; min-width:38px; height:22px; border-radius:99px !important;
+}
+html body :is(.switch,.setup-toggle,.updc-opt) input[type="checkbox"]::after,html body input[role="switch"]::after {
+  left:3px !important; top:3px !important; width:14px !important; height:14px !important;
+  border:0 !important; border-radius:50% !important; opacity:1;
+  background:linear-gradient(160deg,#ffffff65,transparent),var(--ink) !important;
+  box-shadow:0 1px 3px #0004,inset 0 1px 0 #fff8;
+  transform:translateX(0) !important; transition:transform 160ms var(--ease-out) !important;
+}
+html body :is(.switch,.setup-toggle,.updc-opt) input[type="checkbox"]:checked::after,html body input[role="switch"]:checked::after { transform:translateX(16px) !important; }
+/* Native range/selection/keyboard behaviour; glass track and a clear raised thumb. */
+html body input[type="range"] {
+  appearance:none; -webkit-appearance:none; border:0 !important; box-shadow:none !important; padding:0;
+  background:radial-gradient(ellipse 120px 22px at var(--prism-light-x) var(--prism-light-y),var(--glass-light),transparent),linear-gradient(var(--glass-control),var(--glass-control)) !important;
+  background-size:100% 6px !important; background-position:center !important; background-repeat:no-repeat !important;
+  -webkit-backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-saturation)); backdrop-filter:blur(var(--glass-blur)) saturate(var(--glass-saturation));
+}
+html body input[type="range"]::-webkit-slider-runnable-track {
+  height:6px; border:1px solid var(--glass-edge); border-top-color:var(--glass-specular); border-radius:99px;
+  background:linear-gradient(180deg,#ffffff15,transparent),var(--glass-control); box-shadow:var(--glass-inner);
+}
+html body input[type="range"]::-webkit-slider-thumb {
+  appearance:none; -webkit-appearance:none; width:18px; height:18px; margin-top:-7px;
+  border:1px solid color-mix(in srgb,var(--accent) 60%,var(--glass-edge)); border-top-color:var(--glass-specular); border-radius:50%;
+  background:linear-gradient(150deg,#ffffff65,transparent 70%),color-mix(in srgb,var(--accent) 55%,var(--panel-2));
+  box-shadow:0 2px 5px #0004,inset 0 1px 0 #fff6; transition:transform 160ms var(--ease-out);
+}
+html body input[type="range"]::-moz-range-track { height:6px; border:1px solid var(--glass-edge); border-top-color:var(--glass-specular); border-radius:99px; background:var(--glass-control); box-shadow:var(--glass-inner); }
+html body input[type="range"]::-moz-range-thumb { width:16px; height:16px; border:1px solid var(--glass-specular); border-radius:50%; background:var(--accent); box-shadow:var(--glass-inner),0 2px 5px #0004; }
+html body input[type="range"]:disabled { opacity:.46; }
+/* Bind state belongs under the neutral glass key cap, as on the physical board. */
+html body .kb-key {
+  --glass-control:var(--device-top); --glass-light:color-mix(in srgb,var(--ink) 9%,transparent);
+  border-radius:4px !important;
+  box-shadow:var(--glass-inner),0 4px 0 var(--device-wall),0 5px 1px var(--key-rgb),0 7px 9px -2px var(--key-rgb) !important;
+}
+html body :is(.panel,.card,.editor)[data-prism-glass]::before,html body :is(.panel,.editor)[data-prism-glass]::after { content:none !important; }
+/* Crisp themed art. Product photography, charts and the drawn scenes keep their colours. */
+.prism-icon { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; flex:none; vertical-align:-3px; color:var(--accent); }
+.prism-icon>svg { width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+html body :is(.ic,.glyph,.hw-icon,.fx-icon,.fix-ic,.kb-ico,.goxlr-icon,.dock-face,.config-mark,.fc-logo,.fc-stats-logo,.nv-tab-mark,.app-arrow) { color:var(--accent); }
+html body :is(.nv-mark,.nv-tab-mark,.nv-mini) { background:var(--accent) !important; }
+html body :is(button,.btn) .prism-icon { color:inherit; }
+/* Legacy decoration is static. Live data still updates; work indicators remain states. */
+html body :is(.hw-icon,.hw-icon *,.glyph,.glyph *,.fix-wallpaper *,.mode-card *,.kb-shortcuts *,.dock-face,.dock-dot,.config-mark,.prism-icon,.updc-ring-bg) { animation:none !important; }
+html body :is([data-prism-idle],.kb-open-ring,.kb-shortcut,.sp-led,.pd-ring) { animation:none !important; }
+html body :is(.hero-keypress,.launcher-desk-light),html body .mode-card::before,html body .mode-card::after { animation-name:none !important; }
+html body .kb-open-ring { background:linear-gradient(145deg,var(--accent),var(--prism-glint)); box-shadow:none !important; }
+html body .kb-open-ring::after { background:var(--panel); }
+html body .kb-open-glyph { color:var(--accent) !important; }
+html body .kb-open-glyph svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+html body .prism-icon svg { color:inherit; }
+html body :is(.fic,.app-arrow,.sp-refresh,.status-close,.updc-close) .prism-icon { width:14px; height:14px; }
+html body #prism-tooltip[data-keyboard="true"],html body #prism-tooltip[data-instant="true"] { transition:none !important; }
+html body #prism-tooltip { transition:opacity 100ms var(--ease-out),transform 125ms var(--ease-out) !important; }
+@media (hover:hover) and (pointer:fine) {
+  html body :is(button,.btn,[role="button"]):not(svg *):hover:not(:disabled) { border-top-color:var(--glass-specular) !important; transform:none !important; }
+  html body [data-prism-glass="panel"]:hover { transform:none !important; }
+  html body input[type="range"]:hover:enabled::-webkit-slider-thumb { transform:scale(1.08); }
+}
+html body :is(button,.btn,[role="button"]):not(svg *):active:not(:disabled) { transform:scale(.97) !important; transition-duration:100ms !important; }
+html[data-prism-input="keyboard"] body :is(button,.btn,[role="button"]):not(svg *) { transition:none !important; transform:none !important; }
+@media (prefers-reduced-motion:reduce) {
+  html body :is(button,.btn,input,select,textarea,[data-prism-glass]) { transition-property:opacity !important; }
+  html body :is(button,.btn,[role="button"]):not(svg *):active:not(:disabled) { transform:none !important; }
+  html body input[type="range"]::-webkit-slider-thumb { transition:none; transform:none !important; }
+  html body :is(.switch,.setup-toggle,.updc-opt) input[type="checkbox"]::after,html body input[role="switch"]::after { transition:none !important; }
+}
+@media (forced-colors:active) {
+  html body :is([data-prism-glass],button,.btn,input,select,textarea) { border:1px solid ButtonText !important; }
+  html body input:checked { outline:2px solid Highlight; }
+}

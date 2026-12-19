@@ -4455,7 +4455,6 @@
     position: relative; flex: none;
     width: var(--ring); height: var(--ring); border-radius: 50%;
     background: conic-gradient(from 0deg, #ff2d95, #3d8bfd, #35d07f, #ff2d95);
-    animation: kbspin 7s linear infinite;
     box-shadow: 0 0 26px -4px rgba(255, 45, 149, .65);
   }
   /* An inner disc turns the gradient into a ring without needing a mask. */
@@ -6018,41 +6017,7 @@
 @media (max-width: 1250px) { .sb-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .sb-styles { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .sb-keys { display: flex; flex-direction: column; gap: 10px; }
-#workshop-root { display: grid; gap: 16px; min-width: 0; }
-.ws-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-.ws-card { display: flex; flex-direction: column; gap: 12px; }
-.ws-row, .ws-bind { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.ws-binds { display: flex; flex-direction: column; gap: 8px; }
-.ws-key { min-width: 96px; }
-.ws-note { font-size: 11px; padding: 2px 8px; border-radius: 8px; background: var(--accent-dim); color: var(--accent); }
-.ws-warn { color: var(--warn, #f0b44c); margin: 0; font-size: 12.5px; }
-.ws-options { display: flex; flex-direction: column; gap: 8px; }
-.ws-options > .ws-toggle { align-self: flex-start; }
-.ws-icon { width: 22px; text-align: center; }
-.ws-profile select { min-width: 180px; }
-.ws-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
-.ws-map { position: relative; padding: 0; border: 1px solid var(--line, rgba(var(--lift),.12)); border-radius: 14px; overflow: hidden; background: #111; cursor: pointer; aspect-ratio: 16 / 9; color: #fff; }
-.ws-map:hover, .ws-map.on { border-color: var(--accent); transform: translateY(-2px); transition: transform .15s, border-color .15s; }
-.ws-map-pic { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.ws-map-name { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 22px 12px 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; background: linear-gradient(transparent, rgba(0,0,0,.8)); }
-.ws-map-logo { width: 26px; height: 26px; object-fit: contain; }
-.ws-map-wrap { position: relative; }
-.ws-map-wrap .ws-map { width: 100%; }
-.ws-star { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
-.ws-star.on { color: #ffcc33; }
-.ws-star:hover { transform: scale(1.12); }
-.ws-search { display: flex; align-items: center; gap: 8px; max-width: 360px; }
-.ws-search input { flex: 1; }
-.ws-head { display: flex; align-items: center; gap: 12px; }
-.ws-picked { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; text-transform: uppercase; }
-.ws-modes { display: flex; flex-wrap: wrap; gap: 12px; }
-.ws-mode-wrap { position: relative; display: inline-flex; }
-.ws-mode { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-width: 150px; min-height: 96px; padding: 12px; border-radius: 14px; border: 1px solid var(--line, rgba(var(--lift),.12)); background: var(--panel, rgba(var(--lift),.04)); color: inherit; cursor: pointer; font-weight: 600; }
-.ws-mode.on, .ws-mode:hover { border-color: var(--accent); background: var(--accent-dim); }
-.ws-mode-icon { font-size: 30px; }
-.ws-mode-del { position: absolute; top: 4px; right: 4px; padding: 2px 6px; }
-.ws-go { align-self: flex-start; font-size: 15px; padding: 10px 26px; }
-.ws-live { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--accent-dim); }
+/* Workshop geometry lives in assets/prism/integration.css. */
 .sb-mode { text-align: left; border: 1px solid var(--line); border-radius: 11px; padding: 10px 12px; background: var(--panel-2); color: var(--ink); font: inherit; cursor: pointer; }
 .sb-mode b { display: block; margin-bottom: 2px; }
 .sb-mode small { color: var(--muted); font-size: 12px; line-height: 1.35; display: block; }
@@ -6122,6 +6087,7 @@
 <link rel="stylesheet" href="assets/brightness/offer.css">
 <script src="assets/hardware/icons.js"></script>
 <script src="assets/fixit/icons.js"></script>
+<script src="assets/prism/icons.js"></script>
 <style>
 /* First run: one decision on a full-window stage. Motion stays on compositor
    properties; even theme previews fade a frozen copy rather than tween colours. */
@@ -6462,51 +6428,35 @@ const startup = (() => {
   </div>
 </div>
 
-<div class="app">
+<div class="app" id="prism-app" data-workspace="play" data-ui-mode="simple">
+  <div class="prism-atmosphere" aria-hidden="true"></div>
+  <footer class="prism-footer"><span>CS CONFIG AI</span><span>YOUR SETUP. YOUR WAY.</span></footer>
 
   <div class="rail-grip" id="rail-grip" role="separator" aria-orientation="vertical"
        title="Drag to resize \u00b7 double-click to fold"></div>
 
-  <aside class="rail">
-    <div class="rail-head">
-      <div class="brand"><span class="config-mark" aria-hidden="true"></span><div>CS CONFIG<span>AI / PLAY YOUR WAY</span></div></div>
-      <div class="rail-label">Workspace</div>
+  <div class="tabs prism-nav-host">
+  <header class="prism-header topbar" aria-label="Workspace toolbar">
+    <div class="prism-header-left">
+      <div class="rail-head">
+        <div class="brand"><span class="config-mark" aria-hidden="true"></span><div>CS CONFIG<span>AI / PLAY YOUR WAY</span></div></div>
+        <div class="rail-label">Workspace</div>
+      </div>
+      <div class="prism-telemetry" aria-label="Live system readings">
+        <span class="chip" id="chip-cpu"><span data-hardware-icon="cpu"></span> <b>—</b></span>
+        <span class="chip" id="chip-gpu"><span data-hardware-icon="gpu"></span> <b>—</b></span>
+        <span class="chip" id="chip-ram"><span data-hardware-icon="ram"></span> <b>—</b></span>
+        <div class="net-control">
+          <button type="button" class="chip" id="chip-net" aria-expanded="false" aria-controls="net-card" title="Connection details"><span data-hardware-icon="network"></span> <b id="net-summary">Not tested</b></button>
+          <section id="net-card" class="net-popover" role="region" aria-label="Connection details" hidden>
+            <div class="net-popover-head"><h2>Connection</h2><button type="button" class="btn small" id="net-run" title="Test ping and download speed">Run test</button></div>
+            <p class="sub">Real download sample, then router and internet ping.</p>
+            <div id="net-out" aria-live="polite"><p class="sub">The download sample can briefly slow other traffic.</p></div>
+          </section>
+        </div>
+      </div>
     </div>
-
-    <div class="tabs" role="tablist" aria-label="Main navigation" aria-orientation="vertical">
-      <button class="tab" data-tab="launcher" role="tab" aria-selected="true" title="Launcher">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></i><span class="tx">Launcher</span></button>
-      <!-- Combined FACEIT and local CS2 stats retain the original tab position. -->
-      <button class="tab" data-tab="faceit" role="tab" aria-selected="false" title="Stats">
-        <i class="ic"><span class="fc-stats-logo" aria-hidden="true"></span></i><span class="tx">Stats</span></button>
-      <!-- A crate, for what is in it. -->
-      <button class="tab" data-tab="inventory" role="tab" aria-selected="false" title="Inventory">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8M12 12.5V21"/></svg></i><span class="tx">Inventory</span></button>
-      <!-- A finish tag, independent of weapon or brand. -->
-      <button class="tab" data-tab="skins" role="tab" aria-selected="false" title="All Skins">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13l-7 7a2 2 0 01-3 0l-7-7V4h9l8 6a2 2 0 010 3z"/><circle cx="7.5" cy="8" r="1"/></svg></i><span class="tx">All Skins</span></button>
-      <button class="tab" data-tab="cs2" role="tab" aria-selected="false" title="CS2 Settings">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></i><span class="tx">CS2 Settings</span></button>
-      <button class="tab" data-tab="keyboard" role="tab" aria-selected="false" title="Controls">
-        <i class="ic"><span data-hardware-icon="keyboard"></span></i><span class="tx">Controls</span></button>
-      <button class="tab" data-tab="scripts" role="tab" aria-selected="false" title="Scripts">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i><span class="tx">Scripts</span></button>
-      <button class="tab" data-tab="builder" role="tab" aria-selected="false" title="Script Builder">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l9.5-9.5M14.5 4.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM19 13l.6 1.4 1.4.6-1.4.6L19 17l-.6-1.4-1.4-.6 1.4-.6z"/></svg></i><span class="tx">Script Builder</span></button>
-      <!-- A target: practice maps set up with one button. -->
-      <button class="tab" data-tab="workshop" role="tab" aria-selected="false" title="Workshop">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></i><span class="tx">Workshop</span></button>
-      <button class="tab" data-tab="files" role="tab" aria-selected="false" title="Files">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V18a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></i><span class="tx">Files</span></button>
-      <button class="tab" data-tab="gpu" role="tab" aria-selected="false" title="Graphics">
-        <i class="ic"><span data-hardware-icon="gpu"></span></i><span class="tx">Graphics</span></button>
-      <button class="tab" data-tab="fix" role="tab" aria-selected="false" title="Fix It">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></i><span class="tx">Fix It</span></button>
-      <button class="tab" data-tab="settings" role="tab" aria-selected="false" title="Settings">
-        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/><circle cx="12" cy="12" r="3"/></svg></i><span class="tx">Settings</span></button>
-    </div>
-
-    <!-- Main identity expands into connected accounts and Steam switching. -->
+    <div class="pd" id="profile-rail"></div>
     <div class="rail-foot">
       <section class="accounts-dock" id="accounts-dock" aria-label="Connected accounts">
         <button type="button" class="dock-row dock-main" id="dock-main" aria-expanded="false" aria-controls="dock-panel" aria-haspopup="dialog"></button>
@@ -6528,35 +6478,8 @@ const startup = (() => {
         </span>
       </button>
 
-    </div>
-  </aside>
-
-  <!-- The update centre, opened from the foot of the rail. Centred on the
-       screen because it is a thing you stop and read. -->
-  <div class="updc-veil hidden" id="updc-pop">
-    <div class="updc-dialog" role="dialog" aria-modal="true"
-         aria-label="Update centre" id="updc-dialog"></div>
-  </div>
-
-  <main class="stage">
-
-    <div class="topbar">
-      <span class="chip" id="chip-cpu"><span data-hardware-icon="cpu"></span> <b>—</b></span>
-      <span class="chip" id="chip-gpu"><span data-hardware-icon="gpu"></span> <b>—</b></span>
-      <span class="chip" id="chip-ram"><span data-hardware-icon="ram"></span> <b>—</b></span>
-      <div class="net-control">
-        <button type="button" class="chip" id="chip-net" aria-expanded="false" aria-controls="net-card" title="Connection details"><span data-hardware-icon="network"></span> <b id="net-summary">Not tested</b></button>
-        <section id="net-card" class="net-popover" role="region" aria-label="Connection details" hidden>
-          <div class="net-popover-head"><h2>Connection</h2><button type="button" class="btn small" id="net-run" title="Test ping and download speed">Run test</button></div>
-          <p class="sub">Real download sample, then router and internet ping.</p>
-          <div id="net-out" aria-live="polite"><p class="sub">The download sample can briefly slow other traffic.</p></div>
-        </section>
-      </div>
-      <span class="spacer"></span>
-      <div class="pd" id="profile-rail"></div>
-      <div class="scorebar" id="scorebar"></div>
       <div class="sync-control" id="sync-control">
-        <button type="button" id="sync-indicator" class="sync-indicator" aria-expanded="false" aria-controls="sync-popover" title="Sync with your Steam account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span id="sync-label">Sync</span></button>
+        <button type="button" id="sync-indicator" class="sync-indicator" aria-expanded="false" aria-controls="sync-popover" title="Sync with your Steam account" aria-label="Sync with your Steam account"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/></svg><span id="sync-label">Sync</span></button>
         <div id="sync-popover" class="sync-popover" role="region" aria-label="Sync with your Steam account" hidden>
           <h3>Your Steam account</h3><p id="sync-detail" aria-live="polite">Checking sync status&hellip;</p>
           <button type="button" id="sync-permission" class="setup-action" hidden>Allow config files</button>
@@ -6564,13 +6487,57 @@ const startup = (() => {
           <label class="setup-toggle"><span><b>Sync automatically</b><small>Keep this PC up to date</small></span><input type="checkbox" id="sync-auto" aria-label="Sync automatically" checked></label>
         </div>
       </div>
+      <nav class="prism-gear-group" role="tablist" aria-label="App settings"><button class="tab prism-gear" data-tab="settings" role="tab" aria-selected="false" title="App settings" aria-label="App settings">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6l1 3 3 1 2 5-2 5-3 1-1 3H9l-1-3-3-1-2-5 2-5 3-1z"/><circle cx="12" cy="12" r="3"/></svg></i><span class="tx">Settings</span></button></nav>
     </div>
+    <div class="scorebar" id="scorebar"></div>
+  </header>
+
+  <aside class="rail">
+      <nav class="prism-main prism-segments" id="prism-main-tabs" role="tablist" aria-label="Main navigation">
+        <span class="prism-bubble" aria-hidden="true"></span><button class="tab" data-tab="launcher" role="tab" aria-selected="true" title="Play" aria-controls="panel-launcher">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg></i><span class="tx">Play</span></button>
+        <button type="button" role="tab" data-workspace="stats" aria-selected="false" aria-controls="prism-stats-context"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V10h3v10M11 20V4h3v16M17 20v-7h3v7"/></svg><span>Stats</span></button>
+        <button type="button" role="tab" data-workspace="advanced" id="prism-advanced-button" aria-selected="false" aria-controls="prism-advanced-context" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg><span>Advanced</span></button>
+      </nav>
+      <div class="prism-context" id="prism-stats-context" hidden>
+        <h1>Stats <small>YOUR COMPETITIVE RECORD</small></h1>
+        <nav class="prism-segments" id="prism-stats-tabs" role="tablist" aria-label="Stats sections"><span class="prism-bubble" aria-hidden="true"></span><button class="tab" data-tab="faceit" role="tab" aria-selected="false" title="Stats">
+        <i class="ic"><span class="fc-stats-logo" aria-hidden="true"></span></i><span class="tx">Stats</span></button><button class="tab" data-tab="inventory" role="tab" aria-selected="false" title="Inventory">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l9-4.5L21 8v8l-9 4.5L3 16z"/><path d="M3 8l9 4.5L21 8M12 12.5V21"/></svg></i><span class="tx">Inventory</span></button><button class="tab" data-tab="skins" role="tab" aria-selected="false" title="All Skins">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 13l-7 7a2 2 0 01-3 0l-7-7V4h9l8 6a2 2 0 010 3z"/><circle cx="7.5" cy="8" r="1"/></svg></i><span class="tx">All Skins</span></button></nav>
+      </div>
+      <div class="prism-context" id="prism-advanced-context" hidden>
+        <h1>Advanced <small>CONTROL EVERY DETAIL</small></h1>
+        <nav class="prism-segments" id="prism-advanced-tabs" role="tablist" aria-label="Advanced tools"><span class="prism-bubble" aria-hidden="true"></span><button class="tab" data-tab="cs2" role="tab" aria-selected="false" title="CS2 Settings">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.3"/><circle cx="10" cy="17" r="2.3"/></svg></i><span class="tx">CS2 Settings</span></button><button class="tab" data-tab="gpu" role="tab" aria-selected="false" title="Graphics">
+        <i class="ic"><span data-hardware-icon="gpu"></span></i><span class="tx">Graphics</span></button><button class="tab" data-tab="keyboard" role="tab" aria-selected="false" title="Controls">
+        <i class="ic"><span data-hardware-icon="keyboard"></span></i><span class="tx">Controls</span></button><button class="tab" id="prism-scripts-button" data-tab="scripts" role="tab" aria-selected="false" title="Scripts">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></i><span class="tx">Scripts</span></button><button class="tab" data-tab="workshop" role="tab" aria-selected="false" title="Workshop">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></i><span class="tx">Workshop</span></button><button class="tab" data-tab="files" role="tab" aria-selected="false" title="Files">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 012-2h4l2 2.5h8a2 2 0 012 2V18a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg></i><span class="tx">Files</span></button><button class="tab" data-tab="fix" role="tab" aria-selected="false" title="Fix It">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 00-5.4 5.4L4 17v3h3l5.3-5.3a4 4 0 005.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></i><span class="tx">Fix It</span></button></nav>
+        <nav class="prism-segments prism-script-tools" id="prism-script-tabs" role="tablist" aria-label="Script tools" hidden><span class="prism-bubble" aria-hidden="true"></span><button id="prism-saved-scripts" type="button" role="tab" data-shell-tab="scripts" aria-selected="false">Saved scripts</button><button class="tab" data-tab="builder" role="tab" aria-selected="false" title="Script Builder">
+        <i class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l9.5-9.5M14.5 4.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM19 13l.6 1.4 1.4.6-1.4.6L19 17l-.6-1.4-1.4-.6 1.4-.6z"/></svg></i><span class="tx">Script Builder</span></button></nav>
+        <nav class="prism-segments prism-graphics-tools" id="prism-graphics-tabs" role="tablist" aria-label="Graphics tools" hidden><span class="prism-bubble" aria-hidden="true"></span><button type="button" role="tab" data-shell-tab="gpu" aria-selected="true">Display &amp; driver</button><button type="button" role="tab" data-shell-tab="settings" data-settings-sub="nvidia" aria-selected="false">NVIDIA</button></nav>
+      </div>
+
+  </aside>
+  </div>
+
+  <!-- The update centre opens from the header; its dialog remains centred. -->
+  <div class="updc-veil hidden" id="updc-pop">
+    <div class="updc-dialog" role="dialog" aria-modal="true"
+         aria-label="Update centre" id="updc-dialog"></div>
+  </div>
+
+  <main class="stage">
 
     <div id="status" aria-label="Notifications"></div>
 
     <div class="scroll">
 
-    <div class="tab-panel" data-panel="launcher">
+    <div class="tab-panel" id="panel-launcher" data-panel="launcher">
       <div class="hero home-hero scene-paused" id="home-hero">
         <button type="button" class="sp-chip" id="sp-toggle" aria-expanded="false" aria-controls="sp-panel" aria-haspopup="dialog" title="Ping to Valve's relay in this city. In-game ping is usually within a few ms."><span id="sp-chip-icon" class="sp-tone"></span><span id="sp-summary">Server regions</span><span class="sp-led sp-tone" aria-hidden="true"></span><span aria-hidden="true">⌃</span></button>
         <div class="hero-art" aria-hidden="true"><div class="hero-scene" data-side="ct">
@@ -6595,7 +6562,7 @@ const startup = (() => {
         <div class="hero-play">
           <div class="play-row">
             <button class="btn-play" id="play">
-              <span class="glyph">&#9654;</span>
+              <span class="glyph" data-tooltip="Play CS2 through Steam"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 4 12 8-12 8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></span>
               <span>Play CS2<small id="play-sub">through Steam</small></span>
             </button>
           </div>
@@ -6630,7 +6597,47 @@ const startup = (() => {
       </div>
 
 
-      <section class="panel">
+      <section class="panel prism-quicksetup" id="prism-quicksetup" aria-labelledby="quick-title" data-state="idle">
+        <div class="quick-heading">
+          <div><span class="quick-eyebrow">Simple setup</span><h2 id="quick-title">Your game. Your balance.</h2></div>
+          <div class="prism-segments quick-intents" id="quick-intents" role="tablist" aria-label="Auto setup preset">
+            <span class="prism-bubble" aria-hidden="true"></span>
+            <button type="button" role="tab" data-quick-intent="competitive" aria-selected="false" tabindex="-1">Competitive</button>
+            <button type="button" role="tab" data-quick-intent="balanced" aria-selected="true">Balanced</button>
+            <button type="button" role="tab" data-quick-intent="quality" aria-selected="false" tabindex="-1">Quality</button>
+          </div>
+        </div>
+        <div class="quick-work">
+          <button type="button" id="quick-setup" class="quick-action" aria-describedby="quick-choice quick-status" data-tooltip="Set up picture, NVIDIA and aim for your chosen preset.">
+            <span class="quick-action-icon"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m16 3 3.6 9.4L29 16l-9.4 3.6L16 29l-3.6-9.4L3 16l9.4-3.6Z"/><path d="M25 3v6M22 6h6"/></svg></span>
+            <span><strong id="quick-button-label">Auto setup</strong><small id="quick-choice">Clarity meets atmosphere.</small></span>
+            <svg class="quick-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>
+          </button>
+          <ol class="quick-parts" aria-label="Auto setup results">
+            <li class="quick-part" data-part="picture" data-state="idle">
+              <span class="quick-part-icon" tabindex="0" aria-label="Picture and resolution" data-tooltip="Your CS2 picture settings and screen resolution."><span class="quick-icon-fill" aria-hidden="true"></span><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="5" width="24" height="17" rx="3"/><path d="M11 27h10m-5-5v5M8 17l5-5 5 4 3-3 3 4"/></svg></span>
+              <div><h3>Picture <span class="quick-part-status">Ready</span></h3><p class="quick-part-text">Picture and resolution.</p></div>
+            </li>
+            <li class="quick-part" data-part="nvidia" data-state="idle">
+              <span class="quick-part-icon" tabindex="0" aria-label="NVIDIA settings" data-tooltip="NVIDIA graphics driver settings for CS2."><span class="quick-icon-fill" aria-hidden="true"></span><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="8" width="24" height="16" rx="3"/><circle cx="13" cy="16" r="4.5"/><path d="m13 12 1 4-4 1m3 3-1-4 4-1M22 12v8M7 5v3m5-3v3m5-3v3M7 24v3m5-3v3m5-3v3"/></svg></span>
+              <div><h3>NVIDIA <span class="quick-part-status">Ready</span></h3><p class="quick-part-text">CS2 driver settings.</p></div>
+            </li>
+            <li class="quick-part" data-part="aim" data-state="idle">
+              <span class="quick-part-icon" tabindex="0" aria-label="Aim feel" data-tooltip="Match horizontal and vertical aim for your picture."><span class="quick-icon-fill" aria-hidden="true"></span><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="10"/><circle cx="16" cy="16" r="3"/><path d="M16 2v7m0 14v7M2 16h7m14 0h7"/></svg></span>
+              <div><h3>Aim <span class="quick-part-status">Ready</span></h3><p class="quick-part-text">Same aim both ways.</p></div>
+            </li>
+          </ol>
+        </div>
+        <p id="quick-status" class="quick-status" role="status" aria-live="polite" aria-atomic="true">Choose a preset, then set up picture, NVIDIA and aim in one go.</p>
+      </section>
+
+      <section class="panel prism-simple" id="prism-simple" aria-labelledby="simple-title">
+        <div class="simple-heading"><div><span class="quick-eyebrow">Make it yours</span><h2 id="simple-title">Small changes. Better feel.</h2></div><span class="simple-hint">Hover or focus to preview · 4.6 s</span></div>
+        <div class="simple-grid" id="simple-options"></div>
+        <div class="simple-foot"><p id="simple-status" role="status" aria-live="polite">Reading your saved game settings…</p><button type="button" class="btn small" id="simple-retry" hidden>Read settings again</button></div>
+      </section>
+
+      <section class="panel" id="prism-advanced-intents">
         <h2>Optimise for</h2>
         <span class="profile-apply-live" id="profile-apply-live" role="status" aria-live="polite" aria-atomic="true"></span>
         <div class="mode-cards" id="intents" role="group" aria-label="Optimise for">
@@ -6860,7 +6867,7 @@ const startup = (() => {
           <span class="etitle" id="cs2-etitle">Settings</span>
           <button class="kb-open small" data-goto-keyboard title="Open Controls">
             <span class="kb-open-ring"></span>
-            <span class="kb-open-glyph">&#9000;</span>
+            <span class="kb-open-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10"/></svg></span>
           </button>
           <label class="opt" style="margin:0">
             <input type="checkbox" id="cs2-only-set"> Only what my config sets
@@ -6927,7 +6934,7 @@ const startup = (() => {
         </div>
         <button class="kb-open" data-goto-keyboard title="Open Controls">
           <span class="kb-open-ring"></span>
-          <span class="kb-open-glyph">&#9000;</span>
+          <span class="kb-open-glyph"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h1m3 0h1m3 0h1m3 0h1M6 12h1m3 0h1m3 0h1m3 0h1M7 16h10"/></svg></span>
           <span class="kb-open-text">Controls<small>see your binds</small></span>
         </button>
         <div class="subtabs" id="plug-tabs"></div>
@@ -6952,11 +6959,9 @@ const startup = (() => {
           <div class="eyebrow">Make your own</div>
           <h2>Script Builder</h2>
           <p>
-            Put several actions on one key without writing any code. Pick what
-            should happen, pick a key, and the app writes it into your config.
-            Preview the commands and simulate key presses before saving.
-            Checks cover config syntax, releases and documented input limits;
-            server and anti-cheat policies still apply.
+            Pick actions and a key. Preview the character and generated commands,
+            then save to your config. Syntax, release and input-limit checks still
+            apply; server and anti-cheat policies also apply.
           </p>
         </div>
       </div>
@@ -7035,6 +7040,23 @@ const startup = (() => {
     </div>
 
     <div class="tab-panel hidden" data-panel="settings">
+      <section class="prism-appearance" aria-label="Workspace mode"><div><h2>Your workspace</h2><p>Start simple. Open Advanced for every tool.</p><p class="prism-mode-status" id="prism-mode-status" role="status"></p></div><div class="prism-mode prism-segments" role="tablist" aria-label="Workspace mode"><span class="prism-bubble" aria-hidden="true"></span><button type="button" role="tab" data-ui-mode="simple" aria-selected="true">Simple</button><button type="button" role="tab" data-ui-mode="advanced" aria-selected="false">Advanced</button></div></section>
+
+      <section class="panel prism-sounds" id="prism-sounds" aria-labelledby="ui-sounds-title">
+        <div class="sound-heading">
+          <div><h2 id="ui-sounds-title"><span class="prism-icon" data-tooltip="Short sounds for your actions in the app."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg></span> Sounds</h2><p>Electric clicks. Quiet ticks. A lift into your game.</p></div>
+          <label class="sound-master"><span>UI sounds</span><input type="checkbox" role="switch" id="ui-sounds" checked aria-describedby="ui-sounds-help"></label>
+        </div>
+        <p class="sound-help" id="ui-sounds-help">Made for the app. Set the level that feels right.</p>
+        <div class="sound-options">
+          <label class="sound-option" for="ui-sound-typing"><span><b>Typing ticks</b><small>A tiny tick as you type.</small></span><input type="checkbox" role="switch" id="ui-sound-typing" checked></label>
+          <label class="sound-option" for="ui-sound-launch"><span><b>Launch sound</b><small>A rising synth when you press Play.</small></span><input type="checkbox" role="switch" id="ui-sound-launch" checked></label>
+          <div class="sound-volume"><label for="ui-sound-volume">Volume <output id="ui-sound-level" for="ui-sound-volume">40%</output></label><input id="ui-sound-volume" type="range" min="0" max="100" step="1" value="40" aria-valuetext="40 percent"></div>
+          <div class="sound-preview"><button type="button" class="btn" id="ui-sound-preview" data-tooltip="Preview your enabled click, typing and launch sounds."><span class="prism-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg></span> Preview sounds</button><span id="ui-sound-preview-note">Hear your current mix.</span></div>
+        </div>
+        <div class="sound-save"><span id="ui-sound-status" role="status" aria-live="polite"></span><button type="button" class="btn small" id="ui-sound-retry" hidden>Retry save</button></div>
+      </section>
+
       <div class="hero">
         <div class="hero-copy">
           <div class="eyebrow">Tuning &amp; tools</div>
@@ -7499,6 +7521,15 @@ const startup = (() => {
 <script src="assets/config/files.js"></script>
 <script src="assets/aimmatch/aimmatch.js"></script>
 <link rel="stylesheet" href="assets/home/server-lock.css">
+<link rel="stylesheet" href="assets/prism/shell.css">
+<link rel="stylesheet" href="assets/prism/components.css">
+<link rel="stylesheet" href="assets/prism/quicksetup.css">
+<link rel="stylesheet" href="assets/prism/sounds.css">
+<link rel="stylesheet" href="assets/prism/motion.css">
+<link rel="stylesheet" href="assets/prism/simple.css">
+<link rel="stylesheet" href="assets/prism/builder.css">
+<link rel="stylesheet" href="assets/prism/header.css">
+<link rel="stylesheet" href="assets/prism/integration.css">
 <script src="assets/home/server-lock.js"></script>
 <script src="assets/home/launcher-scene.js"></script>
 <script src="assets/changes/changes.js"></script>
@@ -7956,8 +7987,11 @@ const homeMotion = { animations: new Set(), jobs: new Map(), raf: 0, reduced: ma
 // Finite control animations share the scheduler's preference and lifetime.
 function homeAnimate(el, frames, duration) {
   if (document.hidden || !el.getClientRects().length) return;
+  const prism = !!globalThis.PrismMotion;
+  if (prism && document.documentElement.dataset.prismInput === 'keyboard') return;
+  if (prism) frames = frames.map(frame => Object.fromEntries(Object.entries(frame).filter(([key]) => ['transform','opacity','offset','easing','composite'].includes(key))));
   const animation = el.animate(homeMotion.reduced.matches ? [{opacity:0}, {opacity:1}] : frames,
-    {duration:homeMotion.reduced.matches ? 80 : duration, easing:'cubic-bezier(.22,.82,.22,1)'});
+    {duration:homeMotion.reduced.matches ? 80 : prism ? Math.min(duration,260) : duration, easing:prism ? getComputedStyle(document.documentElement).getPropertyValue('--ease-out').trim() : 'cubic-bezier(.22,.82,.22,1)'});
   homeMotion.animations.add(animation);
   const release = () => homeMotion.animations.delete(animation);
   animation.addEventListener('finish', release, {once:true});
@@ -7970,7 +8004,13 @@ function homeTween(el, key, target, paint, duration = 850) {
   if (!el || !Number.isFinite(Number(target))) return;
   target = Number(target);
   const from = Number(el.dataset['home' + key]) || 0;
+  // Unchanged samples need no frames or DOM writes. Polling the same number
+  // used to restart its 850 ms tween even when the reading had not changed.
+  if (el.dataset['home' + key] !== undefined && from === target) { homeCancel(el); return; }
   const draw = v => { el.dataset['home' + key] = v; paint(v); };
+  // Real sensor values are data, not decorative counters. Prism paints each
+  // sample once; numeric text, SVG arc strokes and glow never tween per frame.
+  if (globalThis.PrismMotion) { homeCancel(el); draw(target); return; }
   if (homeMotion.reduced.matches || !homeVisible()) { homeCancel(el); draw(target); return; }
   homeMotion.jobs.set(el, { from, target, draw, start: performance.now(), duration });
   homeSchedule();
@@ -8009,15 +8049,16 @@ function homePatchReadouts(host, markup) {
   if (host.children.length !== template.content.children.length) host.replaceChildren(template.content);
   else [...host.children].forEach((el, i) => {
     const fresh = template.content.children[i];
-    el.title = fresh.title;
-    el.style.setProperty("--hw-speed", fresh.style.getPropertyValue("--hw-speed"));
+    if (el.title !== fresh.title) el.title = fresh.title;
+    const speed = fresh.style.getPropertyValue("--hw-speed");
+    if (el.style.getPropertyValue("--hw-speed") !== speed) el.style.setProperty("--hw-speed", speed);
     const oldSub = el.querySelector('.sub2'), nextSub = fresh.querySelector('.sub2');
-    if (oldSub && nextSub) oldSub.textContent = nextSub.textContent;
+    if (oldSub && nextSub) { if (oldSub.textContent !== nextSub.textContent) oldSub.textContent = nextSub.textContent; }
     else if (nextSub) el.append(nextSub.cloneNode(true));
     else if (oldSub) oldSub.remove();
     const oldArc = el.querySelector('.ring-fg, .score-fg'), newArc = fresh.querySelector('.ring-fg, .score-fg');
     if (oldArc && newArc) {
-      oldArc.setAttribute('stroke', newArc.getAttribute('stroke'));
+      if (oldArc.getAttribute('stroke') !== newArc.getAttribute('stroke')) oldArc.setAttribute('stroke', newArc.getAttribute('stroke'));
       for (const attr of ['stroke-dasharray', 'stroke-dashoffset']) if (newArc.hasAttribute(attr)) oldArc.dataset['target' + attr.replaceAll('-', '')] = newArc.getAttribute(attr);
     }
     const val = el.querySelector('.val, .score-text b'), newVal = fresh.querySelector('.val, .score-text b');
@@ -8776,8 +8817,11 @@ $('chip-net').addEventListener('click', () => {
 function positionNetDetails() {
   if ($('net-card').hidden) return;
   const rect = $('chip-net').getBoundingClientRect();
-  $('net-card').style.left = Math.max(16, Math.min(rect.left, innerWidth - $('net-card').offsetWidth - 16)) + 'px';
-  $('net-card').style.top = rect.bottom + 12 + 'px';
+  const card = $('net-card'), parent = card.offsetParent;
+  const origin = parent ? parent.getBoundingClientRect() : {left:0, top:0};
+  // The header owns this popover now; convert viewport positions to its space.
+  card.style.left = Math.max(16, Math.min(rect.left, innerWidth - card.offsetWidth - 16)) - origin.left - (parent?.clientLeft || 0) + 'px';
+  card.style.top = rect.bottom + 12 - origin.top - (parent?.clientTop || 0) + 'px';
 }
 document.addEventListener('click', event => {
   if (!event.target.closest('.net-control')) closeNetDetails();
@@ -8859,6 +8903,7 @@ function paintIntent(name) {
     el.setAttribute("aria-pressed", String(selected));
     el.tabIndex = selected ? 0 : -1;
   });
+  window.PrismQuickSetup?.syncIntent(name);
 }
 
 function chooseIntent(name, quiet) {
@@ -9036,8 +9081,13 @@ const profileApplyFeed = (() => {
 })();
 
 async function applyProfile(source) {
+  if (globalThis.PrismSimple?.saving) {
+    status('A game option is being saved. Wait for it to finish, then apply the profile.');
+    return;
+  }
   if (profileApplyBusy) { profileApplyAgain = source; return; }
   profileApplyBusy = true;
+  globalThis.PrismSimple?.sync();
   presetClose();
   profileRail.syncStatus();
   verificationRevision++;
@@ -9065,6 +9115,7 @@ async function applyProfile(source) {
   } finally {
     profileApplyBusy = false;
     profileRail.syncStatus();
+    globalThis.PrismSimple?.refresh();
     if (profileApplyAgain) { const again = profileApplyAgain; profileApplyAgain = null; applyProfile(again); }
   }
 }
@@ -9075,15 +9126,16 @@ const profileRail = (() => {
   const names = INTENTS, labels = ['Competitive','Balanced','Quality'];
   const taglines = ['Clear sightlines','Comfortable balance','Picture detail'];
   const icon = n => `<svg viewBox="0 0 22 22" aria-hidden="true">${MODE_ART[n]}</svg>`;
-  let current = intent, open = false, hoverTimer, noteTimer;
+  let current = intent, open = false, expanded = false, hoverTimer, noteTimer, leaveTimer, focusTimer;
   const animations = new Set();
-  root.innerHTML = `<div class="pd-rail"><div class="pd-slider" aria-hidden="true"></div><div class="pd-direct" role="radiogroup" aria-label="Profile">${names.map((n,i) => `<button type="button" role="radio" data-pick="${n}" aria-label="${labels[i]}" aria-describedby="profile-caption">${icon(n)}</button>`).join('')}</div><button type="button" class="pd-more" aria-label="Profile details" aria-expanded="false" aria-controls="profile-shelf"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="m7 9 4 4 4-4"/></svg></button></div>
+  root.innerHTML = `<div class="pd-glass" aria-hidden="true"></div><button type="button" class="pd-trigger" aria-expanded="false" aria-controls="profile-presets" aria-describedby="profile-caption"><span class="pd-current-icon">${icon(current)}</span><span class="pd-current-name"></span></button><div class="pd-rail" id="profile-presets" inert aria-hidden="true"><div class="pd-slider" aria-hidden="true"></div><div class="pd-direct" role="radiogroup" aria-label="Profile">${names.map((n,i) => `<button type="button" role="radio" data-pick="${n}" aria-label="${labels[i]}" aria-describedby="profile-caption">${icon(n)}</button>`).join('')}</div><button type="button" class="pd-more" aria-label="Profile details" aria-expanded="false" aria-controls="profile-shelf"><svg viewBox="0 0 22 22" aria-hidden="true"><path d="m7 9 4 4 4-4"/></svg></button></div>
     <div class="pd-caption" id="profile-caption" hidden><b></b><span class="pd-status"></span></div>
     <section class="pd-pop" id="profile-shelf" aria-label="Choose profile" hidden><div class="pd-head"><b>Choose profile</b><span class="pd-status"></span></div><div class="pd-options" role="radiogroup" aria-label="Profile choices">${names.map((n,i) => `<button type="button" class="pd-option" role="radio" data-pick="${n}">${icon(n)}<span><b>${labels[i]}</b><small>${taglines[i]}</small></span></button>`).join('')}</div><div class="pd-foot"><span>Applies right away</span><kbd>← → choose · Enter select</kbd></div></section>
     <div class="pd-transition" hidden></div><span class="pd-live" role="status" aria-live="polite" aria-atomic="true"></span>`;
   const shelf = $('profile-shelf'), caption = $('profile-caption');
   const more = root.querySelector('.pd-more'), seat = root.querySelector('.pd-slider');
   const direct = root.querySelector('.pd-direct');
+  const trigger = root.querySelector('.pd-trigger'), glass = root.querySelector('.pd-glass');
   const radios = group => [...group.querySelectorAll('[role="radio"]')];
   function animate(el, frames, duration) {
     const a = homeAnimate(el, frames, duration);
@@ -9099,7 +9151,24 @@ const profileRail = (() => {
     animations.forEach(a => { if (a.effect?.target === caption) a.cancel(); });
   }
   function resetTabs() {
-    [direct,shelf].forEach(group => radios(group).forEach(b => b.tabIndex = b.dataset.pick === current ? 0 : -1));
+    [direct,shelf].forEach(group => radios(group).forEach(b => b.tabIndex = (group === direct ? expanded : open) && b.dataset.pick === current ? 0 : -1));
+  }
+  function sizeGlass() {
+    glass.style.transform = `scaleX(${expanded ? 1 : Math.min(156 / Math.max(1,root.clientWidth),1)})`;
+  }
+  function expand(value, restore = false) {
+    clearTimeout(leaveTimer); clearTimeout(hoverTimer); clearTimeout(focusTimer);
+    if (!value && open) toggle(false);
+    expanded = value;
+    root.dataset.expanded = String(value);
+    root.querySelector('.pd-rail').inert = !value;
+    root.querySelector('.pd-rail').setAttribute('aria-hidden',String(!value));
+    trigger.inert = value;
+    trigger.tabIndex = value ? -1 : 0;
+    trigger.setAttribute('aria-expanded',String(value));
+    hideCaption(); resetTabs(); sizeGlass();
+    if (value) direct.querySelector('[aria-checked="true"]').focus({preventScroll:true});
+    else if (restore) trigger.focus({preventScroll:true});
   }
   function syncStatus() {
     const state = profileApplyBusy ? 'applying' : verificationState;
@@ -9112,18 +9181,28 @@ const profileRail = (() => {
   function paint(announce = true) {
     const next = document.body.dataset.intent || intent;
     if (!names.includes(next)) return;
-    const before = current, oldTransform = seat.style.transform, oldTone = root.style.getPropertyValue('--tone');
+    // Sample the displayed frame before cancelling so rapid picks retarget
+    // from the moving bubble, rather than from its previous destination.
+    const before = current, oldTransform = getComputedStyle(seat).transform;
     stop(); current = next;
     root.style.setProperty('--tone',`var(--neon-${current})`);
     root.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-checked',String(b.dataset.pick === current)));
+    const label = labels[names.indexOf(current)];
+    trigger.querySelector('.pd-current-name').textContent = label;
+    // Keep the focused button itself stable when another workspace changes intent.
+    if (before !== current) trigger.querySelector('.pd-current-icon').innerHTML = icon(current);
+    trigger.setAttribute('aria-label',`${label}. Change profile`);
+    trigger.dataset.tooltip = `${label} profile. Choose a different profile.`;
+    sizeGlass();
     resetTabs();
     const target = radios(direct)[names.indexOf(current)];
-    seat.style.width = target.offsetWidth + 'px';
-    seat.style.transform = `translateX(${target.offsetLeft - 4}px)`;
+    const rail = root.querySelector('.pd-rail'), box = rail.getBoundingClientRect(), button = target.getBoundingClientRect();
+    const x = button.left - box.left - rail.clientLeft + 2, y = button.top - box.top - rail.clientTop + 2;
+    seat.style.transform = `translate(${x}px,${y}px) scale(${(button.width - 4)/100},${(button.height - 4)/34})`;
     caption.querySelector('b').textContent = labels[names.indexOf(current)];
     syncStatus();
     if (before !== current && announce) {
-      animate(seat,[{transform:oldTransform,background:`color-mix(in srgb,${oldTone} 16%,transparent)`,borderColor:`color-mix(in srgb,${oldTone} 50%,transparent)`},{transform:seat.style.transform,background:`color-mix(in srgb,var(--tone) 16%,transparent)`,borderColor:'color-mix(in srgb,var(--tone) 50%,transparent)'}],560);
+      animate(seat,[{transform:oldTransform},{transform:seat.style.transform}],260);
       const message = `${labels[names.indexOf(before)]} → ${labels[names.indexOf(current)]} · Profile selected`;
       hideCaption();
       root.querySelector('.pd-live').textContent = message;
@@ -9140,6 +9219,7 @@ const profileRail = (() => {
     }
   }
   function toggle(value, restore = false) {
+    if (value && !expanded) expand(true);
     clearTimeout(hoverTimer); open = value; shelf.hidden = !open; hideCaption();
     more.setAttribute('aria-expanded',String(open));
     resetTabs();
@@ -9152,8 +9232,16 @@ const profileRail = (() => {
       if (restore) more.focus();
     }
   }
+  function finishSelection() {
+    expand(false);
+    // Let intent painting and the shared click-to-dismiss tooltip handler finish
+    // before the new pill receives focus and its current explanation.
+    focusTimer = setTimeout(() => {
+      if (!expanded && !document.hidden && (document.activeElement === document.body || root.contains(document.activeElement))) trigger.focus({preventScroll:true});
+    },0);
+  }
   function select(name) {
-    if (name === intent) { if (open) toggle(false,true); return; }
+    if (name === intent) { finishSelection(); return; }
     const before = intent;
     if (homeVisible()) chooseIntent(name);
     else {
@@ -9161,19 +9249,37 @@ const profileRail = (() => {
       noteChange('Optimise for → ' + name, () => { chooseIntent(before, true); applyProfile('mode'); });
       applyProfile('mode');
     }
-    if (open) toggle(false,true);
+    finishSelection();
   }
   root.addEventListener('click',e => {
     const button = e.target.closest('button');
-    if (button?.dataset.pick) select(button.dataset.pick);
+    if (button === trigger) expand(true);
+    else if (button?.dataset.pick) select(button.dataset.pick);
     else if (button === more) toggle(!open);
   });
-  root.addEventListener('pointerenter',() => { clearTimeout(hoverTimer); hoverTimer = setTimeout(peek,120); });
-  root.addEventListener('pointerleave',() => { clearTimeout(hoverTimer); if (!root.contains(document.activeElement)) hideCaption(); });
+  root.addEventListener('pointerenter',e => {
+    clearTimeout(leaveTimer);
+    if (e.pointerType !== 'touch') { clearTimeout(hoverTimer); hoverTimer = setTimeout(peek,160); }
+  });
+  root.addEventListener('pointerleave',e => {
+    clearTimeout(hoverTimer); hideCaption();
+    if (expanded && e.pointerType !== 'touch') leaveTimer = setTimeout(() => expand(false,root.contains(document.activeElement)),280);
+  });
   root.addEventListener('focusin',peek);
-  root.addEventListener('focusout',e => { if (!root.contains(e.relatedTarget)) { toggle(false); resetTabs(); } });
+  root.addEventListener('focusout',e => {
+    // Inerting the old surface can blur it before focus reaches the new one.
+    // Resolve that handoff after the current event, without stealing outside focus.
+    if (!root.contains(e.relatedTarget)) queueMicrotask(() => {
+      if (!root.contains(document.activeElement)) {
+        if (expanded) expand(false); else hideCaption();
+      }
+    });
+  });
   root.addEventListener('keydown',e => {
-    if (e.key === 'Escape') { e.preventDefault(); toggle(false,true); hideCaption(); return; }
+    if (e.target === trigger && ['Enter',' ','ArrowDown'].includes(e.key)) {
+      e.preventDefault(); expand(true); return;
+    }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); expand(false,true); hideCaption(); return; }
     if (!e.target.matches('[role="radio"]')) return;
     const group = e.target.closest('[role="radiogroup"]'), buttons = radios(group);
     let at = buttons.indexOf(e.target);
@@ -9183,9 +9289,9 @@ const profileRail = (() => {
     else return;
     e.preventDefault(); buttons.forEach((b,i) => b.tabIndex = i === at ? 0 : -1); buttons[at].focus();
   });
-  document.addEventListener('pointerdown',e => { if (!root.contains(e.target)) { toggle(false); hideCaption(); } });
+  document.addEventListener('pointerdown',e => { if (expanded && !root.contains(e.target)) expand(false,root.contains(document.activeElement)); });
   new MutationObserver(() => paint()).observe(document.body,{attributes:true,attributeFilter:['data-intent']});
-  function pause() { stop(); toggle(false); hideCaption(); }
+  function pause() { stop(); expand(false); hideCaption(); }
   document.addEventListener('visibilitychange',() => { if (document.hidden) pause(); });
   homeMotion.reduced.addEventListener('change',pause);
   new MutationObserver(() => {
@@ -9193,7 +9299,7 @@ const profileRail = (() => {
   }).observe(root,{attributes:true,attributeFilter:['hidden','style','class']});
   new ResizeObserver(() => { if (!root.getClientRects().length) pause(); else paint(false); }).observe(root);
   window.addEventListener('resize',() => paint(false));
-  paint(false);
+  expand(false); paint(false);
   return {syncStatus};
 })();
 
@@ -9285,6 +9391,7 @@ function renderSettings(d, keepEdits) {
 }
 
 function updateSettingButtons() {
+  globalThis.PrismSimple?.sync();
   const n = cfgEdits.size;
   $("cfg-settings-apply").disabled = n === 0;
   $("cfg-settings-reset").disabled = n === 0;
@@ -9343,6 +9450,7 @@ async function saveCommonSettings(subset) {
     status("Saved " + r.applied.length + " settings across " + r.files.length + " files." + (r.backup ? " A backup was saved." : ""));
     updateSettingButtons();
     markTabDirty();
+    globalThis.PrismSimple?.refresh();
     return true;
   } catch (e) {
     status("Could not save settings: " + esc(e.message), true);
@@ -9524,6 +9632,7 @@ function moveSegThumb(which) {
   }
   const bar = typeof which === "string" ? $(which) : which;
   if (!bar) return;
+  if (window.PrismShell?.moveSegment) { window.PrismShell.moveSegment(bar); return; }
   const thumb = bar.querySelector(".seg-thumb");
   if (!thumb) return;
   const live = bar.querySelector('.seg-item[aria-selected="true"]');
@@ -10598,7 +10707,7 @@ function paintTempGauge(el, part) {
 function renderTemps(data) {
   const box = document.getElementById("live-temps");
   if (!box) return;
-  if (!data || !data.parts || !data.parts.length) { box.innerHTML = ""; return; }
+  if (!data || !data.parts || !data.parts.length) { if (box.hasChildNodes()) box.replaceChildren(); return; }
 
   const signature = data.parts.map(p => p.label).join("|");
   if (box.dataset.signature !== signature) {
@@ -10673,7 +10782,8 @@ async function pollLive() {
       note.push("CS2 is running at " + d.game.width + "×" + d.game.height +
                 (d.game.focused ? ", focused." : ", in the background."));
     }
-    document.getElementById("live-note").innerHTML = note.length ? esc(note.join("  ")) : "&nbsp;";
+    const liveNote = document.getElementById("live-note"), message = note.length ? note.join("  ") : "\u00a0";
+    if (liveNote.textContent !== message) liveNote.textContent = message;
   } catch (e) {
     document.getElementById("live-note").textContent = "Live readings unavailable: " + e.message;
   }
@@ -11007,6 +11117,7 @@ function renderApplyNowKey() {
 }
 
 function updateCs2Buttons() {
+  globalThis.PrismSimple?.sync();
   const n = cs2Edits.size;
   $("cs2-apply").disabled = n === 0;
   $("cs2-reset").disabled = n === 0;
@@ -12911,8 +13022,8 @@ function kbDetail() {
         "</span></span></div>"
       : "") +
     (hit.script_also || []).map(x =>
-      '<div class="row"><span class="k">\u26A1 Script</span><span class="v">' +
-        esc(x.role === "changes" ? x.via + " + " + (hit.label || "") + " \u2192 " + x.name : "\u23F9 " + x.name) +
+      '<div class="row"><span class="k">' + (window.PrismIcons ? PrismIcons.icon('speed','A script changes this key') : '') + ' Script</span><span class="v">' +
+        esc(x.role === "changes" ? x.via + " + " + (hit.label || "") + " changes " + x.name : "Stops " + x.name) +
         ' <span class="plug-kind">loaded</span></span></div>').join("") +
     (hit.comment
       ? '<div class="row"><span class="k">Note</span><span class="v sub">' +
@@ -13548,7 +13659,7 @@ function renderDemos() {
   }
   list.innerHTML = demos.map(d =>
     '<div class="demo-row' + (d.name === picked ? " picked" : "") + '">' +
-      '<span class="fc-replay-icon" aria-hidden="true">&#9654;</span>' +
+      '<span class="fc-replay-icon">' + (window.PrismIcons ? PrismIcons.icon('play','A saved CS2 replay') : '') + '</span>' +
       '<span class="who"><b>' + esc(d.name) + "</b><span>" +
         bytes(d.size) + " &middot; " + esc(fcWhen({ played_at: d.when })) +
         (d.name === picked ? ' &middot; <span class="demo-key">NEXT LAUNCH</span>' : "") +
@@ -14471,7 +14582,7 @@ function musicCard(it) {
   if (!musicKits) body = '<span class="mk-none"><span class="spin"></span> Looking for the songs&hellip;</span>';
   else if (!parts.length) body = '<span class="mk-none">The songs for this kit were not found in your game files.</span>';
   else body = (mvp ? '<button class="btn primary small mk-mvp" data-mk-kit="' + esc(it.paintkit) +
-      '" data-mk-part="' + esc(mvp.part) + '">&#9654; Play MVP song</button>' : "") +
+      '" data-mk-part="' + esc(mvp.part) + '">' + (window.PrismIcons ? PrismIcons.icon('play','Play the MVP song') : '') + 'Play MVP song</button>' : "") +
     '<div class="mk-parts">' + parts.filter(p => p !== mvp).map(p =>
       '<button class="mk-part' + (now && musicNow.part === p.part ? " on" : "") + '" data-mk-kit="' +
       esc(it.paintkit) + '" data-mk-part="' + esc(p.part) + '">' + esc(p.label) + "</button>").join("") + "</div>";
@@ -15212,7 +15323,7 @@ function setupStepHTML(s) {
     }).join('') + '</div>';
   if (step === "screen") return heading("THIS PC / YOUR SCREENS", "Pick your game screen.", "CS2 opens here. Kept for this PC only.") +
     '<div class="setup-regions">' + (d.screens || []).map((x,i) =>
-      '<button type="button" class="setup-choice setup-region setup-scan" style="--scan-index:' + i + '" data-setup-screen="' + esc(x.main ? '' : x.device) + '" aria-pressed="' + (draft.screen === (x.main ? '' : x.device)) + '">' + setupIcon('display') + setupTick() + '<b>' + esc(x.size) + ' · ' + esc(x.hz) + ' Hz</b><p>' + (x.main ? '⭐ Main screen' : '🖥️ Second screen') + (x.fastest ? ' · ⚡ Fastest' : '') + '</p></button>').join('') + '</div><p class="setup-note">Change it any time under Play.</p>';
+      '<button type="button" class="setup-choice setup-region setup-scan" style="--scan-index:' + i + '" data-setup-screen="' + esc(x.main ? '' : x.device) + '" aria-pressed="' + (draft.screen === (x.main ? '' : x.device)) + '">' + setupIcon('display') + setupTick() + '<b>' + esc(x.size) + ' · ' + esc(x.hz) + ' Hz</b><p>' + (x.main ? 'Main screen' : 'Second screen') + (x.fastest ? ' · Fastest refresh' : '') + '</p></button>').join('') + '</div><p class="setup-note">Change it any time under Play.</p>';
   if (step === "region") return heading("OPTIONAL / YOUR SERVERS", "Lock to one server region.", "Choose one region to play in. Every other region is blocked for CS2 only. Change it any time in the overlay or the app.") +
     '<div class="setup-regions">' + [{id:null,label:'Keep all regions open',blurb:'No server region lock.'},...setupRegions(d)].map((r,i) =>
       '<button type="button" class="setup-choice setup-region setup-scan" style="--scan-index:' + i + '" data-setup-region="' + esc(r.id || '') + '" aria-pressed="' + (draft.region === r.id) + '">' + setupIcon(r.id ? 'globe' : 'shield') + setupTick() + '<b>' + esc(r.label || r.name) + '</b><p>' + esc(r.blurb || 'Play here. Block every other region for CS2.') + '</p></button>').join('') + '</div><p class="setup-note">Optional. Skip to leave your current region choice as it is.</p>';
@@ -15592,12 +15703,15 @@ function syncStatusText(data) {
 }
 function renderSyncStatus() {
   const state = syncStatusBusy ? {state:'busy',label:'Syncing…',detail:'Checking your latest settings…'} : syncStatusText(syncStatusData);
-  $('sync-label').textContent = state.label; $('sync-indicator').dataset.state = state.state;
-  $('sync-indicator').title = state.detail; $('sync-detail').textContent = state.detail;
-  $('sync-permission').hidden = state.state !== 'waiting';
-  $('sync-now').disabled = syncStatusBusy;
+  if ($('sync-label').textContent !== state.label) $('sync-label').textContent = state.label;
+  if ($('sync-indicator').dataset.state !== state.state) $('sync-indicator').dataset.state = state.state;
+  if ($('sync-indicator').title !== state.detail) $('sync-indicator').title = state.detail;
+  if ($('sync-detail').textContent !== state.detail) $('sync-detail').textContent = state.detail;
+  if ($('sync-permission').hidden !== (state.state !== 'waiting')) $('sync-permission').hidden = state.state !== 'waiting';
+  if ($('sync-now').disabled !== syncStatusBusy) $('sync-now').disabled = syncStatusBusy;
   // Do not replace an optimistic toggle while its own request is in flight.
-  if (!$('sync-auto').disabled) $('sync-auto').checked = !syncStatusData || syncStatusData.auto !== false;
+  const auto = !syncStatusData || syncStatusData.auto !== false;
+  if (!$('sync-auto').disabled && $('sync-auto').checked !== auto) $('sync-auto').checked = auto;
 }
 async function pollSyncStatus() {
   if (syncPollBusy || syncStatusBusy || document.hidden) return;
@@ -16795,36 +16909,50 @@ $("gpu-reload").addEventListener("click", loadGpu);
 $("cs2-reload").addEventListener("click", () => loadCs2Settings(true));
 $("cs2-only-set").addEventListener("change", () => { renderCs2Sections(); renderCs2Body(); });
 
-async function loadCs2Settings(force, keepEdits) {
+async function loadCs2Settings(force, keepEdits, valid = () => true) {
+  const account = currentAccount(), folder = $("cfg-folder").value.trim();
+  const current = () => valid() && account === currentAccount() && folder === $("cfg-folder").value.trim();
   $("cs2-status").innerHTML = "&nbsp;";
   try {
     // The convar half needs a scan; the video half does not. Scan first if
     // nothing has been scanned yet, rather than showing half the menu.
-    if (!cfgScan || force) {
-      const folder = $("cfg-folder").value.trim();
-      if (!folder) {
-        $("cs2-body").innerHTML =
-          '<span class="sub">Choose a configuration folder on the Settings tab first.</span>';
-        return;
-      }
-      renderCfg(await api("/api/cfg/scan", { folder }));
+    if (!folder) {
+      $("cs2-body").innerHTML =
+        '<span class="sub">Choose a configuration folder on the Settings tab first.</span>';
+      return false;
+    }
+    if (!cfgScan || force || scannedFolder !== folder) {
+      const scan = await api("/api/cfg/scan", { folder });
+      if (!current()) return false;
+      renderCfg(scan);
       scannedFolder = folder;
     }
-    cs2Data = await api("/api/cfg/settings", { account: currentAccount() });
+    const next = await api("/api/cfg/settings", { account });
+    if (!current()) return false;
     // Read-only: whether something already reloads the startup chain on a
     // key, so the apply card knows its state before anyone clicks anything.
     if (!applyScriptStatus || force) {
-      try { applyScriptStatus = await api("/api/cfg/apply-now/status", {}); }
+      try {
+        const script = await api("/api/cfg/apply-now/status", {});
+        if (!current()) return false;
+        applyScriptStatus = script;
+      }
       catch (e) { /* The card just offers to set one up; nothing else depends on it. */ }
     }
+    if (!current()) return false;
+    cs2Data = next;
     if (!keepEdits) cs2Edits.clear();
     if (!currentSection()) cs2Section = cs2Data.sections[0]?.id ?? null;
     renderCs2Sections();
     renderCs2Body();
     renderApplyNowKey();
     updateCs2Buttons();
+    globalThis.PrismSimple?.sync(cs2Data);
+    return true;
   } catch (e) {
+    if (!current()) return false;
     $("cs2-body").innerHTML = '<span class="sub">Could not load settings: ' + esc(e.message) + "</span>";
+    return false;
   }
 }
 
@@ -17275,6 +17403,11 @@ function railTextAt(width) {
 function railPaint(width, animate) {
   const app = document.querySelector(".app");
   if (!app) return;
+  if (document.getElementById("prism-main-tabs")) {
+    app.classList.remove("rail-tight", "rail-eased");
+    app.style.setProperty("--rail-text", "1");
+    return;
+  }
   const shown = railNarrowWindow ? RAIL_MIN : width;
   const text = railTextAt(shown);
   app.classList.toggle("rail-eased", !!animate);
@@ -17485,6 +17618,7 @@ document.addEventListener("click", async e => {
 // Switching account changes which files every view is reading, so the views
 // are reloaded rather than left showing the previous account's contents.
 async function reloadForAccount() {
+  globalThis.PrismSimple?.invalidate();
   try {
     const prefs = await api("/api/prefs");
     const ui = prefs.ui || {};
@@ -17527,6 +17661,7 @@ async function reloadForAccount() {
   }
   status(($("who-name").textContent || "That account") + "'s settings are shown now.");
   setTab(activeTab);
+  globalThis.PrismSimple?.refresh();
 }
 
 /* --------------------------------------------------------------------------
@@ -17678,7 +17813,9 @@ const serverPingWidget = (() => {
     const topbar = document.querySelector('.topbar').getBoundingClientRect();
     const top = Math.max(12, topbar.bottom + 14);
     const available = Math.max(0, window.innerHeight - 12 - top);
-    if(box.bottom > window.innerHeight || box.top < top || available < 180) { panel.hidePopover(); return; }
+    // A resize can move the trigger below the scroll viewport. The open panel
+    // still has usable viewport space; keep its search and controls reachable.
+    if(available < 180) { panel.hidePopover(); return; }
     const left = Math.max(12, hero.left + 8);
     const right = Math.min(window.innerWidth - 12, hero.right - 8, box.right);
     panel.style.width = Math.max(0, Math.min(380, right - left))+'px';
@@ -18007,6 +18144,8 @@ function sbSide() {
 function sbRender() {
   const box = $("sb-out");
   if (!box || !sb.data) return;
+  // Keep the rig and its input capture alive across check-result re-renders.
+  globalThis.PrismBuilder?.detach();
   const keep = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
   const keepSel = keep ? {attr: [...keep.attributes].filter(a => a.name.startsWith("data-sb") || a.name === "id").map(a => a.name + '="' + a.value + '"'),
     pos: keep.selectionStart} : null;
@@ -18020,7 +18159,7 @@ function sbRender() {
         m[1] + '</b><small>' + m[2] + '</small></button>').join("") + '</div>' +
       (sb.spec.mode === "shift" ? '<div class="sb-styles">' +
         SB_STYLES.map(o =>
-          '<button class="sb-cat" data-sb-style="' + o[0] + '" title="' + esc(o[3]) + '" aria-pressed="' + ((sb.spec.style || "hold") === o[0]) + '">' + o[1] + ' ' + esc(o[2]) + '</button>').join("") +
+          '<button class="sb-cat" data-sb-style="' + o[0] + '" title="' + esc(o[3]) + '" aria-pressed="' + ((sb.spec.style || "hold") === o[0]) + '">' + (window.PrismIcons ? PrismIcons.icon(o[1],o[3]) : '') + ' ' + esc(o[2]) + '</button>').join("") +
         '<label class="sb-keep"><input type="checkbox" data-sb-keepown' + (sb.spec.keep_own === false ? "" : " checked") + '> The shift key keeps its own job too</label>' +
         '</div>' + sbCancelRow() : "") + '</div></div>' +
     '<div class="sb-step"><span class="sb-num">3</span><div><h4>' + (sb.spec.mode === "hold" ? "When you press the key" : "What it does, in order") + '</h4><div class="sb-acts">' +
@@ -18040,6 +18179,7 @@ function sbRender() {
     '</div></div></div>' +
     sbLinesStep() +
     '</section><section class="sb-card sb-side">' + sbSaved() + sbSide() + '</section></div>';
+  globalThis.PrismBuilder?.mount(sb);
   if (keepSel && keepSel.attr.length) {
     const again = box.querySelector("[" + keepSel.attr[0] + "]");
     if (again) { again.focus(); try { if (keepSel.pos != null) again.setSelectionRange(keepSel.pos, keepSel.pos); } catch (_) {} }
@@ -18049,9 +18189,9 @@ function sbRender() {
 // The two clean shift modes first; "Once" stays for one-shot jobs such as
 // the bomb drop, and for scripts saved before Hold became the default.
 const SB_STYLES = [
-  ["hold", "\u270B", "Hold", "Other keys change only while you hold the shift key."],
-  ["toggle", "\u{1F501}", "Press again", "Press the shift key once: other keys stay changed until you press it again."],
-  ["next", "1\uFE0F\u20E3", "Once", "Only the next press of the other key does the new thing."],
+  ["hold", "keyboard", "Hold", "Other keys change only while you hold the shift key."],
+  ["toggle", "refresh", "Press again", "Press the shift key once: other keys stay changed until you press it again."],
+  ["next", "number", "Once", "Only the next press of the other key does the new thing."],
 ];
 
 // "Stop with": keys that switch the shift off again (weapon keys, wheel, Q),
@@ -18063,10 +18203,10 @@ function sbCancelRow() {
   const names = (sb.built && sb.built.target && sb.built.target.cancel) || [];
   const label = k => (names.find(n => n.binding === k) || {}).label || sb.cancelLabels[k] || k;
   const on = sb.listening === "cancel";
-  return '<div class="sb-key" style="flex-wrap:wrap;gap:6px;margin-top:8px"><span class="sub" style="min-width:110px" title="These keys switch it off and give the changed key its own job back.">\u23F9 Stop with</span>' +
+  return '<div class="sb-key" style="flex-wrap:wrap;gap:6px;margin-top:8px"><span class="sub" style="min-width:110px" title="These keys switch it off and give the changed key its own job back.">' + (window.PrismIcons ? PrismIcons.icon('pause','These keys stop the shift and restore the original key jobs') : '') + ' Stop with</span>' +
     list.map(k => '<button class="sb-chip" data-sb-uncancel="' + esc(k) + '" title="Remove">' + esc(label(k)) + ' \u2715</button>').join("") +
     '<button class="sb-kc' + (on ? " listening" : "") + '" data-sb-listen="cancel" title="Add a key">' + (on ? "Press a key\u2026" : "+") + '</button>' +
-    ((sb.weaponKeys || []).length ? '<button class="sb-chip" data-sb-weaponkeys title="Every weapon key, the wheel and Q">\u{1F52B} Weapon keys</button>' : "") +
+    ((sb.weaponKeys || []).length ? '<button class="sb-chip" data-sb-weaponkeys title="Every weapon key, the wheel and Q">' + (window.PrismIcons ? PrismIcons.icon('target','Add every weapon key, the wheel and Q') : '') + ' Weapon keys</button>' : "") +
     (list.length ? '<button class="sb-chip" data-sb-cancelclear title="Clear">\u2715</button>' : "") + '</div>';
 }
 
@@ -18334,7 +18474,7 @@ document.addEventListener("input", e => {
 
 let activeTab = "launcher";
 
-function setTab(name) {
+function setTab(name, shellRoute) {
   // A name with no panel would hide every panel and leave a blank window. It
   // happens for real: "updates" was a tab until 1.8.4 and is still sitting in
   // the saved preferences of anyone who was last looking at it.
@@ -18376,6 +18516,8 @@ function setTab(name) {
   // Now that the panel is on screen there is something to measure.
   if (name === "settings") moveSegThumb("settings-subtabs");
   if (name === "cs2") requestAnimationFrame(() => moveSegThumb("cs2-sections"));
+  window.PrismShell?.sync(name, false, shellRoute);
+  document.dispatchEvent(new CustomEvent('cs2cfg:tabchange', {detail:{tab:name}}));
   window.scrollTo({ top: 0 });
 }
 
@@ -18437,7 +18579,9 @@ async function leaveTab(current) {
 
 // Manual activation keeps Enter/Space on the guarded button click path.
 document.querySelector(".tabs").addEventListener("keydown", e => {
-  const tabs = Array.from(e.currentTarget.querySelectorAll('[role="tab"]'));
+  const strip = e.target.closest('[role="tablist"]');
+  if (!strip) return;
+  const tabs = Array.from(strip.querySelectorAll(':scope > [role="tab"]')).filter(b => b.getClientRects().length);
   const at = tabs.indexOf(e.target.closest('[role="tab"]'));
   if (at < 0 || e.altKey || e.ctrlKey || e.metaKey) return;
   let next;
@@ -18450,12 +18594,16 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
   tabs[next].focus();
 });
 
+async function selectTab(name, shellRoute) {
+  if (name === activeTab) { window.PrismShell?.sync(name, false, shellRoute); return true; }
+  if (!(await leaveTab(activeTab))) return false;
+  setTab(name, shellRoute);
+  rememberPrefs();
+  return true;
+}
 document.querySelector(".tabs").addEventListener("click", async e => {
   const button = e.target.closest("button[data-tab]");
-  if (!button || button.dataset.tab === activeTab) return;
-  if (!(await leaveTab(activeTab))) return;
-  setTab(button.dataset.tab);
-  rememberPrefs();
+  if (button) await selectTab(button.dataset.tab);
 });
 
 function markPending(count) {
@@ -18484,6 +18632,7 @@ const PREF_FIELDS = {
   cfg_folder: () => $("cfg-folder").value.trim(),
   settings_sub: () => settingsSub,
   tab: () => activeTab,
+  ui_mode: () => window.PrismShell?.mode || "simple",
 };
 let prefsReady = false;
 /* The preferences as the server last had them.
@@ -18500,6 +18649,8 @@ let prefsCs2Mode = "";
 function applyPrefs(ui) {
   if (!ui) return;
   prefsNow = Object.assign({}, ui);
+  window.PrismShell?.applyPrefs(ui);
+  window.PrismSounds?.applyPrefs(ui);
   if (ui.intent) {
     intent = ui.intent;
     paintIntent(intent);
@@ -18548,8 +18699,8 @@ function applyPrefs(ui) {
     settingsSub = 'overlay';
     setTab('settings');
     loadOverlay();
-  } else if (requestedTab === 'keyboard' || requestedTab === 'settings') setTab(requestedTab);
-  else if (ui.tab) setTab(ui.tab);
+  } else if (requestedTab && document.querySelector('.tab-panel[data-panel="' + CSS.escape(requestedTab) + '"]')) setTab(requestedTab);
+  else if (ui.tab) setTab(ui.ui_mode !== 'advanced' && ['cs2','gpu','keyboard','scripts','builder','files','fix'].includes(ui.tab) ? 'launcher' : ui.tab);
   if (ui.account) {
 
   }
@@ -19079,13 +19230,14 @@ function paintRunning() {
   launcherScene.activity(launching || gameUp);
   const play = $("play");
   if (play) {
-    play.disabled = launching || gameUp;
+    if (play.disabled !== (launching || gameUp)) play.disabled = launching || gameUp;
     const sub = $("play-sub");
     if (sub) {
-      sub.textContent = launching
+      const message = launching
         ? (PHASE_TEXT[liveStatus.phase] || liveStatus.phase)
         : gameUp ? "CS2 is already running"
         : "through Steam";
+      if (sub.textContent !== message) sub.textContent = message;
     }
   }
   // The overlay's button, wherever it happens to be drawn. Kept in step from
@@ -19094,13 +19246,15 @@ function paintRunning() {
   if (xhairData) xhairData.running = overlayUp;
   const start = $("xhair-open");
   if (start && start.dataset.busy !== "1") {
-    start.textContent = overlayUp ? "Already running" : "Start it now";
+    const message = overlayUp ? "Already running" : "Start it now";
+    if (start.textContent !== message) start.textContent = message;
     start.disabled = overlayUp;
   }
   const badge = document.querySelector("#xhair-out .xh-live");
   if (badge) {
     badge.classList.toggle("up", overlayUp);
-    badge.innerHTML = "<i></i>" + (overlayUp ? "RUNNING" : "NOT RUNNING");
+    const message = "<i></i>" + (overlayUp ? "RUNNING" : "NOT RUNNING");
+    if (badge.innerHTML !== message) badge.innerHTML = message;
   }
 }
 
@@ -19129,6 +19283,7 @@ function startGameWatch() {
 }
 
 $("play").addEventListener("click", async () => {
+  const soundLaunch = window.PrismSounds?.beginLaunch();
   launcherScene.launching(true);
   busy("Launching through Steam…");
   $("play").disabled = true;
@@ -19151,10 +19306,12 @@ $("play").addEventListener("click", async () => {
       watch_demo: watching,
     });
     sayCrosshair(launched && launched.crosshair);
+    window.PrismSounds?.launchAccepted(soundLaunch);
     if (pollTimer) clearInterval(pollTimer);
     pollTimer = setInterval(pollLaunch, 1000);
     pollLaunch();
   } catch (e) {
+    window.PrismSounds?.cancelLaunch(soundLaunch);
     launcherScene.launching(false);
     status("Could not launch: " + esc(e.message), true);
     $("play").disabled = false;
@@ -19188,6 +19345,7 @@ $("rescan").addEventListener("click", () => scan(true));
 // refresh rather than pretending nothing is happening.
 (async () => {
   await checkFirstRun();
+  setTimeout(() => window.loadGameScreens?.(), 2500);
   startSyncWatch();
   setStretchMode(stretchMode);
   // prefs also calls State.refresh(). Starting it alongside scan can run the
@@ -19440,6 +19598,14 @@ $("rescan").addEventListener("click", () => scan(true));
   paint();
 })();
 </script>
+<script src="assets/prism/shell.js"></script>
+<script src="assets/prism/quicksetup.js"></script>
+<script src="assets/prism/sounds.js"></script>
+<script src="assets/prism/components.js"></script>
+<script src="assets/prism/tooltips.js"></script>
+<script src="assets/prism/motion.js"></script>
+<script src="assets/prism/simple.js"></script>
+<script src="assets/prism/builder.js"></script>
 <script src="/workbench.js"></script>
 <script src="/workshop.js"></script>
 <script>
@@ -19452,8 +19618,8 @@ function paintScreenPick(pc) {
   box.innerHTML = list.map(x =>
     '<button type="button" class="btn small' + (x.picked ? ' primary' : '') + '" data-screen="' +
     esc(x.main ? "" : x.device) + '" aria-pressed="' + (x.picked ? "true" : "false") +
-    '" title="' + (x.main ? "Main screen" : "Second screen") + '">🖥️ ' + esc(x.size) + " · " +
-    esc(x.hz) + " Hz" + (x.main ? " ⭐" : "") + (x.fastest && list.length > 1 ? " ⚡" : "") + "</button>").join("");
+    '" title="' + (x.main ? "Main screen" : "Second screen") + '">' + PrismIcons.icon('display','Game screen') + ' ' + esc(x.size) + " · " +
+    esc(x.hz) + " Hz" + (x.main ? ' ' + PrismIcons.icon('star','Main screen') : '') + (x.fastest && list.length > 1 ? ' ' + PrismIcons.icon('speed','Fastest refresh') : '') + "</button>").join("");
 }
 document.addEventListener("click", async e => {
   const b = e.target.closest("#screen-pick [data-screen]");
@@ -19463,15 +19629,15 @@ document.addEventListener("click", async e => {
 });
 
 // New PC or new screens: say once what the app found, then stay quiet.
-setTimeout(async () => {
+async function loadGameScreens() {
   try {
     const pc = await api("/api/thispc", {});
     paintScreenPick(pc);
     if (!pc || !pc.text) return;
-    const list = (pc.screens || []).map(x => (x.main ? "⭐ " : "") + x.size + " " + x.hz + " Hz").join(" · ");
-    status("🖥️ " + pc.text + (list ? " " + list : ""));
+    const list = (pc.screens || []).map(x => (x.main ? "Main screen: " : "") + x.size + " " + x.hz + " Hz").join(" · ");
+    status(pc.text + (list ? " " + list : ""));
     api("/api/thispc", { seen: true }).catch(() => {});
   } catch (e) { /* not worth a word */ }
-}, 2500);
+}
 </script>
 </html>

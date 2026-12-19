@@ -1039,6 +1039,10 @@ def _save_prefs(_state: State, body: Dict[str, Any]) -> Dict[str, Any]:
         "demo_pick", "demo_key", "demo_once",
         # The FACEIT account whose matches are being followed.
         "faceit_nick", "faceit_id",
+        # Liquid glass rebuild: Simple or Advanced view, and the click /
+        # typing / launch sounds with their volume.
+        "ui_mode", "ui_sounds", "ui_sound_typing", "ui_sound_launch",
+        "ui_sound_volume",
     )
     changes = {key: body[key] for key in allowed if key in body}
     profiles.remember(prefs, account, changes)
@@ -5306,6 +5310,66 @@ def _aim_match_apply(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
             "running": steam.cs2_running()}
 
 
+def _quick_setup(state: State, body: Dict[str, Any]) -> Dict[str, Any]:
+    """Simple mode's one button: picture, NVIDIA and aim feel in one go.
+
+    Runs the same full apply the Launcher uses (CS2 picture and resolution,
+    launch options, scaling, NVIDIA for CS2), then, when the picture is
+    stretched and the axes do not match, the recommended aim fix that keeps
+    turn distance ("keep_side"). Each part reports one plain line for the
+    Simple page; a part that cannot run is skipped, never fatal to the rest.
+    """
+    intent = str(body.get("intent") or "balanced")
+    if intent not in ("competitive", "balanced", "quality"):
+        return {"ok": False, "error": "Pick Competitive, Balanced or Quality first."}
+    parts = []
+
+    try:
+        applied = _apply(state, {**body, "intent": intent})
+    except Exception as exc:  # noqa: BLE001 - reported as one line
+        applied = {"ok": False, "error": str(exc)}
+    steps = applied.get("steps") or []
+    picture_ok = bool(applied.get("ok")) and not any(
+        not s.get("ok") and not s.get("skipped") for s in steps
+        if s.get("what") != "NVIDIA settings for CS2")
+    parts.append({"part": "picture", "ok": picture_ok,
+                  "text": "Picture and resolution set" if picture_ok else
+                  (applied.get("error") or "Some picture settings could not be written")})
+
+    nv = applied.get("nvidia")
+    if nv is None:
+        parts.append({"part": "nvidia", "ok": True, "skipped": True,
+                      "text": "No NVIDIA card, nothing to set"})
+    else:
+        parts.append({"part": "nvidia", "ok": bool(nv.get("ok")),
+                      "text": "NVIDIA set for CS2" if nv.get("ok") else
+                      (nv.get("error") or "NVIDIA settings could not be written")})
+
+    aim = {}
+    try:
+        aim = _aim_match(state, {})
+    except Exception:  # noqa: BLE001 - no screen or mouse info
+        aim = {}
+    suggest = aim.get("suggest") or {}
+    if not suggest:
+        parts.append({"part": "aim", "ok": True, "skipped": True,
+                      "text": "Screen size unknown, aim left as is"})
+    elif suggest.get("matched"):
+        parts.append({"part": "aim", "ok": True, "skipped": True,
+                      "text": "Aim already feels the same both ways"})
+    else:
+        try:
+            fixed = _aim_match_apply(state, {"choice": "keep_side"})
+        except Exception as exc:  # noqa: BLE001
+            fixed = {"ok": False, "error": str(exc)}
+        parts.append({"part": "aim", "ok": bool(fixed.get("ok")),
+                      "text": "Aim fixed for the stretched picture" if fixed.get("ok") else
+                      (fixed.get("error") or "Aim fix could not be saved")})
+
+    return {"ok": all(p["ok"] for p in parts), "intent": intent, "parts": parts,
+            "running": steam.cs2_running()}
+
+
 def _customres(_state: State, _body: Dict[str, Any]) -> Dict[str, Any]:
     """Screens, the main one, their rates, and resolutions already added."""
     from . import customres
@@ -7789,7 +7853,7 @@ _CONFIG_WRITERS = {
     _cfg_layouts_sync_pull, _cfg_starter, _cfg_convert, _cfg_polish_apply,
     _cfg_rename_apply, _goxlr_bind, _profile_use, _scriptgen_save,
     _configs_prepare, _firstrun_finish, _ingame_resolve, _history_answer,
-    _aim_match_apply, _brightness_answer,
+    _aim_match_apply, _quick_setup, _brightness_answer,
 }
 
 
@@ -7891,6 +7955,7 @@ def make_handler(state: State):
         "/api/aimmatch": _aim_match,
         "/api/aimmatch/apply": _aim_match_apply,
         "/api/customres/create": _customres_create,
+        "/api/quicksetup": _quick_setup,
         "/api/env": _environment,
         "/api/profile": _profile,
         "/api/profile/use": _profile_use,

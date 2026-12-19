@@ -29,7 +29,7 @@ class ProfileRailWeb(unittest.TestCase):
         start = page.index("async function applyProfile(")
         preview += page[start:page.index("/* Profile Rail:", start)]
         motion = page[page.index("function homeAnimate("):page.index("function homeVisible()")]
-        rail_select = page[page.index("  function select(name)"):page.index("  root.addEventListener('click'", page.index("const profileRail ="))]
+        rail_select = page[page.index("  function finishSelection()"):page.index("  root.addEventListener('click'", page.index("const profileRail ="))]
         harness = HARNESS.replace("SOURCE", json.dumps(choose + preview + motion + rail_select))
         result = subprocess.run([node, "-e", harness], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -38,7 +38,9 @@ class ProfileRailWeb(unittest.TestCase):
         page = PAGE.read_text(encoding="utf-8")
         rail = page[page.index("const profileRail ="):page.index("// --- common settings")]
         self.assertIn("profileApplyBusy ? 'applying' : verificationState", rail)
-        self.assertIn("setTimeout(peek,120)", rail)
+        self.assertIn("setTimeout(peek,160)", rail)
+        self.assertIn("function expand(", rail)
+        self.assertIn('aria-expanded="false" aria-controls="profile-presets"', rail)
         self.assertIn('role="radiogroup"', rail)
         self.assertIn('aria-controls="profile-shelf"', rail)
         self.assertIn("root.addEventListener('focusout'", rail)
@@ -66,6 +68,7 @@ const toggle=()=>{};
 const settleChanges=()=>settled++;
 const renderVerification=()=>{};
 const profileRail={syncStatus(){}};
+let expanded=false,focusTimer;const expand=v=>{expanded=v;};const root={contains:()=>false};const trigger={focus(){}};
 const profileApplyFeed={start:(mode,label)=>feed.push(['start',mode,label]),play:(_,label)=>feed.push(['play',label]),fail:(_,text)=>feed.push(['fail',text])};
 const requestBody=()=>({intent});
 const api=(url,body)=>{calls.push([url,body]);return new Promise((resolve,reject)=>pending.push({url,resolve,reject}));};

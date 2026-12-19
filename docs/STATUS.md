@@ -1,3 +1,27 @@
+# Liquid glass build: Prism (Codex, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| PR #91 CI fix (Dec 19) | `e2b0bbd` and `d3c346f` pushed on GUPDATE: CI parts 1, 2, 4 pass, part 3 failed on two checks. Local follow-up: sound preview uses one audio-clock reading; the Stats test reads the live card after a late redraw (also explains the Dec 12 failure on main). All 4 parts pass locally. | Edy: GUPDATE to push the follow-up to PR #91, then read the CI result. |
+| Liquid glass build: Prism - step 1 shell | Complete and committed locally by Claude at `dccb94f` on `codex/liquid-glass`. | No publication. Native/live-game verification remains. |
+| Liquid glass build: Prism - step 2 components | Complete and committed locally by Claude at `2f1c8f9` on `codex/liquid-glass`. See `step2-components.md` for checks/captures. | No publication. Owner visual/native Windows check remains. |
+| Liquid glass build: Prism - step 3 Auto setup | Complete and committed locally by Claude at `2c83fdf` on `codex/liquid-glass`. See `step3-quicksetup.md`. | No publication. Native owner verification remains. |
+| Liquid glass build: Prism - step 4 UI sounds | Complete and committed locally by Claude at `6591b7a` on `codex/liquid-glass`. See `step4-sounds.md`. | No publication. Native WebView listening/real-game feel remains owner verification. |
+| Liquid glass build: Prism - step 5 animation | Complete and committed locally by Claude at `a0fcf61` on `codex/liquid-glass`. Prior 21 Node harnesses pass / 0 fail (5,807 checks + boot gate); see `step5-motion.md`. | No publication. Owner native Windows/GPU/live-game feel check remains. |
+| Liquid glass build: Prism - step 6 Simple toggles and previews | Complete and committed locally by Claude at `1d78d74` on `codex/liquid-glass`. Five real options and original 4.6 s previews; see `step6-simple.md`. | No publication. Owner native WebView/CS2 verification remains. |
+| Liquid glass build: Prism - step 7 Script Builder character | Complete and committed locally by Claude at `8ae8afb`; wrap-up `25f57f9` on `codex/liquid-glass`. Original 15-bone SVG courier; prior 22 Node harnesses / 6,496 checks passed, 0 failed; 56 reviewed dark/day captures. | Edy: native WebView/CS2 acceptance. No publication. |
+| Liquid glass build: Prism - step 8 header fix | Complete and committed locally by Claude at `a181d5f` on `codex/liquid-glass`. See `step8-header.md`. | Edy: native Windows/WebView/CS2 acceptance. No publication. |
+| Liquid glass build: Prism - published on GUPDATE (Dec 18) | Header fix `a181d5f`, gap fix `617d110`, picker gaps `74b22a2`, one-profile picker `5a82f67`, main 1.27.14 merged `30e0cd1`, main features in glass `6dac7ac`. Pushed `codex/liquid-glass`, PR #91 open to main (https://github.com/MrWhiteER/CS-CONFIG-AI/pull/91). Python 2,357 OK; Prism segments 4,247/0; 26 other harnesses passed. | Owner: review/merge PR #91; native Windows/CS2 check. No release without separate approval. |
+| Liquid glass build: Prism - step 9 gap fix | Complete and committed locally by Claude at `617d110` on `codex/liquid-glass`. See `step9-gap.md`. | Owner native Windows/WebView/CS2 acceptance. No publication. |
+| Liquid glass build: Prism - step 10 segment spacing | Complete and committed locally by Claude at `74b22a2` on `codex/liquid-glass`. See `step10-segments.md`. | Owner native Windows/WebView acceptance. No publication. |
+| Liquid glass build: Prism - step 11 collapsed preset picker | Complete and committed locally by Claude at `5a82f67`; see `step11-picker.md`. | Edy: native WebView/CS2 acceptance. No publication. |
+| Liquid glass build: Prism - step 12 main integration | In progress locally on `codex/liquid-glass`, HEAD `30e0cd1` (Claude's merge of main 1.27.14). Workshop, Stats and brightness integration implemented; completion phase 222 passes/0 failures, ten-palette popup/player checks, 50 captures. Expanded final matrix and older regressions running (first 16 pass). | Codex: finish final checks, capture/visual review and handoff. Claude then owns Python suite/local commit. No publication; existing-session delivery local/unacknowledged. |
+
+# Liquid glass concepts (Codex, 2026-12-12)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Liquid glass concepts - Process step 1 | Concept source committed locally at `4607457`; earlier 21 real-browser PNGs preserved locally. Owner selected Prism. Concept stage is complete. | Step-1 production shell is complete above. No publication; other PC/session sync is unverified. |
 # Script binds and shift modes (Claude, 2026-12-12)
 
 | Task | State | Next step |
@@ -188,3 +212,9 @@ from synthetic tests or mark publication complete before it actually occurs.
 | Task | State | Next step |
 | --- | --- | --- |
 | Aim match GUI round 2 part B: PNG explanations and more motion | Published on GUPDATE (Dec 9): branch rebased on main 5081b34, pushed, PR #78 open. test_aimmatch 7/7, full suite OK (1 skip), 343 browser checks. Owner approved the screenshots. | Owner review/merge of PR #78; release only with explicit release approval; live in-game check. |
+
+# Liquid glass build: Prism step 2 (Codex, 2026-12-14)
+
+| Task | State | Next step |
+| --- | --- | --- |
+| Liquid glass build: Prism - step 2 components | In progress locally on `codex/liquid-glass`, HEAD `dccb94f`. Step 1 is committed; prior status above predates that commit. Shared glass components, pointer light, icon tooltips and ten-theme coverage. | Codex: implementation, all relevant Node checks, shell/component harnesses and dark/day captures. Claude: Python suite and local commit after handoff. No publication authorized; existing Claude session delivery remains local/pending. |

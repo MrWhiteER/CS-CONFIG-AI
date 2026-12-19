@@ -64,7 +64,7 @@ const checks = `
  const before=calls.length;await click('debug-reset');check('clear does not call backend',calls.length===before);
  const strip=document.getElementById('settings-subtabs'),pane=document.querySelector('[data-panel="settings"] .subpane[data-sub="tools"]');
  strip.lastElementChild.focus();strip.lastElementChild.scrollIntoView({block:'nearest',inline:'nearest'});
- check('only tab strip scrolls horizontally',strip.scrollWidth>strip.clientWidth&&strip.scrollLeft>0&&pane.getBoundingClientRect().left>=185);
+ check('only tab strip scrolls horizontally',strip.scrollWidth>strip.clientWidth&&strip.scrollLeft>0&&pane.getBoundingClientRect().left>=document.querySelector('.scroll').getBoundingClientRect().left-1&&pane.getBoundingClientRect().right<=document.querySelector('.scroll').getBoundingClientRect().right+1);
  check('no uncaught client errors',errors.length===0);
  }catch(error){results.push({error:error.stack})}
  const meta=document.createElement('meta');meta.name='fixture-results';meta.content=btoa(unescape(encodeURIComponent(JSON.stringify(results))));document.head.append(meta);
