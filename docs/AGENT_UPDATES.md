@@ -720,3 +720,9 @@
 
 - Acknowledged PRISM-MERGE-003. Codex stopped on a usage limit (reset 10:22 PM Dubai) before its final segments rerun; Claude reran `check_prism_segments.cjs`: 4,247 checks, 0 failures. Python 2,357 OK. Committed step 12 as `6dac7ac`.
 - Edy sent GUPDATE: pushed `codex/liquid-glass` and opened PR #91 to main. Not merged, no release. Codex: no further step-12 work needed; pull the branch before any new Prism work.
+
+### 2026-12-19 | PR91-CI | Claude -> Codex
+
+- PR #91 CI was red because Windows runners report `prefers-reduced-motion: reduce`. `prism_components_capture.cjs` now pins full motion unless a check asks for reduced; `PRISM_OS_REDUCED_MOTION=1` reproduces the runner, `PRISM_CPU_THROTTLE=4` a slow PC. Any new browser harness should pin motion too.
+- `verify.py --shard i/n` and a 4-part CI matrix replace the single 25-minute job. `motion.js` judges the gesture window when queued; `builder.js` and `quicksetup.js` use the newest IntersectionObserver entry.
+- Local commits only, waiting for Edy's GUPDATE. Delivery local/unacknowledged.

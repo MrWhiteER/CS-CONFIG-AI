@@ -149,12 +149,21 @@ async function idle(name){
  }catch(e){res.writeHead(404);res.end('Fixture asset not found');}});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port;
  const chrome=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe';
- browser=cp.spawn(chrome,['--headless','--no-sandbox','--disable-gpu','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir='+path.join(work,'chrome-'+Date.now()),'about:blank'],{stdio:['ignore','ignore','pipe'],windowsHide:true});
+ browser=cp.spawn(chrome,['--headless',...(process.env.PRISM_OS_REDUCED_MOTION?['--force-prefers-reduced-motion']:[]),'--no-sandbox','--disable-gpu','--disable-background-networking','--no-first-run','--remote-debugging-port=0','--user-data-dir='+path.join(work,'chrome-'+Date.now()),'about:blank'],{stdio:['ignore','ignore','pipe'],windowsHide:true});
  const endpoint=await new Promise((resolve,reject)=>{let str='';const timer=setTimeout(()=>reject(Error('Chrome timeout')),15000);browser.stderr.on('data',chunk=>{str+=chunk;const m=str.match(/DevTools listening on (ws:\/\/[^\s]+)/);if(m){clearTimeout(timer);resolve(m[1])}});browser.on('error',reject)});
  socket=new WebSocket(endpoint);await new Promise((r,j)=>{socket.onopen=r;socket.onerror=j});let id=0;const pending=new Map();
  socket.onmessage=event=>{const r=JSON.parse(event.data);if(r.method==='Fetch.requestPaused'){send('Fetch.fulfillRequest',{requestId:r.params.requestId,responseCode:200,responseHeaders:[{name:'Content-Type',value:'image/svg+xml'}],body:Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72"><rect width="72" height="72" fill="#3b5268"/><path d="M8 72c0-28 56-28 56 0" fill="#cad6d7"/><ellipse cx="36" cy="28" rx="15" ry="20" fill="#d9ad89"/><path d="M20 26C16-2 62 0 51 29l-4-11-21 2z" fill="#262e3d"/></svg>').toString('base64')}).catch(error=>errors.push(error.message));return;}if(r.method==='Tracing.tracingComplete')traceComplete?.(r.params);if(r.method==='Runtime.exceptionThrown')errors.push(r.params.exceptionDetails.exception?.description||r.params.exceptionDetails.text);if(r.method==='Runtime.consoleAPICalled'&&r.params.type==='error')errors.push(r.params.args.map(x=>x.value||x.description).join(' '));if(r.id){const p=pending.get(r.id);pending.delete(r.id);r.error?p.reject(Error(JSON.stringify(r.error))):p.resolve(r.result)}};
  const raw=(method,params={},sessionId)=>new Promise((resolve,reject)=>{const n=++id;pending.set(n,{resolve,reject});socket.send(JSON.stringify({id:n,method,params,sessionId}))});
- const {targetId}=await raw('Target.createTarget',{url:'about:blank'}),{sessionId}=await raw('Target.attachToTarget',{targetId,flatten:true});send=(method,params)=>raw(method,params,sessionId);
+ const {targetId}=await raw('Target.createTarget',{url:'about:blank'}),{sessionId}=await raw('Target.attachToTarget',{targetId,flatten:true});
+ // Windows Server runners have system animations off, so Chrome starts in reduced
+ // motion there. Pin full motion unless a check asks for reduced motion itself.
+ // PRISM_OS_REDUCED_MOTION=1 reproduces such a machine.
+ const motionMedia='prefers-reduced-motion';
+ send=(method,params)=>{
+   if(method==='Emulation.setEmulatedMedia'&&!(params.features||[]).some(f=>f.name===motionMedia))params={...params,features:[...(params.features||[]),{name:motionMedia,value:'no-preference'}]};
+   return raw(method,params,sessionId);
+ };
+ await send('Emulation.setEmulatedMedia',{features:[]});
  await send('Page.enable');await send('Runtime.enable');await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:2,mobile:false});
  // PRISM_CPU_THROTTLE=4 reproduces a slow CI runner on a fast PC.
  if(process.env.PRISM_CPU_THROTTLE)await send('Emulation.setCPUThrottlingRate',{rate:Number(process.env.PRISM_CPU_THROTTLE)});

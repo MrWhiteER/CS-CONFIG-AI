@@ -7,8 +7,12 @@ on:
 permissions:
   contents: read
 jobs:
-  windows:
+  checks:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -19,4 +23,12 @@ jobs:
         with:
           node-version: '24'
       - name: Verify Python, browser workflows and script previews
-        run: python tools/verify.py --browser
+        run: python tools/verify.py --browser --shard ${{ matrix.shard }}/4
+  # One result for the whole run: green only when every shard passed.
+  windows:
+    needs: checks
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every shard passed
+        run: test "${{ needs.checks.result }}" = success
